@@ -29,9 +29,9 @@ Electron desktop; Windows x64 primary, Linux supported from the first compilatio
 
 Strict TypeScript, React/TSX, centralized CSS, ESM by default and a single-package modular monolith. Domain and application logic remain independent of framework and infrastructure; typed IPC separates renderer and privileged desktop services. No mandatory Rust or internal HTTP server. See [ADR-002](../decisions/ADR-002-language-and-architecture.md) for the initial source layout and dependency rules.
 
-## Preliminary toolchain and infrastructure (not yet approved)
+## Accepted experimental-first toolchain
 
-Vite, pnpm, SQLite, Monaco Editor and xterm.js are candidates. Vitest and Playwright are test candidates; GitHub Actions is a CI candidate. Choose concrete compatible versions and commit a generated lockfile during scaffold implementation. SQLite binding, sandbox mechanism, runner and packaging tooling remain open decisions.
+Node 27 Alpha, Electron 46 Alpha and TypeScript 7 are the approved starting candidates, with exact versions and reproducibility policy recorded in [ADR-003](../decisions/ADR-003-experimental-toolchain.md). The remaining build/test candidates are listed there. Compatibility remains unverified until real installation, build, launch and test results are available. The final CI matrix, SQLite binding, practice isolation and packaging tooling remain open decisions. Monaco Editor and xterm.js are deferred feature dependencies.
 
 ## Storage separation
 
