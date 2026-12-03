@@ -138,7 +138,7 @@ try{
      fileId=String(db.prepare('SELECT file_id FROM learning_revisions WHERE course_id=? AND revision_id=?').get(c1.id,c3.revisionId).file_id);
      // A durable dirty scope is the supported recovery state. Leave stale rows present;
      // the reader of the derived index must not expose stale data as complete.
-     db.prepare('INSERT OR IGNORE INTO content_index_pending VALUES(?)').run(scope);
+     db.prepare('INSERT OR IGNORE INTO content_index_pending(scope) VALUES(?)').run(scope);
    }finally{db.close();}
    const path=join(s.state.paths.library,'praxis-courses',fileId+'.praxis-course'),moved=path+'.qa-displaced';
    await rename(path,moved);
