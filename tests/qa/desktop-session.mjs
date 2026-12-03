@@ -2,10 +2,12 @@ import { _electron as electron } from 'playwright';
 import { resolve } from 'node:path';
 export async function launchDesktop(env) {
   const executable=process.env.PRAXIS_QA_EXECUTABLE;
-  return electron.launch({
+  const app=await electron.launch({
     ...(executable?{executablePath:resolve(executable),args:[]}:{args:['.']}),
-    env,timeout:30000
+    env,timeout:60000
   });
+  if(executable){try{if(!await app.evaluate(({app})=>app.isPackaged))throw Error('Expected actual packaged application');}catch(error){await app.close();throw error;}}
+  return app;
 }
 export async function readyPage(app) {
   const page=await app.firstWindow();

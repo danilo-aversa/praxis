@@ -82,13 +82,16 @@ try{
   const requests=[];page.on('request',r=>{if(/^https?:/.test(r.url()))requests.push(r.url());});
   await page.context().setOffline(true);
   const hasRoutes=await page.getByRole('button',{name:'Settings',exact:true}).count()>0;
+  assert.ok(hasRoutes,'integrated Settings route missing');
+  assert.ok(appearanceSupported,'integrated appearance service missing');
+  report.samples.growth.push({cycle:'initial-home',...await metrics()});
   if(hasRoutes){
     const settings=page.getByRole('heading',{name:'Settings',exact:true});
     const home=page.getByRole('heading',{name:'Your library is empty',exact:true});
     for(let i=0;i<50;i++){
       const a=await route('Settings',settings);const b=await route('Home',home);
       if(i>=2)report.samples.navigation.push(a,b);
-      if([2,10,25,49].includes(i))report.samples.growth.push({cycle:i,...await metrics()});
+      if([0,2,10,25,49].includes(i))report.samples.growth.push({cycle:i,...await metrics()});
     }
     await route('Settings',settings);
     // Input scenario uses an actual editable field when exposed by the UI.
@@ -147,12 +150,24 @@ try{
     }
     await route('Home',page.getByRole('heading',{name:'Your library is empty',exact:true}));
   }
+  assert.equal(report.samples.navigation.length,96);
+  assert.equal(report.samples.input.length,20);
+  assert.equal(report.samples.concurrentUiInput?.length,20);
+  report.overlap={observedInspections:report.samples.concurrentInput.filter(x=>x.operation?.kind==='inspect').length,total:20};
   await rm(scan,{recursive:true});
   await sleep(5000);const primed=await metrics(); // prime Electron CPU counters
   const beforeIdle=await osCounters(primed);
   for(let i=0;i<12;i++){await sleep(5000);report.samples.idle.push(await metrics());}
   report.normalizedIdleCpu=normalizedIdle(beforeIdle,await osCounters(report.samples.idle.at(-1)));
   console.log('PRAXIS_PD15_IDLE_CPU '+JSON.stringify(report.normalizedIdleCpu));
+  // Check real service remains available after idle, including worker recreation on newer candidates.
+  const beforeWake=performance.now();
+  const awake=await page.evaluate(()=>window.praxis.inspectStorage());
+  assert.equal(awake.categories.find(c=>c.category==='database').path,state.paths.database);
+  const backup=await page.evaluate(()=>window.praxis.backupDatabase());
+  assert.ok(backup.endsWith('.sqlite'));
+  report.postIdleWake={inspectionAndBackupMs:performance.now()-beforeWake,metrics:await metrics()};
+  console.log('PRAXIS_PD15_WAKE '+JSON.stringify({durationMs:report.postIdleWake.inspectionAndBackupMs,overlap:report.overlap}));
   report.offline={rendererNetworkBlocked:true,observedHttpRequests:requests,scope:'Chromium renderer context only; not OS disconnect or main-process network proof'};
   assert.deepEqual(requests,[]);
   report.summary={startup:summary(report.samples.startup),navigation:summary(report.samples.navigation),input:summary(report.samples.input),storage:summary(report.samples.storage),concurrentUiInput:summary(report.samples.concurrentUiInput??[]),concurrentPreferenceIpc:summary(report.samples.concurrentInput.map(x=>x.pingMs).filter(Number.isFinite)),idleCpuRaw:summary(report.samples.idle.map(x=>x.cpuRawSumPercent)),idleWorkingSetKiB:summary(report.samples.idle.map(x=>x.workingSetKiB)),idlePssKiB:summary(report.samples.idle.map(x=>x.pssKiB).filter(Number.isFinite)),idlePrivateBytesKiB:summary(report.samples.idle.map(x=>x.privateBytesKiB).filter(Number.isFinite))};

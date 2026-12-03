@@ -61,10 +61,9 @@ jobs:
       - name: Shared UI audit suite
         if: always()
         run: |
-          if [ ! -f tests/ui/run-layout-audit.mjs ]; then echo "::notice::UI audit runner pending integration; not qualified"; exit 0; fi
           failed=0
           for script in run-layout-audit run-component-studio run-motion-audit run-stress-audit run-storage-flows; do
-            if [ ! -f "tests/ui/$script.mjs" ]; then echo "::notice::$script pending integration"; continue; fi
+            if [ ! -f "tests/ui/$script.mjs" ]; then echo "::error::Required UI runner missing: $script"; failed=1; continue; fi
             if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a -s "-screen 0 1920x1080x24" pnpm exec node "tests/ui/$script.mjs" || failed=1; else pnpm exec node "tests/ui/$script.mjs" || failed=1; fi
           done
           exit "$failed"
@@ -111,6 +110,7 @@ jobs:
           [[ "$QA_PACKAGE_SHA" =~ ^[a-f0-9]{40,64}$ ]]
           actual=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$QA_PACKAGE_RUN_ID" --jq '.head_sha')
           test "$actual" = "$QA_PACKAGE_SHA"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$QA_PACKAGE_RUN_ID" --jq '.conclusion')" = success
           test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$QA_PACKAGE_RUN_ID" --jq '.name')" = 'Foundation packages'
       - run: npm install --global pnpm@12.26.0
       - run: pnpm install --frozen-lockfile --prod=false

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { _electron as electron } from 'playwright';
+import { launchDesktop } from '../qa/desktop-session.mjs';
 import { DatabaseSync } from 'node:sqlite';
 import { mkdtemp,mkdir,writeFile,readFile,rm,stat,readdir } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
@@ -13,7 +13,7 @@ const env={...process.env,PRAXIS_BOOTSTRAP_DIR:join(dir,'bootstrap')};
 let app,page;
 const results=[],captures=[],errors=[];
 const close=async()=>{if(app){await app.close();app=undefined;}};
-const launch=async()=>{app=await electron.launch({args:['.'],env,timeout:30000});page=await app.firstWindow();page.on('pageerror',e=>errors.push(String(e)));await page.getByRole('heading',{name:'Praxis',exact:true}).waitFor();await page.emulateMedia({reducedMotion:'reduce'});return page;};
+const launch=async()=>{app=await launchDesktop(env);page=await app.firstWindow();await page.context().setOffline(true);page.on('pageerror',e=>errors.push(String(e)));await page.getByRole('heading',{name:'Praxis',exact:true}).waitFor();await page.emulateMedia({reducedMotion:'reduce'});return page;};
 const button=name=>page.getByRole('button',{name,exact:true});
 const heading=name=>page.getByRole('heading',{name,exact:true});
 const disclosure=async name=>{const e=page.getByText(name,{exact:true});await e.evaluate(node=>{if(!node.parentElement.open)node.click();});};
@@ -76,5 +76,5 @@ try{
   await check('relocation applies on restart and original data is retained',async()=>{await schedule();await capture('relocation-pending');await close();await launch();await page.getByText('Relocation verified. Close and reopen Praxis to use the new session location.',{exact:true}).waitFor();assert.equal((await status()).restartRequired,true);await capture('relocation-verified');await close();await launch();await heading('Your library is empty').waitFor();const s=await status();assert.equal(s.root,destination);assert.equal(s.overrides.library,override);assert.equal(s.pendingRelocation,undefined);assert.equal(await readFile(join(s.paths.library,'preserve.txt'),'utf8'),'durable fixture');assert.equal(await readFile(join(original.paths.cache,'unknown.txt'),'utf8'),'unknown');assert.equal(await readFile(join(s.paths.cache,'unknown.txt'),'utf8'),'unknown');});
   await check('missing configured database shows recovery, not setup or empty library',async()=>{const s=await status();await close();await rm(join(s.paths.database,'praxis.sqlite'));await launch();await heading('Storage unavailable').waitFor();assert.equal(await heading('Your library is empty').count(),0);assert.equal(await heading('Choose your data directory').count(),0);assert.equal((await status()).root,destination);await page.getByRole('alert').waitFor();await capture('recovery');});
   assert.deepEqual(errors,[]);
-  console.log(JSON.stringify({flows:'PASS',scenarios:results.length,captures:captures.length,errors:captures.reduce((n,r)=>n+r.counts.errors,0),warnings:captures.reduce((n,r)=>n+r.counts.warnings,0),picker:'isolated test seam'}));
+  console.log(JSON.stringify({flows:'PASS',scenarios:results.length,captures:captures.length,errors:captures.reduce((n,r)=>n+r.counts.errors,0),warnings:captures.reduce((n,r)=>n+r.counts.warnings,0),picker:'isolated test seam',packaged:!!process.env.PRAXIS_QA_EXECUTABLE,rendererOffline:true}));
 }finally{await writeFile(join(output,'summary.json'),JSON.stringify({results,captures,errors},null,2));await close();await rm(dir,{recursive:true,force:true});}
