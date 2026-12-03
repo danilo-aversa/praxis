@@ -61,10 +61,12 @@ it('preserves identical lesson success through reorder, keeps old history, rejec
   expect(submit('trace-task',{'core-trace':'choice-2'}).attempt.passed).toBe(true);
   submit('cost-task',{'core-cost':'choice-3'});submit('final',{f1:'choice-2',f2:'choice-1',f3:'choice-3',f4:'choice-2',f5:'choice-2'});
   expect(f.learning.getLesson(r).progress.completed).toBe(true);
+  const anchor=f.learning.saveAnchor(r,'code');
   let revise=f.author.openRevisionDraft(first.id,first.revisionId);const stale=f.author.openRevisionDraft(first.id,first.revisionId);
   const doc=f.author.getDraftLesson(revise.id,'linear');revise=f.author.saveDraftLesson(token(revise),{...doc,title:'Linear search revised',blocks:[...doc.blocks].reverse()});
   const second=(await f.author.commitDraft(token(revise))).course,r2={...r,revisionId:second.revisionId};
   expect(second.completedCount).toBe(1);expect(f.learning.getLesson(r2).progress.completed).toBe(true);
+  expect(f.learning.getResume()).toEqual({...anchor,revisionId:second.revisionId});expect(f.learning.getLesson(r).anchor).toEqual(anchor);
   expect(submit('trace-task',{'core-trace':'choice-2'},r2).evidence).toEqual([]);
   expect(f.learning.listAttempts(r).items).toHaveLength(3);expect(f.author.validateDraft(token(stale)).valid).toBe(false);await expect(f.author.commitDraft(token(stale))).rejects.toThrow('base revision conflict');
   let change=f.author.openRevisionDraft(first.id,second.revisionId);const changed=f.author.getDraftLesson(change.id,'linear');changed.finalAssessment.questions[0]!.correctChoiceId='choice-1';
@@ -111,6 +113,7 @@ it('indexes only committed readable content, ranks alias/identifier, updates and
   const path=f.learning.verifiedArchive(c.id,c.revisionId).path;unlinkSync(path);
   expect(f.search.search({query:'Array.prototype.find'}).items[0]?.available).toBe(false);
   expect(f.search.rebuild().errors.length).toBeGreaterThan(0);expect(f.search.search({query:'Array.prototype.find'}).complete).toBe(false);
+  const good=f.kb.saveConcept(ci('Index survives broken scope',['healthy-alias']));expect(f.search.search({query:'healthy-alias'}).items[0]?.locator).toEqual({kind:'concept',conceptId:good.id});
 });
 it('keeps bounded page and exact alias performance on a synthetic 500-concept library',()=>{
   const f=setup();for(let i=0;i<500;i++)f.kb.saveConcept(ci('Algorithm topic '+i,['Identifier-'+i]));

@@ -97,7 +97,7 @@ export class LearningService{
     const r=this.revision(course,revision);insist(this.available(r)&&this.fileDigest(r)===r.digest,'Course content unavailable or corrupt');
     // Validate all required content before switching; no automatic equivalence.
     const zip=new CourseZip(this.path(r.file_id));try{const m=validatePackage(zip);insist(m.id===r.course_id&&m.revisionId===r.revision_id,'Revision identity mismatch');}finally{zip.close();}
-    tx(this.db,()=>{this.db.prepare('UPDATE learning_courses SET active_revision=? WHERE id=?').run(r.revision_id,r.course_id);this.db.prepare('INSERT OR IGNORE INTO content_index_pending VALUES(?)').run('course:'+r.course_id);});
+    tx(this.db,()=>{this.db.prepare('UPDATE learning_courses SET active_revision=? WHERE id=?').run(r.revision_id,r.course_id);this.db.prepare('INSERT INTO content_index_pending(scope) VALUES(?) ON CONFLICT(scope) DO UPDATE SET error=NULL').run('course:'+r.course_id);});
     return this.getCourse(r.course_id);
   }
   listAttempts(input:unknown,offset?:unknown,limit?:unknown):Page<Attempt>{
@@ -196,7 +196,7 @@ export class LearningService{
           tx(this.db,()=>{
             this.db.prepare('INSERT INTO learning_revisions VALUES(?,?,?,?,?,?)').run(m.id,m.revisionId,m.version,digest,fileId,JSON.stringify({...m,progressDefinitions}));
             if(!latest)this.db.prepare('INSERT INTO learning_courses VALUES(?,?)').run(m.id,m.revisionId);
-            if(!latest)this.db.prepare('INSERT OR IGNORE INTO content_index_pending VALUES(?)').run('course:'+m.id);
+            if(!latest)this.db.prepare('INSERT INTO content_index_pending(scope) VALUES(?) ON CONFLICT(scope) DO UPDATE SET error=NULL').run('course:'+m.id);
             onInstall?.(m);
             this.db.prepare('DELETE FROM learning_imports WHERE file_id=?').run(fileId);
           });
