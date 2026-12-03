@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { performance } from 'node:perf_hooks';
+import { execFileSync } from 'node:child_process';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { mkdtemp,mkdir,writeFile,readFile,rm } from 'node:fs/promises';
 import { tmpdir,cpus,totalmem,release,platform,arch } from 'node:os';
@@ -22,6 +23,40 @@ async function metrics(){
   }
   if(process.platform==='win32')result.privateBytesKiB=raw.reduce((s,m)=>s+(m.memory?.privateBytes??0),0);
   return result;
+}
+// Sample OS cumulative CPU time independently of Electron's instantaneous CPU estimate.
+// Only compare identical process identities; do not silently count vanished processes as zero.
+async function osCounters(metric){
+  const pids=metric.processes.map(p=>p.pid).sort((a,b)=>a-b);
+  try{
+    if(process.platform==='linux'){
+      const hz=Number(execFileSync('getconf',['CLK_TCK'],{encoding:'utf8'}).trim());
+      const rows=await Promise.all(pids.map(async pid=>{
+        const stat=await readFile('/proc/'+pid+'/stat','utf8');
+        const fields=stat.slice(stat.lastIndexOf(')')+2).trim().split(/\s+/);
+        return {pid,identity:fields[19],cpuSeconds:(Number(fields[11])+Number(fields[12]))/hz};
+      }));
+      assert.ok(rows.every(r=>Number.isFinite(r.cpuSeconds)&&r.identity));
+      return {t:performance.now(),rows,source:'/proc/pid/stat + CLK_TCK'};
+    }
+    if(process.platform==='win32'){
+      const ps="$ids=@("+pids.join(",")+"); $rows=@(Get-Process -Id $ids -ErrorAction Stop | ForEach-Object { [pscustomobject]@{pid=$_.Id; identity=$_.StartTime.ToUniversalTime().Ticks.ToString(); cpuSeconds=$_.TotalProcessorTime.TotalSeconds} }); $rows | ConvertTo-Json -Compress";
+      const raw=JSON.parse(execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-Command',ps],{encoding:'utf8',timeout:15000}));
+      const rows=Array.isArray(raw)?raw:[raw];
+      assert.ok(rows.length===pids.length&&rows.every(r=>Number.isFinite(r.cpuSeconds)&&r.identity));
+      return {t:performance.now(),rows,source:'Get-Process TotalProcessorTime'};
+    }
+    return {unavailable:'OS cumulative CPU counters unsupported'};
+  }catch(error){return {unavailable:String(error)};}
+}
+function normalizedIdle(before,after){
+  if(before.unavailable||after.unavailable)return {unavailable:before.unavailable??after.unavailable};
+  const old=new Map(before.rows.map(r=>[r.pid,r]));
+  if(old.size!==after.rows.length||after.rows.some(r=>old.get(r.pid)?.identity!==r.identity))return {unavailable:'app process set changed during idle interval; cumulative CPU incomplete'};
+  const delta=after.rows.reduce((n,r)=>n+r.cpuSeconds-old.get(r.pid).cpuSeconds,0);
+  const elapsedSeconds=(after.t-before.t)/1000;
+  if(delta<0||elapsedSeconds<=0)return {unavailable:'invalid OS CPU counter delta'};
+  return {meanPercentOfMachine:100*delta/(elapsedSeconds*cpus().length),elapsedSeconds,logicalCpus:cpus().length,cpuSeconds:delta,processCount:old.size,source:after.source};
 }
 async function route(name,ready){
   const button=page.getByRole('button',{name,exact:true});
@@ -113,12 +148,15 @@ try{
     await route('Home',page.getByRole('heading',{name:'Your library is empty',exact:true}));
   }
   await rm(scan,{recursive:true});
-  await sleep(5000);await metrics(); // prime Electron CPU counters
+  await sleep(5000);const primed=await metrics(); // prime Electron CPU counters
+  const beforeIdle=await osCounters(primed);
   for(let i=0;i<12;i++){await sleep(5000);report.samples.idle.push(await metrics());}
+  report.normalizedIdleCpu=normalizedIdle(beforeIdle,await osCounters(report.samples.idle.at(-1)));
+  console.log('PRAXIS_PD15_IDLE_CPU '+JSON.stringify(report.normalizedIdleCpu));
   report.offline={rendererNetworkBlocked:true,observedHttpRequests:requests,scope:'Chromium renderer context only; not OS disconnect or main-process network proof'};
   assert.deepEqual(requests,[]);
   report.summary={startup:summary(report.samples.startup),navigation:summary(report.samples.navigation),input:summary(report.samples.input),storage:summary(report.samples.storage),concurrentUiInput:summary(report.samples.concurrentUiInput??[]),concurrentPreferenceIpc:summary(report.samples.concurrentInput.map(x=>x.pingMs).filter(Number.isFinite)),idleCpuRaw:summary(report.samples.idle.map(x=>x.cpuRawSumPercent)),idleWorkingSetKiB:summary(report.samples.idle.map(x=>x.workingSetKiB)),idlePssKiB:summary(report.samples.idle.map(x=>x.pssKiB).filter(Number.isFinite)),idlePrivateBytesKiB:summary(report.samples.idle.map(x=>x.privateBytesKiB).filter(Number.isFinite))};
-  report.unavailable.push('OS-cold boot, physical battery/low-end GPU, machine-normalized CPU, Windows private resident footprint, true overlapping background work (concurrent automation dispatch does not prove overlap); uncalibrated numerical gates');
+  report.unavailable.push('OS-cold boot, physical battery/low-end GPU, Windows private resident footprint, true overlapping background work (concurrent automation dispatch does not prove overlap); uncalibrated numerical gates');
   console.log('PRAXIS_PD15_BASELINE '+JSON.stringify(report.summary));
 }catch(error){report.errors.push(String(error));throw error;}
 finally{try{await writeFile(join(output,'baseline.json'),JSON.stringify(report,null,2));await close();}finally{await rm(dir,{recursive:true,force:true});}}
