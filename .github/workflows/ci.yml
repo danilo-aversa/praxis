@@ -1,0 +1,40 @@
+name: Foundation CI
+on:
+  push:
+    branches: [main, 'dev/**']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: foundation-ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, ubuntu-26.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '27.0.0-alpha.0.2.0'
+          allow-alpha: true
+      - name: Install pinned package manager
+        run: npm install --global pnpm@12.26.0
+      - name: Verify primary runtime
+        run: node -e "if(process.version!=='v27.0.0-alpha.0.2.0')process.exit(1)"
+      - run: pnpm --version
+      - name: Require committed lockfile
+        run: git ls-files --error-unmatch pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+      - if: runner.os == 'Windows'
+        run: pnpm smoke
+      - if: runner.os == 'Linux'
+        run: xvfb-run -a pnpm smoke
