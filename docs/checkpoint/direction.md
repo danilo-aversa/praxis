@@ -15,5 +15,8 @@ Reference baseline before coordination changes: `6a537032f50bdb1aae8f23a76f0241b
 ## Open decisions / dependencies
 No runnable application, workflows or passing test results yet. Experimental dependency availability remains unverified. Official content license and Explorer final name can wait. Do not provision Supabase, public MCP relay or paid signing/hosting in this milestone.
 
+## Mandatory UI library (new requirement)
+Foundation includes shared production React primitives/tokens, live component catalog, blocking reuse enforcement and visual/interaction/accessibility tests. See [design system](../core/design-system.md), UI #4 and QA #5. UI/UX owns implementation; QA independent coverage; Development CI integration. Coordinate with existing UI PR #6; do not replace its work.
+
 ## Next action
 Start the three specialist roles from their checkpoints; agree initial issue scopes/paths and dependency order. Track actual tasks/PRs in GitHub, not in this file.

@@ -11,7 +11,7 @@ Milestones express product outcomes, not schedules. The implementation backlog l
 
 | Milestone | Outcome |
 | --- | --- |
-| Foundation | Implement accepted toolchain, runnable scaffold, configurable Storage Manager, Janitor and CI; qualify on Windows/Linux |
+| Foundation | Implement accepted toolchain, runnable scaffold, configurable Storage Manager, Janitor, shared React UI library and visual/reuse checks in CI; qualify on Windows/Linux |
 | Offline learning slice | Import a sample course, navigate, render structured blocks, answer a quiz and persist progress |
 | AI-assisted learning | Provider adapters, validated content creation and contextual tutoring |
 | Coding workspace | Educational editor, explicit isolated execution, terminal and automated exercise feedback |

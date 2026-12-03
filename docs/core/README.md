@@ -18,7 +18,7 @@ Read this entry point at the beginning of a new role chat. Follow only the relev
 | Product milestones | [Roadmap](../roadmap.md) |
 | Architecture and accepted stack | [Architecture](../architecture/overview.md) |
 | Consequential decisions (ADR-001–009) | [Accepted decisions](../decisions/README.md) |
-| UI/UX principles and evolving design system | [UI/UX baseline](ui-ux.md) |
+| UI/UX principles and evolving design system | [UI/UX baseline](ui-ux.md), [mandatory UI library and checks](design-system.md) |
 | Native learning content | [Course format](../features/course-format.md) |
 | Reader, tutor, practice and progression | [Learning experience](../features/learning-experience.md) |
 | Storage paths and cleanup requirements | [Storage management](../features/storage-management.md) |
