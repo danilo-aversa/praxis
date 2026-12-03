@@ -93,7 +93,7 @@ try{
    assert.equal((await call('getLesson',{...ref,revisionId:c3.revisionId})).progress.completed,true);
    const path=join(s.dir,'selected-revision.praxis-course');await pickExport(s.app,path);assert.equal((await call('exportCourse',c3.id,c3.revisionId)).status,'exported');
    await s.close();fresh=await startContentSession({output:join(output,'fresh-revision')});
-   assert.equal((await fresh.importBytes('selected-revision',await readFile(path))).status,'imported');assert.equal((await callFor(fresh)('getCourse',c3.id)).version,3);assert.equal((await callFor(fresh)('getCourse',c3.id)).completedCount,0);await fresh.dispose();fresh=null;
+   assert.equal((await fresh.importBytes('selected-revision',await readFile(path))).status,'imported');assert.equal((await callFor(fresh)('getCourse',c3.id)).version,3);assert.equal((await callFor(fresh)('getCourse',c3.id)).completedCount,0);await fresh.dispose();fresh=null;await s.restart();
  });
  await check('topics, concept versions, aliases and prerequisite cycles',async()=>{
    topic=await call('saveTopic',topicInput('Algorithms'));child=await call('saveTopic',topicInput('Search',topic.id));
