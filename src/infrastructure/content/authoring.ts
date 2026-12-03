@@ -80,12 +80,12 @@ export class AuthoringService{
     }
     const ids=new Set(outline.modules.flatMap(m=>m.lessons.map(l=>l.id)));
     return tx(this.db,()=>{
-      const existing=this.db.prepare('SELECT lesson_id FROM content_draft_lessons WHERE draft_id=?').all(r.id);
+      const existing=this.db.prepare("SELECT lesson_id,json_extract(payload,'$.title') AS title FROM content_draft_lessons WHERE draft_id=?").all(r.id);
+      const existingById=new Map(existing.map(row=>[String(row.lesson_id),String(row.title)]));
       for(const row of existing)if(!ids.has(String(row.lesson_id)))this.db.prepare('DELETE FROM content_draft_lessons WHERE draft_id=? AND lesson_id=?').run(r.id,row.lesson_id);
       for(const l of outline.modules.flatMap(m=>m.lessons)){
-        const old=this.db.prepare('SELECT payload FROM content_draft_lessons WHERE draft_id=? AND lesson_id=?').get(r.id,l.id);
-        const doc=old?{...JSON.parse(String(old.payload)),title:l.title}:skeleton(l);
-        this.db.prepare('INSERT INTO content_draft_lessons VALUES(?,?,?) ON CONFLICT(draft_id,lesson_id) DO UPDATE SET payload=excluded.payload').run(r.id,l.id,JSON.stringify(doc));
+        if(!existingById.has(l.id))this.db.prepare('INSERT INTO content_draft_lessons VALUES(?,?,?)').run(r.id,l.id,JSON.stringify(skeleton(l)));
+        else if(existingById.get(l.id)!==l.title)this.db.prepare("UPDATE content_draft_lessons SET payload=json_set(payload,'$.title',?) WHERE draft_id=? AND lesson_id=?").run(l.title,r.id,l.id);
       }
       return this.touch(r,JSON.stringify(outline));
     });
@@ -139,8 +139,12 @@ export class AuthoringService{
         this.token(token);
         this.db.prepare('INSERT OR IGNORE INTO content_owned VALUES(?,?)').run(r.course_id,r.fork_source);
         this.db.prepare('UPDATE learning_courses SET active_revision=? WHERE id=?').run(m.revisionId,m.id);
-        this.db.prepare('INSERT OR IGNORE INTO content_index_pending VALUES(?)').run('course:'+m.id);
-        for(const lid of compatible)this.db.prepare('INSERT INTO content_compatible VALUES(?,?,?,?)').run(m.id,m.revisionId,lid,r.base_revision!);
+        this.db.prepare('INSERT INTO content_index_pending(scope) VALUES(?) ON CONFLICT(scope) DO UPDATE SET error=NULL').run('course:'+m.id);
+        for(const lid of compatible){
+          this.db.prepare('INSERT INTO content_compatible VALUES(?,?,?,?)').run(m.id,m.revisionId,lid,r.base_revision!);
+          this.db.prepare('INSERT INTO learning_anchors SELECT course_id,?,lesson_id,block_id,updated_at FROM learning_anchors WHERE course_id=? AND revision_id=? AND lesson_id=?').run(m.revisionId,m.id,r.base_revision!,lid);
+          this.db.prepare('UPDATE learning_resume SET revision_id=? WHERE course_id=? AND revision_id=? AND lesson_id=?').run(m.revisionId,m.id,r.base_revision!,lid);
+        }
         this.db.prepare('DELETE FROM content_drafts WHERE id=?').run(r.id);
       });
     });

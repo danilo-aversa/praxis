@@ -43,13 +43,13 @@ export class KnowledgeService{
       this.db.prepare('INSERT INTO kb_concepts VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET version=excluded.version,updated=excluded.updated,payload=excluded.payload').run(cid,v,updatedAt,JSON.stringify(value));
       this.db.prepare('DELETE FROM kb_memberships WHERE concept_id=?').run(cid);
       for(const tid of value.topicIds)this.db.prepare('INSERT INTO kb_memberships VALUES(?,?)').run(cid,tid);
-      this.db.prepare('INSERT OR IGNORE INTO content_index_pending VALUES(?)').run('concept:'+cid);
+      this.db.prepare('INSERT INTO content_index_pending(scope) VALUES(?) ON CONFLICT(scope) DO UPDATE SET error=NULL').run('concept:'+cid);
       return {...value,id:cid,version:v,updatedAt};
     });
   }
   deleteConcept(cid:unknown,v:unknown){
     const c=this.getConcept(cid);insist(c.version===version(v),'Concept version conflict');
-    tx(this.db,()=>{this.db.prepare('DELETE FROM kb_concepts WHERE id=?').run(c.id);this.db.prepare('INSERT OR IGNORE INTO content_index_pending VALUES(?)').run('concept:'+c.id);});
+    tx(this.db,()=>{this.db.prepare('DELETE FROM kb_concepts WHERE id=?').run(c.id);this.db.prepare('INSERT INTO content_index_pending(scope) VALUES(?) ON CONFLICT(scope) DO UPDATE SET error=NULL').run('concept:'+c.id);});
   }
   private relation(row:Record<string,unknown>):Relation{
     const fromId=String(row.from_id),toId=String(row.to_id);
