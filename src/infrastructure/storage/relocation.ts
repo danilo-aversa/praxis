@@ -107,7 +107,10 @@ export function applyRelocation(file:string,current:StorageConfig,afterCopy?:(ca
     if(!plan.ready.includes(c)){plan.ready.push(c);atomicJSON(journal(file),plan);}
     renameSync(staging,to[c]);afterCopy?.(c);
   }
-  for(const c of changes)if(!equal(snapshots.get(c)!,manifest(to[c])))throw new Error('Final relocation verification failed.');
+  for(const c of changes){
+    const expected=snapshots.get(c)!;
+    if(!equal(expected,manifest(to[c]))||!equal(expected,manifest(from[c])))throw new Error('Final relocation verification failed; source or destination changed.');
+  }
   atomicJSON(file,plan.to);
   unlinkSync(journal(file));return plan.to;
 }

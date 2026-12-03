@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { initializeConfig, loadConfig, pathsFor, readConfig } from '../src/infrastructure/storage/config.ts';
-import { backupDatabase, openDatabase, databaseName } from '../src/infrastructure/storage/database.ts';
+import { backupDatabase, openDatabase, databaseName, recoverBackupJobs } from '../src/infrastructure/storage/database.ts';
 import { Janitor } from '../src/infrastructure/storage/janitor.ts';
 import { applyRelocation, readPlan, scheduleRelocation, cancelRelocation } from '../src/infrastructure/storage/relocation.ts';
 import { createSetupSession, recoverSetupSession } from '../src/infrastructure/storage/setup-session.ts';
@@ -29,8 +29,25 @@ describe('persistent SQLite',()=>{
     const copy=new DatabaseSync(path,{readOnly:true});
     try{expect(copy.prepare('SELECT value FROM learner_records').get()?.value).toBe('progress');expect(copy.prepare('PRAGMA quick_check').get()?.quick_check).toBe('ok');}finally{copy.close();}
     db.close();const again=open(f.paths.database);
-    expect(again.prepare('PRAGMA user_version').get()?.user_version).toBe(1);
+    expect(again.prepare('PRAGMA user_version').get()?.user_version).toBe(2);
     expect(again.prepare('SELECT value FROM learner_records').get()?.value).toBe('progress');
+  });
+});
+describe('backup recovery',()=>{
+  it('migrates schema v1 and removes only recorded incomplete backups',()=>{
+    const f=fixture(),db=open(f.paths.database);
+    db.exec('DROP TABLE backup_jobs; PRAGMA user_version=1');
+    db.close();const migrated=open(f.paths.database);
+    expect(migrated.prepare('PRAGMA user_version').get()?.user_version).toBe(2);
+    const id='00000000-0000-4000-8000-000000000001';
+    migrated.prepare('INSERT INTO backup_jobs VALUES (?)').run(id);
+    const partial=join(f.paths.backups,'praxis-'+id+'.sqlite.partial');
+    const unknown=join(f.paths.backups,'unowned.sqlite.partial');
+    const durable=join(f.paths.backups,'praxis-'+id+'.sqlite');
+    for(const path of [partial,unknown,durable])writeFileSync(path,'preserve unless recorded partial');
+    expect(recoverBackupJobs(migrated,f.paths.backups)).toEqual([]);
+    expect(existsSync(partial)).toBe(false);expect(existsSync(unknown)).toBe(true);expect(existsSync(durable)).toBe(true);
+    expect(recoverBackupJobs(migrated,f.paths.backups)).toEqual([]);
   });
 });
 describe('registered artifact lifecycle',()=>{

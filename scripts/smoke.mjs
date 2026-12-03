@@ -45,6 +45,11 @@ try {
   assert.equal(await readFile(join(state.paths.library,'test.json'),'utf8'),'preserve');
   assert.equal((await relocated.evaluate(()=>window.praxis.inspectStorage())).categories.find(c=>c.category==='cache').policy.maxBytes,0);
   await app.close();app=undefined;
+  await rm(join(updated.paths.database,'praxis.sqlite'));
+  app=await electron.launch({args:['.'],env,timeout:30000});
+  const missingDb=await app.firstWindow();
+  assert.match((await missingDb.evaluate(()=>window.praxis.getStorage())).recoveryError,/SQLite database is missing/);
+  await app.close();app=undefined;
   await rm(updated.paths.library,{recursive:true});
   app=await electron.launch({args:['.'],env,timeout:30000});
   const recovery=await app.firstWindow();

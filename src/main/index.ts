@@ -1,13 +1,13 @@
 import { app, BrowserWindow, dialog, ipcMain } from 'electron';
-import { mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { DatabaseSync } from 'node:sqlite';
 import { channels } from '../shared/desktop.ts';
 import type { StorageConfig, DisposableCategory, Retention } from '../shared/desktop.ts';
-import { initializeConfig, loadConfig, pathsFor, readConfig, status } from '../infrastructure/storage/config.ts';
-import { openDatabase, backupDatabase } from '../infrastructure/storage/database.ts';
+import { atomicJSON, initializeConfig, loadConfig, pathsFor, readConfig, status } from '../infrastructure/storage/config.ts';
+import { openDatabase, backupDatabase, databaseName, recoverBackupJobs } from '../infrastructure/storage/database.ts';
 import { Janitor } from '../infrastructure/storage/janitor.ts';
 import { applyRelocation, cancelRelocation, readPlan, scheduleRelocation } from '../infrastructure/storage/relocation.ts';
 import { createSetupSession, recoverSetupSession } from '../infrastructure/storage/setup-session.ts';
@@ -18,6 +18,7 @@ const defaultRoot = process.platform === 'win32'
   : join(process.env.XDG_DATA_HOME ?? join(homedir(),'.local','share'),'praxis');
 const bootstrap = process.env.PRAXIS_BOOTSTRAP_DIR ?? join(app.getPath('appData'),'Praxis-bootstrap');
 const file = join(bootstrap,'storage.json'), scratchPointer=join(bootstrap,'setup-session.json');
+const databaseReady=join(bootstrap,'database-initialized.json');
 let db:DatabaseSync|undefined,janitor:Janitor|undefined,timer:ReturnType<typeof setInterval>|undefined;
 let backupInFlight:Promise<string>|undefined;
 async function start() {
@@ -30,7 +31,13 @@ async function start() {
   }catch(error){recoveryError=String(error);}
   let paths=config&&!recoveryError?pathsFor(config):null;
   if(paths){
-    try{db=openDatabase(paths.database);janitor=new Janitor(db,paths);janitor.recoverAbandoned();}
+    try{
+      if(existsSync(databaseReady)&&!existsSync(join(paths.database,databaseName)))throw new Error('Previously initialized SQLite database is missing. Restore it before restarting Praxis.');
+      db=openDatabase(paths.database);
+      if(!existsSync(databaseReady))atomicJSON(databaseReady,{initialized:true});
+      for(const error of recoverBackupJobs(db,paths.backups))console.warn('Backup recovery:',error);
+      janitor=new Janitor(db,paths);janitor.recoverAbandoned();
+    }
     catch(error){db?.close();db=undefined;janitor=undefined;recoveryError=String(error);paths=null;}
   }
   const session=paths?.session??createSetupSession(scratchPointer);
@@ -86,7 +93,7 @@ async function start() {
     try{return await backupInFlight;}finally{backupInFlight=undefined;}
   });
   await window.loadFile(resolve(here,'../renderer/index.html'));
-  const sweep=()=>{if(!janitor||restartRequired||recoveryError||backupInFlight)return;try{janitor.sweep();}catch(error){console.warn('Storage sweep failed:',error);}};
+  const sweep=()=>{if(!janitor||restartRequired||recoveryError||backupInFlight)return;try{janitor.sweep(Date.now(),128);}catch(error){console.warn('Storage sweep failed:',error);}};
   setImmediate(sweep);timer=setInterval(sweep,60*60*1000);timer.unref();
 }
 if(!app.requestSingleInstanceLock())app.quit();

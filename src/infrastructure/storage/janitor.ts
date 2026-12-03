@@ -95,9 +95,9 @@ export class Janitor {
       return {removed:false,bytes:0,error:String(error)};
     }
   }
-  sweep(now=Date.now()):CleanupResult{
+  sweep(now=Date.now(),limit=Number.POSITIVE_INFINITY):CleanupResult{
     const preview=this.preview(now),result:CleanupResult={removed:0,reclaimedBytes:0,errors:[...preview.errors],completedAt:new Date(now).toISOString()};
-    for(const item of preview.entries){const row=this.artifact(item.id);if(!row)continue;const done=this.remove(row);if(done.removed){result.removed++;result.reclaimedBytes+=done.bytes;}if(done.error)result.errors.push(done.error);}
+    for(const item of preview.entries.slice(0,limit)){const row=this.artifact(item.id);if(!row)continue;const done=this.remove(row);if(done.removed){result.removed++;result.reclaimedBytes+=done.bytes;}if(done.error)result.errors.push(done.error);}
     // Missing records (e.g. crash between file removal and registry deletion) are harmless.
     for(const row of this.rows()){if(row.active||row.pinned||row.referenced)continue;try{this.checked(row);}catch(error){if(missing(error))this.db.prepare('DELETE FROM artifacts WHERE id=?').run(row.id);}}
     this.save('lastCleanup',result);return result;
