@@ -9,13 +9,13 @@ import { CourseZip,zipLimits } from './zip.ts';
 import { id,insist,obj,publicLesson,readLesson,sha256,validatePackage } from './schema.ts';
 import type { AuthoredActivity,AuthoredLesson,Manifest } from './schema.ts';
 
-type Revision={course_id:string;revision_id:string;version:number;digest:string;file_id:string;manifest:string};
+export type Revision={course_id:string;revision_id:string;version:number;digest:string;file_id:string;manifest:string};
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-function tx<T>(db:DatabaseSync,fn:()=>T):T{db.exec('BEGIN IMMEDIATE');try{const result=fn();db.exec('COMMIT');return result;}catch(e){db.exec('ROLLBACK');throw e;}}
-function pagination(offset:unknown=0,limit:unknown=30):[number,number]{
+export function tx<T>(db:DatabaseSync,fn:()=>T):T{db.exec('BEGIN IMMEDIATE');try{const result=fn();db.exec('COMMIT');return result;}catch(e){db.exec('ROLLBACK');throw e;}}
+export function pagination(offset:unknown=0,limit:unknown=30):[number,number]{
   insist(typeof offset==='number'&&Number.isSafeInteger(offset)&&offset>=0&&offset<=1000000&&typeof limit==='number'&&Number.isSafeInteger(limit)&&limit>=1&&limit<=100,'Invalid page bounds');return [offset,limit];
 }
-function ref(input:unknown):LessonRef{const o=obj(input,['courseId','revisionId','lessonId']);return {courseId:id(o.courseId),revisionId:id(o.revisionId),lessonId:id(o.lessonId)};}
+export function ref(input:unknown):LessonRef{const o=obj(input,['courseId','revisionId','lessonId']);return {courseId:id(o.courseId),revisionId:id(o.revisionId),lessonId:id(o.lessonId)};}
 function regular(path:string){const s=lstatSync(path);insist(s.isFile()&&!s.isSymbolicLink()&&s.nlink===1,'Unsafe managed course file');return s;}
 function digestFile(path:string,check:()=>void=()=>{}){const fd=openSync(path,'r');try{const initial=fstatSync(fd);insist(initial.isFile()&&initial.size<=zipLimits.archive,'Archive exceeds size bound');const hash=createHash('sha256'),buf=Buffer.alloc(64*1024);let done=0;while(done<initial.size){check();const n=readSync(fd,buf,0,Math.min(buf.length,initial.size-done),done);insist(n>0,'Archive truncated');hash.update(buf.subarray(0,n));done+=n;}insist(fstatSync(fd).size===initial.size,'Archive size changed');return hash.digest('hex');}finally{closeSync(fd);}}
 function syncFile(path:string){const fd=openSync(path,'r+');try{fsyncSync(fd);}finally{closeSync(fd);}}
@@ -24,7 +24,7 @@ export class LearningService{
   constructor(private readonly db:DatabaseSync,private readonly library:string,private readonly janitor:Janitor){}
   private directory(){canonical(this.library);const dir=join(this.library,'praxis-courses');canonical(dir);return dir;}
   private path(fileId:string,partial=false){insist(fileId.length===36&&uuid.test(fileId),'Invalid managed file identity');return join(this.directory(),fileId+'.praxis-course'+(partial?'.partial':''));}
-  private revision(courseId:unknown,revisionId?:unknown):Revision{
+  revision(courseId:unknown,revisionId?:unknown):Revision{
     const course=id(courseId);
     const row=(revisionId===undefined?this.db.prepare('SELECT r.* FROM learning_revisions r JOIN learning_courses c ON c.id=r.course_id AND c.active_revision=r.revision_id WHERE c.id=?').get(course):
       this.db.prepare('SELECT * FROM learning_revisions WHERE course_id=? AND revision_id=?').get(course,id(revisionId))) as Revision|undefined;
@@ -32,8 +32,9 @@ export class LearningService{
   }
   private manifest(r:Revision):Manifest{return JSON.parse(r.manifest) as Manifest;}
   private available(r:Revision){try{regular(this.path(r.file_id));return true;}catch{return false;}}
+  verifiedArchive(course:unknown,revision:unknown,check:()=>void=()=>{}){const r=this.revision(course,revision);const path=this.path(r.file_id);regular(path);insist(digestFile(path,check)===r.digest,'Course archive digest mismatch');const zip=new CourseZip(path);try{const m=validatePackage(zip,check);insist(m.id===r.course_id&&m.revisionId===r.revision_id,'Revision identity mismatch');}finally{zip.close();}return {path,digest:r.digest};}
   private fileDigest(r:Revision){const path=this.path(r.file_id);const stat=regular(path);insist(stat.size<=zipLimits.archive,'Managed archive exceeds size limit');return digestFile(path);}
-  private authored(r:Revision,lessonId:string):AuthoredLesson{
+  authored(r:Revision,lessonId:string):AuthoredLesson{
     const entry=this.manifest(r).modules.flatMap(m=>m.lessons).find(l=>l.id===lessonId);
     insist(entry,'Lesson not installed');const file=this.path(r.file_id);regular(file);
     const zip=new CourseZip(file);try{return readLesson(zip,entry);}finally{zip.close();}
@@ -96,7 +97,7 @@ export class LearningService{
     const r=this.revision(course,revision);insist(this.available(r)&&this.fileDigest(r)===r.digest,'Course content unavailable or corrupt');
     // Validate all required content before switching; no automatic equivalence.
     const zip=new CourseZip(this.path(r.file_id));try{const m=validatePackage(zip);insist(m.id===r.course_id&&m.revisionId===r.revision_id,'Revision identity mismatch');}finally{zip.close();}
-    this.db.prepare('UPDATE learning_courses SET active_revision=? WHERE id=?').run(r.revision_id,r.course_id);
+    tx(this.db,()=>{this.db.prepare('UPDATE learning_courses SET active_revision=? WHERE id=?').run(r.revision_id,r.course_id);this.db.prepare('INSERT OR IGNORE INTO content_index_pending VALUES(?)').run('course:'+r.course_id);});
     return this.getCourse(r.course_id);
   }
   listAttempts(input:unknown,offset?:unknown,limit?:unknown):Page<Attempt>{
@@ -157,7 +158,7 @@ export class LearningService{
       }catch(e){console.warn('Course import recovery retained:',String(e));}
     }
   }
-  async importCourse(source:string,check:()=>void=()=>{},interrupt?:()=>void):Promise<ImportResult>{
+  async importCourse(source:string,check:()=>void=()=>{},interrupt?:()=>void,onInstall?:(manifest:Manifest)=>void):Promise<ImportResult>{
     try{
       const s=lstatSync(source);insist(s.isFile()&&!s.isSymbolicLink()&&s.size<=zipLimits.archive,'Unsupported source file or archive size');
       // Bounded source snapshot, owned staging file; never extract archive paths onto disk.
@@ -179,7 +180,7 @@ export class LearningService{
           return {status:'duplicate',course:this.summary(existing),diagnostics:[]};
         }
         const latest=this.db.prepare('SELECT * FROM learning_revisions WHERE course_id=? ORDER BY version DESC LIMIT 1').get(m.id) as Revision|undefined;
-        if(latest?(m.parentRevisionId!==latest.revision_id||m.version!==latest.version+1):m.version!==1)return {status:'conflict',diagnostics:['Unsupported revision lineage; existing library preserved.']};
+        if(latest?(m.parentRevisionId!==latest.revision_id||m.version!==latest.version+1):false)return {status:'conflict',diagnostics:['Unsupported revision lineage; existing library preserved.']};
         const fileId=randomUUID(),dir=this.directory();mkdirSync(dir,{recursive:true});canonical(dir);
         const partial=this.path(fileId,true),final=this.path(fileId);
         insist(!existsSync(partial)&&!existsSync(final),'Managed file collision');
@@ -193,6 +194,8 @@ export class LearningService{
           tx(this.db,()=>{
             this.db.prepare('INSERT INTO learning_revisions VALUES(?,?,?,?,?,?)').run(m.id,m.revisionId,m.version,digest,fileId,JSON.stringify({...m,progressDefinitions}));
             if(!latest)this.db.prepare('INSERT INTO learning_courses VALUES(?,?)').run(m.id,m.revisionId);
+            if(!latest)this.db.prepare('INSERT OR IGNORE INTO content_index_pending VALUES(?)').run('course:'+m.id);
+            onInstall?.(m);
             this.db.prepare('DELETE FROM learning_imports WHERE file_id=?').run(fileId);
           });
         }catch(e){if(!interrupt)this.recoverImports();throw e;}

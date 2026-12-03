@@ -75,7 +75,7 @@ export class StorageClient{
     this.clearIdle();
     const id=++this.sequence,cancel=new Int32Array(new SharedArrayBuffer(4)),op=displayKind??kind;
     return new Promise<T>((resolve,reject)=>{
-      const active:Active={id,operation:{kind:op,startedAt:new Date().toISOString(),cancellable:op==='inspect'||op==='relocate'||op==='import-course'},cancel,resolve:value=>resolve(value as T),reject};
+      const active:Active={id,operation:{kind:op,startedAt:new Date().toISOString(),cancellable:op==='inspect'||op==='relocate'||op==='import-course'||op==='index-rebuild'||op==='export-course'},cancel,resolve:value=>resolve(value as T),reject};
       this.active=active;
       // A request arriving during graceful shutdown waits for the old DB owner to exit.
       void (async()=>{

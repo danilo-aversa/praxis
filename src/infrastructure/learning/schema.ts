@@ -2,11 +2,8 @@ import { createHash } from 'node:crypto';
 import type { Activity,Block,Objective,Question,Task } from '../../shared/learning.ts';
 import { blockTypes } from '../../shared/learning.ts';
 import { CourseZip,parseJSON } from './zip.ts';
-export interface AuthoredQuestion extends Question {correctChoiceId:string;feedback:string}
-export interface AuthoredActivity extends Omit<Activity,'questions'>{questions:AuthoredQuestion[]}
-export interface AuthoredTask extends AuthoredActivity {kind:'core'|'advanced'}
-export type AuthoredBlock=Exclude<Block,{type:'quiz'}>|{id:string;type:'quiz';question:AuthoredQuestion};
-export interface AuthoredLesson {id:string;title:string;objectives:Objective[];blocks:AuthoredBlock[];tasks:AuthoredTask[];finalAssessment:AuthoredActivity}
+import type { AuthoredQuestion,AuthoredActivity,AuthoredTask,AuthoredBlock,AuthoredLesson } from '../../shared/content.ts';
+export type { AuthoredQuestion,AuthoredActivity,AuthoredTask,AuthoredBlock,AuthoredLesson } from '../../shared/content.ts';
 export interface LessonEntry {id:string;title:string;path:string;sha256:string}
 export interface Manifest {schemaVersion:1;id:string;revisionId:string;version:number;parentRevisionId:string|null;title:string;summary:string;language:string;author:string;license:string;modules:{id:string;title:string;lessons:LessonEntry[]}[]}
 export const sha256=(b:Uint8Array|string)=>createHash('sha256').update(b).digest('hex');
@@ -37,48 +34,51 @@ export function manifest(v:unknown):Manifest{
   const language=str(o.language,32);insist(/^[a-zA-Z]{2,8}(-[a-zA-Z0-9]{1,8})*$/.test(language),'Invalid language');
   return {schemaVersion:1,id:id(o.id),revisionId:id(o.revisionId),version,parentRevisionId,title:str(o.title,200),summary:str(o.summary),language,author:str(o.author,200),license:str(o.license,200),modules};
 }
-export function lesson(v:unknown):AuthoredLesson{
+export function lesson(v:unknown,draft=false):AuthoredLesson{
+  const text=(v:unknown,max=4000)=>draft&&v===''?'':str(v,max);
+  const linkedId=(v:unknown)=>draft&&v===''?'':id(v);
+  const items=<T>(v:unknown,min:number,max:number,fn:(x:unknown)=>T)=>list(v,draft?0:min,max,fn);
   const o=obj(v,['id','title','objectives','blocks','tasks','finalAssessment']);
-  const objectives=unique(list(o.objectives,1,64,x=>{const q=obj(x,['id','text']);return {id:id(q.id),text:str(q.text)};}));
+  const objectives=unique(items(o.objectives,1,64,x=>{const q=obj(x,['id','text']);return {id:id(q.id),text:text(q.text)};}));
   const objectiveIds=new Set(objectives.map(x=>x.id)),questionIds=new Set<string>();
   const question=(v:unknown):AuthoredQuestion=>{
     const q=obj(v,['id','prompt','choices','objectiveId','weight','critical','correctChoiceId','feedback']);
-    const qid=id(q.id),objectiveId=id(q.objectiveId),correctChoiceId=id(q.correctChoiceId);
-    insist(!questionIds.has(qid)&&objectiveIds.has(objectiveId),'Duplicate question or unknown objective');questionIds.add(qid);
-    const choices=unique(list(q.choices,2,12,x=>{const c=obj(x,['id','text']);return {id:id(c.id),text:str(c.text)};}));
-    insist(choices.some(c=>c.id===correctChoiceId),'Unknown correct choice');
-    return {id:qid,prompt:str(q.prompt),choices,objectiveId,weight:int(q.weight,1,100),critical:bool(q.critical),correctChoiceId,feedback:str(q.feedback)};
+    const qid=id(q.id),objectiveId=linkedId(q.objectiveId),correctChoiceId=linkedId(q.correctChoiceId);
+    insist(!questionIds.has(qid)&&(draft||objectiveIds.has(objectiveId)),'Duplicate question or unknown objective');questionIds.add(qid);
+    const choices=unique(items(q.choices,2,12,x=>{const c=obj(x,['id','text']);return {id:id(c.id),text:text(c.text)};}));
+    insist(draft||choices.some(c=>c.id===correctChoiceId),'Unknown correct choice');
+    return {id:qid,prompt:text(q.prompt),choices,objectiveId,weight:int(q.weight,1,100),critical:bool(q.critical),correctChoiceId,feedback:text(q.feedback)};
   };
   const activity=(v:unknown,task:boolean):AuthoredActivity|AuthoredTask=>{
     const a=obj(v,['id','title','instructions','questions','passPercent',...(task?['kind']:[])]);
-    const base={id:id(a.id),title:str(a.title,200),instructions:str(a.instructions),questions:list(a.questions,1,64,question),passPercent:int(a.passPercent,1,100)};
+    const base={id:id(a.id),title:text(a.title,200),instructions:text(a.instructions),questions:items(a.questions,1,64,question),passPercent:int(a.passPercent,1,100)};
     if(!task)return base;
     insist(a.kind==='core'||a.kind==='advanced','Unsupported task kind');return {...base,kind:a.kind};
   };
-  const blocks=unique(list(o.blocks,1,1000,(v):AuthoredBlock=>{
+  const blocks=unique(items(o.blocks,1,1000,(v):AuthoredBlock=>{
     const q=v as Record<string,unknown>;insist(q&&blockTypes.includes(q.type as never),'Unsupported mandatory block type');
     const bid=id(q.id);
     switch(q.type){
-      case 'heading':{const a=obj(v,['id','type','text','level']);insist(a.level===2||a.level===3,'Invalid heading level');return {id:bid,type:'heading',text:str(a.text,200),level:a.level};}
-      case 'text':{const a=obj(v,['id','type','text']);return {id:bid,type:'text',text:str(a.text,32000)};}
-      case 'code':{const a=obj(v,['id','type','language','code']);return {id:bid,type:'code',language:str(a.language,32),code:str(a.code,32000)};}
+      case 'heading':{const a=obj(v,['id','type','text','level']);insist(a.level===2||a.level===3,'Invalid heading level');return {id:bid,type:'heading',text:text(a.text,200),level:a.level};}
+      case 'text':{const a=obj(v,['id','type','text']);return {id:bid,type:'text',text:text(a.text,32000)};}
+      case 'code':{const a=obj(v,['id','type','language','code']);return {id:bid,type:'code',language:text(a.language,32),code:text(a.code,32000)};}
       case 'diagram':{
         const a=obj(v,['id','type','description','nodes','edges']);
-        const nodes=unique(list(a.nodes,1,24,x=>{const n=obj(x,['id','label']);return {id:id(n.id),label:str(n.label,200)};}));
+        const nodes=unique(items(a.nodes,1,24,x=>{const n=obj(x,['id','label']);return {id:id(n.id),label:text(n.label,200)};}));
         const ids=new Set(nodes.map(x=>x.id));
-        const edges=list(a.edges,0,48,x=>{const e=obj(x,['from','to'],['label']),from=id(e.from),to=id(e.to);insist(ids.has(from)&&ids.has(to),'Unknown diagram node');return {from,to,...(e.label===undefined?{}:{label:str(e.label,200)})};});
-        return {id:bid,type:'diagram',description:str(a.description),nodes,edges};
+        const edges=items(a.edges,0,48,x=>{const e=obj(x,['from','to'],['label']),from=linkedId(e.from),to=linkedId(e.to);insist(draft||ids.has(from)&&ids.has(to),'Unknown diagram node');return {from,to,...(e.label===undefined?{}:{label:text(e.label,200)})};});
+        return {id:bid,type:'diagram',description:text(a.description),nodes,edges};
       }
       case 'quiz':{const a=obj(v,['id','type','question']);return {id:bid,type:'quiz',question:question(a.question)};}
       default:throw Error('Unsupported mandatory block type');
     }
   }));
-  const tasks=unique(list(o.tasks,1,64,x=>activity(x,true) as AuthoredTask));
-  insist(tasks.some(t=>t.kind==='core'),'Missing Core Task');
+  const tasks=unique(items(o.tasks,1,64,x=>activity(x,true) as AuthoredTask));
+  insist(draft||tasks.some(t=>t.kind==='core'),'Missing Core Task');
   const finalAssessment=activity(o.finalAssessment,false);
   unique([...tasks,finalAssessment,...blocks.filter(b=>b.type==='quiz')]);
-  insist(objectives.every(o=>finalAssessment.questions.some(q=>q.objectiveId===o.id)),'Final assessment does not cover every objective');
-  return {id:id(o.id),title:str(o.title,200),objectives,blocks,tasks,finalAssessment};
+  insist(draft||objectives.every(o=>finalAssessment.questions.some(q=>q.objectiveId===o.id)),'Final assessment does not cover every objective');
+  return {id:id(o.id),title:text(o.title,200),objectives,blocks,tasks,finalAssessment};
 }
 export function readLesson(zip:CourseZip,entry:LessonEntry):AuthoredLesson{
   const bytes=zip.entry(entry.path);insist(sha256(bytes)===entry.sha256,'Lesson SHA-256 mismatch: '+entry.id);

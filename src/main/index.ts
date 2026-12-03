@@ -3,6 +3,7 @@ import { existsSync,mkdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { contentMethods,contentChannel } from '../shared/content.ts';
 import { learningChannels } from '../shared/learning.ts';
 import { channels } from '../shared/desktop.ts';
 import type { StorageConfig,DisposableCategory,Retention,StorageInspection,CleanupPreview,CleanupResult,StorageOperation } from '../shared/desktop.ts';
@@ -67,6 +68,20 @@ async function start(){
   });
   for(const name of ['list','course','lesson','resume','attempts'] as const)ipcMain.handle(learningChannels[name],(event,...args:unknown[])=>{check(event);return foreground('learning-read',[name,...args]);});
   for(const name of ['anchor','submit','activate'] as const)ipcMain.handle(learningChannels[name],(event,...args:unknown[])=>{check(event);return foreground('learning-write',[name,...args]);});
+  ipcMain.handle(contentChannel('exportCourse'),async(event,course:unknown,revision:unknown)=>{
+    check(event);await service();
+    const result=await dialog.showSaveDialog(window,{defaultPath:'course.praxis-course',filters:[{name:'Praxis course',extensions:['praxis-course']}]});
+    if(result.canceled||!result.filePath)return {status:'cancelled'};
+    return foreground('export-course',[course,revision,result.filePath]);
+  });
+  const reads=new Set(['getCourseCapabilities','listDrafts','getDraft','getDraftLesson','validateDraft','listTopics','listConcepts','getConcept','listRelations','listConceptLinks','searchContent','listCollections','listCollectionItems','listFavorites']);
+  for(const method of contentMethods){
+    if(method==='exportCourse')continue;
+    ipcMain.handle(contentChannel(method),(event,...args:unknown[])=>{
+      check(event);
+      return method==='rebuildSearch'?foreground('index-rebuild'):foreground(reads.has(method)?'content-read':'content-write',[method,...args]);
+    });
+  }
   ipcMain.handle(channels.storage,async event=>{check(event);await ready;return getStatus();});
   ipcMain.handle(channels.appearance,event=>{check(event);try{return readAppearance(appearanceFile);}catch(error){console.warn('Appearance recovery:',error);return defaultAppearance;}});
   ipcMain.handle(channels.setAppearance,(event,patch:unknown)=>{check(event);return writeAppearance(appearanceFile,patch);});
