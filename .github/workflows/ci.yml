@@ -17,6 +17,9 @@ jobs:
         os: [windows-2025, ubuntu-26.04]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
@@ -27,13 +30,21 @@ jobs:
         run: npm install --global pnpm@12.26.0
       - name: Verify primary runtime
         run: node -e "if(process.version!=='v27.0.0-alpha.0.2.0')process.exit(1)"
-      - run: pnpm --version
+      - name: Verify pnpm
+        run: test "$(pnpm --version)" = '12.26.0'
       - name: Require committed lockfile
         run: git ls-files --error-unmatch pnpm-lock.yaml
-      - run: pnpm install --frozen-lockfile
+      - run: pnpm install --frozen-lockfile --prod=false
+      - name: Verify installed toolchain
+        run: |
+          pnpm exec tsc --version
+          pnpm exec vitest --version
+          node -e "for(const name of ['electron','playwright','vite','vitest']) console.log(name,require.resolve(name))"
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+      - name: Verify build artifacts
+        run: node -e "for(const f of ['dist/main/index.mjs','dist/preload/index.cjs','dist/renderer/index.html']) if(!require('node:fs').existsSync(f)) throw Error('Missing '+f); else console.log(f)"
       - if: runner.os == 'Windows'
         run: pnpm smoke
       - if: runner.os == 'Linux'
