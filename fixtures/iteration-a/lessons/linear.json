@@ -1,0 +1,334 @@
+{
+  "id": "linear",
+  "title": "Linear search",
+  "objectives": [
+    {
+      "id": "trace",
+      "text": "Trace a linear search and determine the first matching index."
+    },
+    {
+      "id": "cost",
+      "text": "Explain worst-case work and the missing-value case."
+    }
+  ],
+  "blocks": [
+    {
+      "id": "overview",
+      "type": "heading",
+      "level": 2,
+      "text": "Finding a value without assumptions"
+    },
+    {
+      "id": "explanation",
+      "type": "text",
+      "text": "Linear search examines elements from left to right. At each index it compares the element with the target. It returns the first matching index, or -1 if no element matches. No sorting is necessary. For an array of n elements, at most n comparisons are required."
+    },
+    {
+      "id": "code",
+      "type": "code",
+      "language": "javascript",
+      "code": "function find(values, target) {\n  for (let i = 0; i < values.length; i++) {\n    if (values[i] === target) return i;\n  }\n  return -1;\n}"
+    },
+    {
+      "id": "flow",
+      "type": "diagram",
+      "description": "Start at index zero; compare; return on match; otherwise move to the next index until the array is exhausted.",
+      "nodes": [
+        {
+          "id": "start",
+          "label": "Start i = 0"
+        },
+        {
+          "id": "compare",
+          "label": "Match?"
+        },
+        {
+          "id": "found",
+          "label": "Return i"
+        },
+        {
+          "id": "advance",
+          "label": "Next index"
+        },
+        {
+          "id": "end",
+          "label": "Return -1"
+        }
+      ],
+      "edges": [
+        {
+          "from": "start",
+          "to": "compare"
+        },
+        {
+          "from": "compare",
+          "to": "found",
+          "label": "yes"
+        },
+        {
+          "from": "compare",
+          "to": "advance",
+          "label": "no"
+        },
+        {
+          "from": "advance",
+          "to": "compare",
+          "label": "within bounds"
+        },
+        {
+          "from": "advance",
+          "to": "end",
+          "label": "exhausted"
+        }
+      ]
+    },
+    {
+      "id": "self-check",
+      "type": "quiz",
+      "question": {
+        "id": "practice-linear",
+        "prompt": "Find 7 in [4,7,9]. Which index is returned?",
+        "choices": [
+          {
+            "id": "choice-1",
+            "text": "0"
+          },
+          {
+            "id": "choice-2",
+            "text": "1"
+          },
+          {
+            "id": "choice-3",
+            "text": "2"
+          }
+        ],
+        "correctChoiceId": "choice-2",
+        "objectiveId": "trace",
+        "weight": 1,
+        "critical": false,
+        "feedback": "1"
+      }
+    }
+  ],
+  "tasks": [
+    {
+      "id": "trace-task",
+      "title": "Trace the loop",
+      "instructions": "Apply zero-based indexing to the example.",
+      "kind": "core",
+      "passPercent": 100,
+      "questions": [
+        {
+          "id": "core-trace",
+          "prompt": "Find 3 in [8,3,3,1].",
+          "choices": [
+            {
+              "id": "choice-1",
+              "text": "0"
+            },
+            {
+              "id": "choice-2",
+              "text": "1"
+            },
+            {
+              "id": "choice-3",
+              "text": "2"
+            },
+            {
+              "id": "choice-4",
+              "text": "-1"
+            }
+          ],
+          "correctChoiceId": "choice-2",
+          "objectiveId": "trace",
+          "weight": 1,
+          "critical": false,
+          "feedback": "1"
+        }
+      ]
+    },
+    {
+      "id": "cost-task",
+      "title": "Analyze work",
+      "instructions": "Determine the number of comparisons for a missing value.",
+      "kind": "core",
+      "passPercent": 100,
+      "questions": [
+        {
+          "id": "core-cost",
+          "prompt": "Find 9 in [2,4,6,8]. How many comparisons?",
+          "choices": [
+            {
+              "id": "choice-1",
+              "text": "1"
+            },
+            {
+              "id": "choice-2",
+              "text": "2"
+            },
+            {
+              "id": "choice-3",
+              "text": "4"
+            }
+          ],
+          "correctChoiceId": "choice-3",
+          "objectiveId": "cost",
+          "weight": 1,
+          "critical": false,
+          "feedback": "4"
+        }
+      ]
+    },
+    {
+      "id": "advanced-task",
+      "title": "Handle repeated values",
+      "instructions": "Reason about the first-match policy.",
+      "kind": "advanced",
+      "passPercent": 100,
+      "questions": [
+        {
+          "id": "advanced-trace",
+          "prompt": "Find 5 in [5,2,5,5].",
+          "choices": [
+            {
+              "id": "choice-1",
+              "text": "3"
+            },
+            {
+              "id": "choice-2",
+              "text": "2"
+            },
+            {
+              "id": "choice-3",
+              "text": "0"
+            }
+          ],
+          "correctChoiceId": "choice-3",
+          "objectiveId": "trace",
+          "weight": 1,
+          "critical": false,
+          "feedback": "0"
+        }
+      ]
+    }
+  ],
+  "finalAssessment": {
+    "id": "final",
+    "title": "Linear search assessment",
+    "instructions": "Answer all five questions. At least 80% and the essential criterion are required.",
+    "passPercent": 80,
+    "questions": [
+      {
+        "id": "f1",
+        "prompt": "What index is returned if the target is absent?",
+        "choices": [
+          {
+            "id": "choice-1",
+            "text": "0"
+          },
+          {
+            "id": "choice-2",
+            "text": "-1"
+          },
+          {
+            "id": "choice-3",
+            "text": "n"
+          }
+        ],
+        "correctChoiceId": "choice-2",
+        "objectiveId": "cost",
+        "weight": 1,
+        "critical": true,
+        "feedback": "-1"
+      },
+      {
+        "id": "f2",
+        "prompt": "Find 2 in [9,2,1].",
+        "choices": [
+          {
+            "id": "choice-1",
+            "text": "1"
+          },
+          {
+            "id": "choice-2",
+            "text": "2"
+          },
+          {
+            "id": "choice-3",
+            "text": "0"
+          }
+        ],
+        "correctChoiceId": "choice-1",
+        "objectiveId": "trace",
+        "weight": 1,
+        "critical": false,
+        "feedback": "1"
+      },
+      {
+        "id": "f3",
+        "prompt": "Worst-case comparisons in an array of 10 elements?",
+        "choices": [
+          {
+            "id": "choice-1",
+            "text": "1"
+          },
+          {
+            "id": "choice-2",
+            "text": "5"
+          },
+          {
+            "id": "choice-3",
+            "text": "10"
+          }
+        ],
+        "correctChoiceId": "choice-3",
+        "objectiveId": "cost",
+        "weight": 1,
+        "critical": false,
+        "feedback": "10"
+      },
+      {
+        "id": "f4",
+        "prompt": "Does linear search require sorted data?",
+        "choices": [
+          {
+            "id": "choice-1",
+            "text": "Yes"
+          },
+          {
+            "id": "choice-2",
+            "text": "No"
+          }
+        ],
+        "correctChoiceId": "choice-2",
+        "objectiveId": "cost",
+        "weight": 1,
+        "critical": false,
+        "feedback": "No"
+      },
+      {
+        "id": "f5",
+        "prompt": "Find 1 in [1,1,1].",
+        "choices": [
+          {
+            "id": "choice-1",
+            "text": "2"
+          },
+          {
+            "id": "choice-2",
+            "text": "0"
+          },
+          {
+            "id": "choice-3",
+            "text": "1"
+          }
+        ],
+        "correctChoiceId": "choice-2",
+        "objectiveId": "trace",
+        "weight": 1,
+        "critical": false,
+        "feedback": "0"
+      }
+    ]
+  }
+}
