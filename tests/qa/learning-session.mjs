@@ -1,12 +1,10 @@
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
-import { mkdtemp,mkdir,writeFile,readFile,rm,stat } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { mkdtemp,mkdir,writeFile,rm } from 'node:fs/promises';
+import { tmpdir,networkInterfaces } from 'node:os';
+import { readlinkSync } from 'node:fs';
 import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 import { launchDesktop,readyPage,homeReady } from './desktop-session.mjs';
-import { snapshot } from './storage-fixture.mjs';
-import { courseFixture,courseCases,ids,names } from './learning-fixture.mjs';
+import { ids } from './learning-fixture.mjs';
 
 export const learningMethods=['importCourse','listCourses','getCourse','getLesson','saveAnchor','getResume','submitActivity','listAttempts','activateRevision'];
 export async function assertLearningAPI(page){
@@ -45,6 +43,12 @@ export async function allAttempts(page,ref){
   return result;
 }
 export async function startLearningSession({prefix='praxis-qa-learning-',output='qa-output/learning',configured=true}={}){
+  if(process.env.PRAXIS_QA_NET_PARENT){
+    const namespace=readlinkSync('/proc/self/ns/net');
+    assert.notEqual(namespace,process.env.PRAXIS_QA_NET_PARENT,'network namespace is not isolated');
+    assert.ok(Object.values(networkInterfaces()).flat().every(i=>i.internal),'non-loopback network interface present');
+    console.log('PRAXIS_LEARNING_OS_OFFLINE '+namespace);
+  }
   const dir=await mkdtemp(join(tmpdir(),prefix));
   const env={...process.env,PRAXIS_BOOTSTRAP_DIR:join(dir,'bootstrap')};
   const data=join(dir,'custom data'),overrides={library:join(dir,'library override')};

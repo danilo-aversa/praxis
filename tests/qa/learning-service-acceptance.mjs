@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { readFile,writeFile,rm,stat } from 'node:fs/promises';
+import { readFile,writeFile,rm,stat,rename } from 'node:fs/promises';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { startLearningSession,lessonRef,ipc,pickArchive,assertPublicLesson,allAttempts } from './learning-session.mjs';
@@ -124,6 +124,33 @@ try{
     const backup=await call('backupDatabase');const db=new DatabaseSync(backup,{readOnly:true});
     try{assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check,'ok');}finally{db.close();}
     const original=join(s.state.paths.database,'praxis.sqlite');assert.ok((await stat(original)).isFile());
+  });
+  await check('restart recovers only journal-owned interrupted publication',async()=>{
+    const history=await allAttempts(s.page,ref),library=s.state.paths.library,dbPath=join(s.state.paths.database,'praxis.sqlite');
+    await s.close();
+    const db=new DatabaseSync(dbPath);let installed,orphan=randomUUID(),partial=randomUUID();
+    try{
+      assert.equal(db.prepare('PRAGMA user_version').get().user_version,3);
+      installed=String(db.prepare('SELECT file_id FROM learning_revisions WHERE course_id=? AND revision_id=?').get(ids.course,ids.r1).file_id);
+      const insert=db.prepare('INSERT INTO learning_imports VALUES(?)');
+      insert.run(orphan);insert.run(partial);insert.run(installed);
+    }finally{db.close();}
+    const directory=join(library,'praxis-courses');
+    const interrupted=join(directory,orphan+'.praxis-course'),unfinished=join(directory,partial+'.praxis-course.partial'),unowned=join(directory,'unowned.txt');
+    await writeFile(interrupted,variants.valid);await writeFile(unfinished,'incomplete');await writeFile(unowned,'unrelated data');
+    const installedPath=join(directory,installed+'.praxis-course'),installedBytes=await readFile(installedPath);
+    await s.restart();
+    await assert.rejects(stat(interrupted),{code:'ENOENT'});await assert.rejects(stat(unfinished),{code:'ENOENT'});
+    assert.deepEqual(await readFile(installedPath),installedBytes);assert.equal(await readFile(unowned,'utf8'),'unrelated data');
+    assert.deepEqual(await allAttempts(s.page,ref),history);
+    const db2=new DatabaseSync(dbPath,{readOnly:true});try{assert.equal(db2.prepare('SELECT count(*) AS n FROM learning_imports').get().n,0);}finally{db2.close();}
+    // Lose the installed file, not its learner records. Recovery must not fabricate a new course.
+    await s.close();const displaced=installedPath+'.qa-displaced';await rename(installedPath,displaced);
+    try{
+      await s.restart();assert.equal((await call('getCourse',ids.course)).available,false);
+      await assert.rejects(get());assert.deepEqual(await allAttempts(s.page,ref),history);
+    }finally{await s.close();await rename(displaced,installedPath);}
+    await s.restart();assert.equal((await call('getCourse',ids.course)).available,true);assert.equal((await current()).fullCompletion,true);
   });
   assert.deepEqual(s.errors,[]);assert.deepEqual(s.requests,[]);
   console.log('PRAXIS_LEARNING_SERVICE_PASS '+JSON.stringify({platform:process.platform,packaged:report.packaged,scenarios:report.scenarios.length,history:true,offlineRenderer:true}));
