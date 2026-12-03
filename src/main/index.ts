@@ -71,8 +71,9 @@ async function start(){
   ipcMain.handle(channels.relocate,async(event,input:unknown)=>{check(event);await service();if(!config||pending)throw new Error('Storage is busy or unavailable.');scheduleRelocation(file,config,input);restartRequired=true;return getStatus();});
   ipcMain.handle(channels.cancel,async event=>{check(event);await ready;if(pending)throw new Error('Storage operation still running.');cancelRelocation(file);restartRequired=!!recoveryError||relocating||(!client&&config!==null);return getStatus();});
   await window.loadFile(resolve(here,'../renderer/index.html'));
-  const sweep=()=>{if(!client||restartRequired||recoveryError||pending||closing)return;try{if(readAppearance(appearanceFile).resourceSaver)return;}catch{return;}
-    void run('clean',[true]).catch(error=>console.warn('Storage sweep failed:',error));};
+  const sweep=()=>{if(!client||restartRequired||recoveryError||pending||closing)return;
+    let limit=128;try{if(readAppearance(appearanceFile).resourceSaver)limit=32;}catch{limit=32;}
+    void run('clean',[limit]).catch(error=>console.warn('Storage sweep failed:',error));};
   // Give real UI startup and first interaction priority over optional maintenance.
   const first=setTimeout(sweep,30000);first.unref();timer=setInterval(sweep,60*60*1000);timer.unref();
 }

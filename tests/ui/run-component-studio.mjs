@@ -101,6 +101,15 @@ try {
     }
     for(const width of [640,1024])await capture('stress-'+p+'-'+width,width);
   }
+  await profile.selectOption('normal');
+  await page.getByRole('combobox',{name:'Text scale'}).selectOption('2');
+  await capture('text-scale-200-dark-640',640);
+  const saver=page.getByRole('switch',{name:'Resource saver',exact:true});
+  await saver.focus();await page.keyboard.press('Space');
+  assert.equal(await saver.isChecked(),true);
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  assert.deepEqual(await page.evaluate(()=>document.getAnimations().filter(a=>a.playState==='running'||a.pending).map(a=>a.animationName||a.transitionProperty)),[]);
+  await page.keyboard.press('Space');assert.equal(await saver.isChecked(),false);
   await writeFile(join(output,'summary.json'),JSON.stringify(reports,null,2));
   assert.deepEqual(errors,[]);
   const hard=reports.reduce((n,r)=>n+r.counts.errors,0);

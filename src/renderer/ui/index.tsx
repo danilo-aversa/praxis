@@ -1,19 +1,57 @@
-import { useLayoutEffect, useId, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useId, useRef, useState } from 'react';
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from 'react';
+import { appearanceThemes } from '../../shared/desktop.ts';
+import type { AppearancePreferences, AppearanceTheme } from '../../shared/desktop.ts';
+import '../fonts.css';
 import './tokens.css';
 import './components.css';
 
-export const themeNames = ['Spectrum', 'Blueprint', 'Botanical', 'Graphite', 'Aurora'] as const;
-export type ThemeName = typeof themeNames[number];
-export type ThemeMode = 'system' | 'light' | 'dark';
+export const themeNames = appearanceThemes;
+export type ThemeName = AppearanceTheme;
+export type ThemeMode = AppearancePreferences['mode'];
+const defaultAppearance:AppearancePreferences={theme:'Spectrum',mode:'system',textScale:1,resourceSaver:false};
+function useAppearanceTokens(value:AppearancePreferences) {
+  useLayoutEffect(()=>{
+    const root=document.documentElement;
+    root.dataset.theme=value.theme;
+    root.dataset.mode=value.mode;
+    root.dataset.resourceSaver=String(value.resourceSaver);
+    root.style.setProperty('--text-scale',String(value.textScale));
+  },[value.theme,value.mode,value.resourceSaver,value.textScale]);
+}
+// Component Studio is intentionally independent of privileged application services.
 export function useAppearance() {
-  const [theme, setTheme] = useState<ThemeName>('Spectrum');
-  const [mode, setMode] = useState<ThemeMode>('system');
-  useLayoutEffect(() => {
-    document.documentElement.dataset.theme = theme;
-    document.documentElement.dataset.mode = mode;
-  }, [theme, mode]);
-  return { theme, setTheme, mode, setMode };
+  const [value,setValue]=useState<AppearancePreferences>(defaultAppearance);
+  useAppearanceTokens(value);
+  return {...value, setTheme:(theme:ThemeName)=>setValue(v=>({...v,theme})),setMode:(mode:ThemeMode)=>setValue(v=>({...v,mode})),setTextScale:(textScale:number)=>setValue(v=>({...v,textScale})),setResourceSaver:(resourceSaver:boolean)=>setValue(v=>({...v,resourceSaver}))};
+}
+export function usePersistentAppearance() {
+  const [value,setValue]=useState<AppearancePreferences>(defaultAppearance);
+  const [loaded,setLoaded]=useState(false);
+  const [saving,setSaving]=useState(false);
+  const [error,setError]=useState('');
+  const acknowledged=useRef(defaultAppearance);
+  const sequence=useRef(0);
+  const queue=useRef<Promise<void>>(Promise.resolve());
+  useAppearanceTokens(value);
+  useEffect(()=>{
+    let active=true;
+    void window.praxis.getAppearance().then(next=>{if(active){acknowledged.current=next;setValue(next);}}).catch(e=>{if(active)setError(String(e));}).finally(()=>{if(active)setLoaded(true);});
+    return ()=>{active=false;};
+  },[]);
+  const patch=(change:Partial<AppearancePreferences>)=>{
+    if(!loaded)return;
+    const id=++sequence.current;
+    setSaving(true);setError('');setValue(v=>({...v,...change}));
+    queue.current=queue.current.then(async()=>{
+      try{
+        acknowledged.current=await window.praxis.setAppearance(change);
+        if(id===sequence.current)setValue(acknowledged.current);
+      }catch(e){if(id===sequence.current){setValue(acknowledged.current);setError('Appearance could not be saved: '+String(e));}}
+      finally{if(id===sequence.current)setSaving(false);}
+    });
+  };
+  return {...value, loaded,saving,error,setTheme:(theme:ThemeName)=>patch({theme}),setMode:(mode:ThemeMode)=>patch({mode}),setTextScale:(textScale:number)=>patch({textScale}),setResourceSaver:(resourceSaver:boolean)=>patch({resourceSaver})};
 }
 export function Button({ variant = 'secondary', className = '', type = 'button', busy, disabled, onClick, children, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'secondary' | 'quiet'; busy?: boolean }) {
   return <button {...props} type={type} className={'px-button px-button--' + variant + ' ' + className} disabled={disabled} aria-busy={busy || undefined} aria-disabled={busy || disabled || undefined}
@@ -21,10 +59,13 @@ export function Button({ variant = 'secondary', className = '', type = 'button',
     {busy !== undefined && <span className="px-busy-slot" aria-hidden="true">{busy && <span className="px-spinner"/>}</span>}<span className="px-button-label">{children}</span>
   </button>;
 }
-export function Select({ label, children, id, ...props }: SelectHTMLAttributes<HTMLSelectElement> & { label: string }) {
+export function Select({ label, children, options, id, ...props }: SelectHTMLAttributes<HTMLSelectElement> & { label: string; options?: ReadonlyArray<{value:string;label:string}> }) {
   const generated = useId();
   const controlId = id ?? generated;
-  return <label className="px-field" htmlFor={controlId}><span id={generated + "-label"}>{label}</span><select {...props} id={controlId} aria-labelledby={generated + "-label"}>{children}</select></label>;
+  return <label className="px-field" htmlFor={controlId}><span id={generated + "-label"}>{label}</span><select {...props} id={controlId} aria-labelledby={generated + "-label"}>{options?.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}{children}</select></label>;
+}
+export function Switch({label,checked,onChange,disabled}:{label:string;checked:boolean;onChange:(value:boolean)=>void;disabled?:boolean}){
+  return <label className="px-switch"><input type="checkbox" role="switch" checked={checked} disabled={disabled} onChange={e=>onChange(e.currentTarget.checked)}/><span className="px-switch-track" aria-hidden="true"/><span>{label}</span></label>;
 }
 export function TextField({ label, hint, error, id, ...props }: InputHTMLAttributes<HTMLInputElement> & {label: string; hint?: string; error?: string}) {
   const generated=useId();
@@ -54,10 +95,10 @@ export function ConfirmDialog({open,title,children,confirmLabel='Confirm',cancel
 export function LoadingState({children='Loading…'}:{children?:ReactNode}) {
   return <div className="px-loading" role="status"><span className="px-spinner" aria-hidden="true"/>{children}</div>;
 }
-export function AppearanceControls({ appearance, children }: { appearance: ReturnType<typeof useAppearance>; children?: ReactNode }) {
+export function AppearanceControls({ appearance, children, extended=false }: { appearance: ReturnType<typeof useAppearance>; children?: ReactNode; extended?: boolean }) {
   return <div className="px-fields">
     <Select label="Theme" value={appearance.theme} onChange={e => appearance.setTheme(e.currentTarget.value as ThemeName)}>{themeNames.map(name => <option key={name}>{name}</option>)}</Select>
-    <Select label="Color mode" value={appearance.mode} onChange={e => appearance.setMode(e.currentTarget.value as ThemeMode)}><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></Select>{children}
+    <Select label="Color mode" value={appearance.mode} onChange={e => appearance.setMode(e.currentTarget.value as ThemeMode)}><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></Select>{extended&&<><Select label="Text scale" value={appearance.textScale} onChange={e=>appearance.setTextScale(Number(e.currentTarget.value))}>{[...new Set([.8,1,1.25,1.5,1.75,2,appearance.textScale])].sort((a,b)=>a-b).map(n=><option key={n} value={n}>{Math.round(n*100)}%</option>)}</Select><Switch label="Resource saver" checked={appearance.resourceSaver} onChange={appearance.setResourceSaver}/></>}{children}
   </div>;
 }
 export function Icon({ name }: { name: 'home' | 'settings' | 'folder' }) {
