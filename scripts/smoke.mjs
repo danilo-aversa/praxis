@@ -1,5 +1,5 @@
 import { _electron as electron } from 'playwright';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import assert from 'node:assert/strict';
@@ -28,4 +28,27 @@ try {
   });
   assert.equal(embedded.userData,state.paths.session);assert.equal(embedded.match,'praxis');
   console.log(JSON.stringify(embedded));
+  const inspection=await next.evaluate(()=>window.praxis.inspectStorage());
+  assert.equal(inspection.categories.find(c=>c.category==='database').path,state.paths.database);
+  await next.evaluate(()=>window.praxis.setRetention('cache',{maxAgeMs:0,maxBytes:0}));
+  const cleaned=await next.evaluate(()=>window.praxis.cleanStorage());assert.equal(cleaned.removed,0);
+  const backup=await next.evaluate(()=>window.praxis.backupDatabase());assert.ok(backup.endsWith('.sqlite'));
+  await writeFile(join(state.paths.library,'test.json'),'preserve');
+  const moved=join(dir,'moved');
+  await next.evaluate(root=>window.praxis.scheduleRelocation({root,overrides:{}}),moved);
+  await app.close();app=undefined;
+  app=await electron.launch({args:['.'],env,timeout:30000});
+  const relocated=await app.firstWindow();
+  const updated=await relocated.evaluate(()=>window.praxis.getStorage());
+  assert.equal(updated.root,moved);assert.equal(updated.recoveryError,undefined);
+  assert.equal(await readFile(join(updated.paths.library,'test.json'),'utf8'),'preserve');
+  assert.equal(await readFile(join(state.paths.library,'test.json'),'utf8'),'preserve');
+  assert.equal((await relocated.evaluate(()=>window.praxis.inspectStorage())).categories.find(c=>c.category==='cache').policy.maxBytes,0);
+  await app.close();app=undefined;
+  await rm(updated.paths.library,{recursive:true});
+  app=await electron.launch({args:['.'],env,timeout:30000});
+  const recovery=await app.firstWindow();
+  const failed=await recovery.evaluate(()=>window.praxis.getStorage());
+  assert.ok(failed.recoveryError);assert.equal(failed.root,moved);
+  assert.equal(await readFile(join(state.paths.library,'test.json'),'utf8'),'preserve');
 }finally{if(app)await app.close();await rm(dir,{recursive:true,force:true});}
