@@ -38,7 +38,11 @@ if(installedRoot){
     execFileSync(process.execPath,[prepare],{env:uninstallEnv,stdio:'inherit',timeout:120000});
     const uninstallers=(await readdir(installedRoot)).filter(n=>/^Uninstall.*\.exe$/i.test(n));
     assert.equal(uninstallers.length,1);
-    execFileSync(join(installedRoot,uninstallers[0]),['/S'],{stdio:'inherit',timeout:120000});
+    // NSIS can spawn a temporary uninstaller child and exit its original process.
+    // PowerShell Start-Process -Wait waits for the process tree, not just the launcher.
+    execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-Command',
+      "$p=Start-Process -FilePath $env:QA_UNINSTALLER -ArgumentList '/S' -Wait -PassThru; if($p.ExitCode -ne 0){throw ('NSIS uninstall exit '+$p.ExitCode)}"],
+      {env:{...env,QA_UNINSTALLER:join(installedRoot,uninstallers[0])},stdio:'inherit',timeout:120000});
     assert.ok(!existsSync(env.PRAXIS_QA_EXECUTABLE),'installed executable still present');
     execFileSync(process.execPath,[verify],{env:uninstallEnv,stdio:'inherit',timeout:120000});
   }else console.log('PENDING shared uninstall fixture scripts not integrated');
