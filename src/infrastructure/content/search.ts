@@ -46,22 +46,27 @@ export class SearchService{
       this.db.prepare('DELETE FROM content_index_pending WHERE scope=?').run(scope);
     });
   }
+  refresh(scope:string,check:()=>void=()=>{}):string|null{
+    if(!this.db.prepare('SELECT 1 FROM content_index_pending WHERE scope=?').get(scope))return null;
+    try{this.index(scope,check);return null;}
+    catch(e){if(String(e).includes('cancelled'))throw e;const message=String(e);this.db.prepare('UPDATE content_index_pending SET error=? WHERE scope=?').run(message.slice(0,2000),scope);return message;}
+  }
   flush(limit=4,check:()=>void=()=>{}){
     const errors:string[]=[];let indexed=0;
-    for(const row of this.db.prepare('SELECT scope FROM content_index_pending ORDER BY scope LIMIT ?').all(limit)){
-      check();try{this.index(String(row.scope),check);indexed++;}catch(e){errors.push(String(row.scope)+': '+String(e));}
+    for(const row of this.db.prepare('SELECT scope FROM content_index_pending WHERE error IS NULL ORDER BY scope LIMIT ?').all(limit)){
+      check();const scope=String(row.scope),error=this.refresh(scope,check);if(error)errors.push(scope+': '+error);else indexed++;
     }
     return {indexed,errors};
   }
   rebuild(check:()=>void=()=>{}){
     // Mark all authoritative scopes pending before clearing, never advertise stale rows.
     tx(this.db,()=>{
-      this.db.exec("INSERT OR IGNORE INTO content_index_pending SELECT 'course:'||id FROM learning_courses; INSERT OR IGNORE INTO content_index_pending SELECT 'concept:'||id FROM kb_concepts; DELETE FROM content_fts; DELETE FROM content_search_docs; DELETE FROM content_exact;");
+      this.db.exec("INSERT OR IGNORE INTO content_index_pending(scope) SELECT 'course:'||id FROM learning_courses; INSERT OR IGNORE INTO content_index_pending(scope) SELECT 'concept:'||id FROM kb_concepts; UPDATE content_index_pending SET error=NULL; DELETE FROM content_fts; DELETE FROM content_search_docs; DELETE FROM content_exact;");
     });
     let indexed=0;const errors:string[]=[];let last='';
     while(true){
       check();const rows=this.db.prepare('SELECT scope FROM content_index_pending WHERE scope>? ORDER BY scope LIMIT 32').all(last);if(!rows.length)break;
-      for(const row of rows){check();last=String(row.scope);try{this.index(last,check);indexed++;}catch(e){if(String(e).includes('cancelled'))throw e;errors.push(last+': '+String(e));}}
+      for(const row of rows){check();last=String(row.scope);const error=this.refresh(last,check);if(error)errors.push(last+': '+error);else indexed++;}
     }
     return {indexed,errors:errors.slice(0,100)};
   }

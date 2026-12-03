@@ -86,8 +86,8 @@ export function openDatabase(directory:string):DatabaseSync {
           CREATE INDEX content_search_scope ON content_search_docs(scope);
           CREATE TABLE content_exact(term TEXT NOT NULL, locator TEXT NOT NULL, scope TEXT NOT NULL, PRIMARY KEY(term,locator));
           CREATE INDEX content_exact_scope ON content_exact(scope);
-          CREATE TABLE content_index_pending(scope TEXT PRIMARY KEY);
-          INSERT INTO content_index_pending SELECT 'course:'||id FROM learning_courses;
+          CREATE TABLE content_index_pending(scope TEXT PRIMARY KEY, error TEXT);
+          INSERT INTO content_index_pending(scope) SELECT 'course:'||id FROM learning_courses;
           PRAGMA user_version=4;
         `);
         db.exec('COMMIT');

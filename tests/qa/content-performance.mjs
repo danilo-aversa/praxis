@@ -21,7 +21,7 @@ let s;try{
  report.profile.resourceSaver=(await call('getAppearance')).resourceSaver;
  for(let i=0;i<20;i++){let p;const t=performance.now();p=await call('searchContent',{query:'searchalias'+i,kind:'concept',limit:30});report.samples.searchIPC.push(performance.now()-t);assert.equal(p.complete,true);assert.equal(p.items[0].title,'QA concept '+String(i).padStart(3,'0'));assert.equal(p.items[0].exact,true);}
  await nav(s.page,'Search').click();await heading(s.page,'Search').waitFor();
- for(let i=0;i<20;i++){await field(s.page,'Search local content').fill('searchalias'+i);await field(s.page,'Content type').selectOption('concept');report.samples.searchUI.push(await measureReady(()=>command(s.page,'Search').click(),()=>command(s.page,'QA concept '+String(i).padStart(3,'0')).waitFor()));}
+ for(let i=0;i<20;i++){await field(s.page,'Search local content').fill('searchalias'+i);await field(s.page,'Content type').selectOption('concept');report.samples.searchUI.push(await measureReady(()=>s.page.getByRole('main').getByRole('button',{name:'Search',exact:true}).click(),()=>command(s.page,'QA concept '+String(i).padStart(3,'0')).waitFor()));}
  // Actual repeat navigation; search results must be usable and home heading correct.
  for(let i=0;i<52;i++){const a=await measureReady(()=>nav(s.page,'Home').click(),()=>heading(s.page,'Home').waitFor());const b=await measureReady(()=>nav(s.page,'Search').click(),()=>field(s.page,'Search local content').waitFor());if(i>=2)report.samples.navigation.push(a,b);if([2,10,25,51].includes(i))report.samples.growth.push({cycle:i,...await processMetrics(s.app)});}
  await goLibrary(s.page);await openCourse(s.page,authored.title);for(let i=0;i<20;i++){

@@ -21,7 +21,7 @@ export async function captureContent(s,name,width=1024,zoom=1){
 export async function makeDraftUI(s,title='QA UI authored course'){
  const page=s.page;await goLibrary(page);await command(page,'New course').click();await heading(page,'Course Editor').waitFor();
  await field(page,'Course title').fill(title);await field(page,'Author').fill(contentInput.author);await field(page,'License').fill(contentInput.license);
- await command(page,'Create draft').click();await heading(page,title).waitFor();await command(page,'Add module').click();await field(page,'Module title').fill('Algorithms');
+ await command(page,'Create draft').click();await heading(page,title).waitFor();await field(page,'Summary').fill('Original native QA course.');await command(page,'Add module').click();await field(page,'Module title').fill('Algorithms');
  await command(page,'Add lesson').click();await field(page,'Lesson title').waitFor();
 }
 async function question(scope,prompt,answer,wrong){
@@ -36,7 +36,7 @@ async function makeLesson(page,title,text){
  await field(page,'Block type').selectOption('code');await command(page,'Add block').click();await field(panel(page,'Blocks'),'Language').fill('javascript');await field(page,'Code').fill('const invariant = true;');
  await field(page,'Block type').selectOption('diagram');await command(page,'Add block').click();await field(page,'Diagram description').fill('Compare then return');await field(page,'Node 1').fill('Compare');await command(page,'Add node').click();await field(page,'Node 2').fill('Return');await command(page,'Add edge').click();
  await field(page,'Block type').selectOption('quiz');await command(page,'Add block').click();await question(panel(page,'Blocks'),'What holds?','Invariant','Random');
- await command(page,'Tasks & assessment').click();await command(page,'Add task').click();await page.getByText('Advanced · Advanced Task',{exact:true}).click();
+ await command(page,'Tasks & assessment').click();await command(page,'Add task').click();await page.getByText('Core · Core Task',{exact:true}).click();
  const tasks=panel(page,'Tasks');await field(tasks,'Task type').selectOption('core');await field(tasks,'Activity title').fill('Core check');await field(tasks,'Instructions').fill('Select the invariant');
  await tasks.getByText('Question 1',{exact:true}).click();await question(tasks,'Core question','Invariant','Random');
  const final=panel(page,'Final Assessment');await field(final,'Instructions').fill('Select the invariant');await final.getByRole('button',{name:'Add question'}).click();await final.getByText('Question 1',{exact:true}).click();await question(final,'Final question','Invariant','Random');
@@ -73,10 +73,10 @@ export async function runContentUI(){
  await check('native knowledge create, topic membership, exact search and deep link',async()=>{
    const page=s.page;await nav(page,'Knowledge Base').click();await heading(page,'Knowledge Base').waitFor();await command(page,'New topic').click();await field(page,'Topic name').fill('QA Algorithms');await command(page,'Save topic').click();
    await command(page,'New concept').click();await field(page,'Concept name').fill('QA Invariant');await field(page,'Aliases (one per line)').fill(keywords.alias);await field(page,'Definition').fill('A preserved condition.');await field(page,'Expanded explanation').fill('A local concept with durable definition.');
-   await field(page,'Topic membership').selectOption({label:'QA Algorithms'});await command(page,'Add topic').click();await command(page,'Save concept').click();
-   await heading(page,'QA Invariant').waitFor();await captureContent(s,'knowledge-light-1024');
-   await nav(page,'Search').click();await heading(page,'Search').waitFor();await field(page,'Search local content').fill(keywords.alias);await field(page,'Content type').selectOption('concept');await command(page,'Search').click();await command(page,'QA Invariant').waitFor();await captureContent(s,'search-light-1024');await command(page,'QA Invariant').click();await heading(page,'QA Invariant').waitFor();
-   await nav(page,'Search').click();await field(page,'Search local content').fill(keywords.body);await field(page,'Content type').selectOption('lesson');await command(page,'Search').click();await command(page,'UI first lesson').click();await lessonReady(page,'UI first lesson');
+   if(await field(page,'Topic membership').locator('option').filter({hasText:'QA Algorithms'}).count()){await field(page,'Topic membership').selectOption({label:'QA Algorithms'});await command(page,'Add topic').click();}await command(page,'Save concept').click();
+   await heading(page,'QA Invariant').waitFor();const concept=(await call('listConcepts')).items.find(c=>c.label==='QA Invariant');assert.equal(concept.topicIds.length,1);await captureContent(s,'knowledge-light-1024');
+   await nav(page,'Search').click();await heading(page,'Search').waitFor();await field(page,'Search local content').fill(keywords.alias);await field(page,'Content type').selectOption('concept');await page.getByRole('main').getByRole('button',{name:'Search',exact:true}).click();await command(page,'QA Invariant').waitFor();await captureContent(s,'search-light-1024');await command(page,'QA Invariant').click();await heading(page,'QA Invariant').waitFor();
+   await nav(page,'Search').click();await field(page,'Search local content').fill(keywords.body);await field(page,'Content type').selectOption('lesson');await page.getByRole('main').getByRole('button',{name:'Search',exact:true}).click();await command(page,'UI first lesson').click();await lessonReady(page,'UI first lesson');
    assert.ok(await page.getByRole('article',{name:'Lesson content'}).getByText(keywords.body,{exact:false}).count());
  });
  assert.deepEqual(s.errors,[]);assert.deepEqual(s.requests,[]);console.log('PRAXIS_CONTENT_UI_PASS '+JSON.stringify({platform:process.platform,packaged:report.packaged,scenarios:report.scenarios.length}));

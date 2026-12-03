@@ -57,7 +57,7 @@ port.on('message',async (message:{id:number;kind:string;args:unknown[];cancel:Sh
         case 'clean':result=janitor.sweep(Date.now(),typeof args[0]==='number'?args[0]:Infinity);break;
         case 'retention':janitor.setRetention(args[0] as DisposableCategory,args[1] as Retention);result=janitor.inspect();break;
         case 'backup':result=await backupDatabase(db,paths.backups);break;
-        case 'import-course':result=await learning!.importCourse(String(args[0]),check);break;
+        case 'import-course':{const receipt=await learning!.importCourse(String(args[0]),check);result=receipt;if(receipt.status==='imported'&&receipt.course)search!.refresh('course:'+receipt.course.id);break;}
         case 'learning-read':{
           switch(args[0]){
             case 'list':result=learning!.listCourses(args[1],args[2]);break;
@@ -72,7 +72,7 @@ port.on('message',async (message:{id:number;kind:string;args:unknown[];cancel:Sh
           switch(args[0]){
             case 'anchor':result=learning!.saveAnchor(args[1],args[2]);break;
             case 'submit':result=learning!.submit(args[1]);break;
-            case 'activate':result=learning!.activateRevision(args[1],args[2]);break;
+            case 'activate':{const course=learning!.activateRevision(args[1],args[2]);result=course;search!.refresh('course:'+course.id);break;}
             default:throw Error('Unknown learning write');
           }break;
         }
@@ -90,14 +90,14 @@ port.on('message',async (message:{id:number;kind:string;args:unknown[];cancel:Sh
             case 'saveDraftLesson':result=authoring!.saveDraftLesson(args[1],args[2]);break;
             case 'discardDraft':result=authoring!.discardDraft(args[1]);break;
             case 'validateDraft':result=authoring!.validateDraft(args[1],check);break;
-            case 'commitDraft':result=await authoring!.commitDraft(args[1],check);break;
+            case 'commitDraft':{const receipt=await authoring!.commitDraft(args[1],check);result=receipt;search!.refresh('course:'+receipt.course.id);break;}
             case 'listTopics':result=knowledge!.listTopics(args[1],args[2]);break;
             case 'saveTopic':result=knowledge!.saveTopic(args[1],args[2]);break;
             case 'deleteTopic':result=knowledge!.deleteTopic(args[1],args[2]);break;
             case 'listConcepts':result=knowledge!.listConcepts(args[1],args[2],args[3]);break;
             case 'getConcept':result=knowledge!.getConcept(args[1]);break;
-            case 'saveConcept':result=knowledge!.saveConcept(args[1],args[2]);break;
-            case 'deleteConcept':result=knowledge!.deleteConcept(args[1],args[2]);break;
+            case 'saveConcept':{const concept=knowledge!.saveConcept(args[1],args[2]);result=concept;search!.refresh('concept:'+concept.id);break;}
+            case 'deleteConcept':result=knowledge!.deleteConcept(args[1],args[2]);search!.refresh('concept:'+String(args[1]));break;
             case 'listRelations':result=knowledge!.listRelations(args[1],args[2],args[3]);break;
             case 'addRelation':result=knowledge!.addRelation(args[1]);break;
             case 'deleteRelation':result=knowledge!.deleteRelation(args[1]);break;
