@@ -34,7 +34,7 @@ function Usage({inspection}:{inspection:StorageInspection}){
   return <div className="px-storage-detail">
     <dl className="px-storage-summary"><div><dt>Measured storage</dt><dd>{incomplete?(bytes>0?'≥ '+formatBytes(bytes):'Unknown'):formatBytes(bytes)}</dd></div><div><dt>Registered disposable data</dt><dd>{incomplete?(owned>0?'≥ '+formatBytes(owned):'Unknown'):formatBytes(owned)}</dd></div></dl>
     {incomplete&&<Notice kind="error">Some locations could not be fully measured.</Notice>}
-    <Disclosure label="Usage by category"><dl className="px-usage">{inspection.categories.map(c=><div key={c.category}><dt>{titleCase(c.category)}</dt><dd>{c.errors.length?(c.bytes>0?'≥ '+formatBytes(c.bytes):'Unknown'):formatBytes(c.bytes)}{c.errors.length>0&&<small>Incomplete</small>}</dd></div>)}</dl></Disclosure>
+    <Disclosure label="Usage by category" defer><dl className="px-usage">{inspection.categories.map(c=><div key={c.category}><dt>{titleCase(c.category)}</dt><dd>{c.errors.length?(c.bytes>0?'≥ '+formatBytes(c.bytes):'Unknown'):formatBytes(c.bytes)}{c.errors.length>0&&<small>Incomplete</small>}</dd></div>)}</dl></Disclosure>
     <Errors errors={inspection.categories.flatMap(c=>c.errors.map(e=>titleCase(c.category)+': '+e))} label="Inspection errors"/>
   </div>;
 }
@@ -81,7 +81,7 @@ function StorageSettings({storage,onStorage,operation,run,failure,cancelInspecti
       <Actions><Button disabled={busy||draft!==null} onClick={()=>setDraft(effectiveConfig(storage))}>Change data location</Button></Actions>
       {draft&&<div className="px-storage-editor"><p>Destination</p><LocationEditor config={draft} onChange={setDraft} operation={operation} run={run}/><Actions><Button disabled={busy} onClick={()=>setDraft(null)}>Cancel changes</Button><Button variant="primary" disabled={busy||sameConfig(draft,storage)} onClick={()=>setConfirmMove(true)}>Schedule relocation</Button></Actions></div>}
       <FailureNotice failure={failure} kinds={['choose','override','relocate']}/>
-      <Disclosure label="Category locations"><PathList paths={categories.map(c=>({label:titleCase(c),path:storage.paths[c],overridden:Object.hasOwn(storage.overrides,c)}))}/></Disclosure>
+      <Disclosure label="Category locations" defer><PathList paths={categories.map(c=>({label:titleCase(c),path:storage.paths[c],overridden:Object.hasOwn(storage.overrides,c)}))}/></Disclosure>
     </Panel>
     <Panel title="Storage usage">
       <Actions><Button busy={operation==='inspect'} disabled={busy&&operation!=='inspect'} onClick={inspect}>{inspection?'Refresh usage':'Inspect storage'}</Button>{cancelInspection}</Actions>
