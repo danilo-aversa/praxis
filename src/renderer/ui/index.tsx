@@ -126,8 +126,11 @@ export function PathDisplay({ children }: { children: string }) { return <code c
 export function Actions({ children }: { children: ReactNode }) { return <div className="px-actions" data-layout-group="">{children}</div>; }
 export function EmptyState({ children, title = 'Your library is empty' }: { children?: ReactNode; title?: string }) { return <section className="px-empty"><Icon name="folder"/><h2>{title}</h2>{children}</section>; }
 export function Content({ children, focused = false }: { children: ReactNode; focused?: boolean }) { return <div data-layout-anchor="main" className={focused ? "px-content px-content--focused" : "px-content"}>{children}</div>; }
-export function Disclosure({ label, children }: { label: string; children: ReactNode }) {
-  return <details className="px-disclosure"><summary>{label}</summary><div className="px-disclosure-body">{children}</div></details>;
+export function Disclosure({ label, children, defer = false }: { label: string; children: ReactNode; defer?: boolean }) {
+  // Avoid mounting expensive optional content on every route entry. After
+  // its first opening, keep the subtree mounted to preserve interaction state.
+  const [opened,setOpened]=useState(false);
+  return <details className="px-disclosure" onToggle={defer?event=>{if(event.currentTarget.open)setOpened(true);}:undefined}><summary>{label}</summary>{(!defer||opened)&&<div className="px-disclosure-body">{children}</div>}</details>;
 }
 export function PathList({ paths }: { paths: Array<{ label: string; path: string; overridden?: boolean }> }) {
   return <dl className="px-path-list">{paths.map(item => <div key={item.label}><dt>{item.label}{item.overridden && <span> · Override</span>}</dt><dd><PathDisplay>{item.path}</PathDisplay></dd></div>)}</dl>;

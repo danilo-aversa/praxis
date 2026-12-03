@@ -38,9 +38,25 @@ try {
   await capture('home');
   await page.getByRole('button',{name:'Settings',exact:true}).click();
   await page.getByRole('combobox',{name:'Theme',exact:true}).waitFor();
+  const categories=page.getByText('Category locations',{exact:true});
+  const details=categories.locator('..');
+  const coldNodes=await page.locator('main *').count();
+  assert.equal(await details.locator('.px-path-list').count(),0,'closed category list must not be mounted on Settings entry');
   await capture('settings');
-  await page.getByText('Category locations',{exact:true}).click();
-  await page.getByText('Database',{exact:true}).waitFor();
+  await categories.focus();await page.keyboard.press('Enter');
+  await details.locator('.px-path-list').waitFor();
+  assert.ok(await categories.evaluate(e=>document.activeElement===e),'disclosure lost keyboard focus');
+  const expandedNodes=await page.locator('main *').count();
+  const actualPaths=await details.locator('.px-path-list dd code').allTextContents();
+  assert.deepEqual([...actualPaths].sort(),Object.values((await page.evaluate(()=>window.praxis.getStorage())).paths).sort());
+  await page.keyboard.press('Enter');
+  assert.equal(await details.evaluate(e=>e.open),false);
+  assert.equal(await details.locator('.px-path-list').count(),1,'opened details must retain their subtree on collapse');
+  await page.keyboard.press('Enter');
+  await details.locator('.px-path-list').waitFor();
+  assert.deepEqual(await details.locator('.px-path-list dd code').allTextContents(),actualPaths);
+  await categories.evaluate(e=>e.blur());
+  console.log(JSON.stringify({deferredCategories:'PASS',coldNodes,expandedNodes,paths:actualPaths.length}));
   await capture('settings-expanded');
   // Isolated fixture page; never alter production DOM or screenshot baselines.
   const fixtureWindow=app.waitForEvent('window');
