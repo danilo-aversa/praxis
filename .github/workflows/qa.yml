@@ -53,7 +53,7 @@ jobs:
           allow-alpha: true
       - run: npm install --global pnpm@12.26.0
       - run: pnpm install --frozen-lockfile --prod=false
-      - run: node --test tests/qa/storage-fixture.test.mjs tests/qa/zip-fixture.test.mjs
+      - run: node --test tests/qa/storage-fixture.test.mjs tests/qa/zip-fixture.test.mjs tests/qa/performance-metrics.test.mjs
       - run: pnpm build
       - name: Independent lifecycle acceptance
         run: |
