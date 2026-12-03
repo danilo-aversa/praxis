@@ -15,11 +15,11 @@ Courses form an ordered curriculum of modules and lessons. The reader prioritize
 
 ## Tutor and practice
 
-The AI can propose a curriculum, explain a concept, generate validated blocks, offer graduated hints and suggest review. It should guide rather than simply solve exercises. The educational IDE and terminal expose execution, errors, tests and relevant conceptual explanations. Git is learned through progressively introduced real workflows; publishing to GitHub is optional.
+The AI can propose a curriculum, explain a concept, generate validated blocks, offer graduated hints and suggest review. It should guide rather than simply solve exercises. The educational IDE and terminal expose execution, errors, tests and relevant conceptual explanations. Git is learned through progressively introduced real workflows; publishing to GitHub is optional. See [PD-10 AI integration and MCP](ai-integration.md) for the draft assistant, authoring and tool-contract design.
 
 ## Interactive exploration, laboratories and workspaces
 
-Use complementary modes: Explorer for declarative interactive concept models; Laboratory for explicit, restricted code exercises; Workspace for trusted real projects, terminal and Git. The Runtime Manager supports pinned versions of external or managed tools and respects configurable storage and lifecycle policies. See [ADR-006](../decisions/ADR-006-educational-runtimes.md). No imported or AI-generated content executes automatically. See [PD-07 Explorer](explorer.md) for the accepted interactive-model design. See [PD-08 Laboratory](laboratory.md) for the accepted executable learning activities model. See [PD-09 Workspace and Git](workspace.md) for the draft native project and source-control model.
+Use complementary modes: Explorer for declarative interactive concept models; Laboratory for explicit, restricted code exercises; Workspace for trusted real projects, terminal and Git. The Runtime Manager supports pinned versions of external or managed tools and respects configurable storage and lifecycle policies. See [ADR-006](../decisions/ADR-006-educational-runtimes.md). No imported or AI-generated content executes automatically. See [PD-07 Explorer](explorer.md) for the accepted interactive-model design. See [PD-08 Laboratory](laboratory.md) for the accepted executable learning activities model. See [PD-09 Workspace and Git](workspace.md) for the accepted native project and source-control model.
 
 See [PD-05 Assessment and mastery](assessment.md) for the accepted assessment model.
 

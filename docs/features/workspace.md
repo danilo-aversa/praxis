@@ -1,13 +1,13 @@
 ---
 id: PD-09
 title: Workspace and Git
-status: draft
+status: accepted
 related_to: [PD-01, PD-03, PD-04, PD-05, PD-06, PD-08, ADR-005, ADR-006, ADR-007]
 ---
 
 # PD-09 — Workspace and Git
 
-Draft for maintainer review, 2026-12-03. PD-01–08 and infrastructure ADRs remain authoritative. The integrated blueprint gate remains binding. No editor, terminal, native execution, Git client or GitHub integration has been implemented or qualified by this proposal.
+Accepted by the maintainer, 2026-12-03. PD-01–08 and infrastructure ADRs remain authoritative. The integrated blueprint gate remains binding. No editor, terminal, native execution, Git client or GitHub integration has been implemented or qualified by this proposal.
 
 ## Purpose and non-goals
 
@@ -76,6 +76,6 @@ AI can explain selected source, diagnostics, commands and Git state, suggest mod
 - AI explanation or patch proposal respects authorized scope, does not execute or publish implicitly, handles stale edits and absent provider; manual operation remains functional.
 - QA verifies real operations, filesystem and revision handling, native trust boundary, process cleanup, actual Git state and offline flow; no PASS for simulated output.
 
-## Decisions for maintainer review
+## Accepted decisions and deferred detail
 
-Approve or refine ordinary portable projects, guided/personal project types, integrated editor and authentic educational terminal, real Git CLI-backed visual workflows, optional GitHub, project assessments and explicit native trust boundary. Initial scope should favor essential editing/terminal/Git and guided activities over general IDE parity; exact PTY/Monaco/xterm/LSP/DAP integration versions, authentication flow, multi-root support, project evaluator types and advanced workflows remain to qualify. No feature implementation or new specialist assignment in this turn. PD-10 defines AI and MCP in detail.
+The maintainer accepted ordinary portable projects, guided/personal project types, integrated editor and authentic educational terminal, real Git CLI-backed visual workflows, optional GitHub, project assessments and explicit native trust boundary. Initial scope should favor essential editing/terminal/Git and guided activities over general IDE parity; exact PTY/Monaco/xterm/LSP/DAP integration versions, authentication flow, multi-root support, project evaluator types and advanced workflows remain to qualify. No feature implementation or new specialist assignment in this turn. PD-10 defines AI and MCP in detail.
