@@ -90,3 +90,7 @@ The maintainer accepted the course/module/lesson/block hierarchy, semantic block
 ## Iteration A implementation note
 
 Iteration A v1 implementation: see [native package contract](iteration-a-format.md). Strict runtime registry, immutable ZIP revisions, original two-lesson fixtures and validated local import now exist in Development; full authoring, assets, migration mappings and general catalog remain out of scope.
+
+## Iteration B implementation note
+
+Iteration B implements native personal authoring via src/shared/content.ts and the existing registry. Draft outline/lesson saves are durable SQLite v4, optimistic token checked; invalid drafts can be previewed, not committed. Commit reuses the A journal and atomically activates immutable revision plus removes draft. Explicit compatibility is limited to identical lesson payload except title/block order; imported changes conservatively require review. Export copies exact verified archive bytes via native save picker, preserving immutable identity; no private records. Fork explicit, known adaptable license, original attribution retained. See [contract](iteration-b-contract.md).

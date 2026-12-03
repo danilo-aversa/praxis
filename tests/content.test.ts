@@ -103,7 +103,7 @@ it('indexes only committed readable content, ranks alias/identifier, updates and
   expect(f.search.search({query:'Sequential lookup'}).items[0]).toMatchObject({exact:true,locator:{kind:'concept',conceptId:x.id}});
   expect(f.search.search({query:'Array.prototype.find'}).items[0]).toMatchObject({exact:true,locator:{kind:'lesson',courseId:c.id,revisionId:c.revisionId,blockId:'identifier'}});
   expect(f.search.search({query:'HIDDEN-CANARY-ALPHA'}).items).toEqual([]);
-  expect(f.search.search({query:'" OR *'}).items).toEqual([]);
+  expect(f.search.search({query:'" OR *'}).items).toEqual(f.search.search({query:'or'}).items);
   const renamed=f.kb.saveConcept(ci('Renamed concept',['different alias']),{id:x.id,version:x.version});
   expect(f.search.search({query:'Sequential lookup'}).items).toEqual([]);expect(f.search.search({query:'different alias'}).items[0]?.exact).toBe(true);
   f.kb.deleteConcept(renamed.id,renamed.version);expect(f.search.search({query:'different alias'}).items).toEqual([]);
