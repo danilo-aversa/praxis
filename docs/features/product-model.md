@@ -1,18 +1,18 @@
 ---
 id: PD-01
 title: Product model and learning journey
-status: draft
+status: accepted
 ---
 
 # PD-01 — Product model and learning journey
 
-Draft for maintainer discussion, 2026-12-03. No product implementation is authorized by this proposal. Existing accepted infrastructure ADRs remain authoritative.
+Accepted by the maintainer, 2026-12-03. This approves the product-model principles, not feature implementation before the complete blueprint is accepted. Existing accepted infrastructure ADRs remain authoritative.
 
 ## Product identity
 
 Praxis is a permanent personal computer-science learning environment, not merely a course player or AI conversation archive. Understand, Experiment, Build are complementary learning activities, not prescribed navigation tabs or compulsory linear steps. Users may enter from a concept, course, practice activity, project or learning goal.
 
-## Proposed domain vocabulary
+## Domain vocabulary
 
 | Entity | Meaning |
 | --- | --- |
@@ -33,13 +33,13 @@ A course contains modules and lessons; lessons may reference multiple concepts a
 
 Concepts, topics, skills and classes may have official curated identities and distinct personal/user-defined records; reconciliation, taxonomy, prerequisite semantics and versioning are PD-02/06 decisions. Do not equate topic membership, concept exposure or course completion with skill mastery. Learning path, class aggregation, lesson format and lab definitions remain subject to later subsystem design.
 
-## Proposed learner model
+## Learner model
 
 One local learner profile by default; no login for core study. User may choose goals (e.g. learn a technology, understand a concept, improve a skill, prepare for a project or explore a professional role), or simply browse. Do not require a self-assessed level, class selection or AI connection at onboarding. Optional accounts and ranked activity are separate from personal learning and require later explicit opt-in design.
 
 Separate authored content from learner records. Completion/read position, assessment attempts, evidence, XP/engagement and estimated mastery are distinct. Course completion never automatically establishes mastery. Reuse shared concept/skill links across courses without overwriting historical attempts or duplicating evidence. Record assistance and assessment context when available, avoid pretending uncertain estimates are precise.
 
-## Proposed learning loop
+## Learning loop
 
 1. Choose a goal or resource; browse/search/import official, personal or external learning material.
 2. Study a structured lesson or look up a concept; persist resume position and notes separately.
@@ -60,6 +60,6 @@ Core browsing, study, portable import, deterministic assessment and local record
 - A lesson is revised or removed: old attempt history remains meaningful through stable IDs/revisions; the exact migration policy is PD-03.
 - AI is unavailable or a runtime missing: reading and existing records remain available; dependent activity reports its actual limitation.
 
-## Decisions for maintainer review
+## Accepted decisions and deferred detail
 
-Accept or refine the three pillars and vocabulary; confirm non-exclusive classes, goal-driven rather than compulsory curriculum, and distinction between course progress and mastery. Discuss whether a skill may be both technology-specific and transversal, whether Learning Path is a first-class user-authored plan, and how much gamification should be visible. No numeric level thresholds, taxonomy, schemas, UI navigation, or scoring rules finalized in PD-01; address in their own chapters.
+The maintainer accepted the three pillars, non-exclusive professional classes, both technology-specific and transversal skills, optional customizable learning paths (including user-authored plans), goal-driven study without compulsory onboarding assessment or class selection, and gamification integrated without replacing demonstrated mastery. The exact prominence of RPG mechanics, level thresholds, taxonomy, schemas, navigation, scoring and progression rules remain for PD-02 through PD-14. No implementation authorized by this chapter alone.
