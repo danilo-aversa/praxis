@@ -2,7 +2,7 @@ name: Foundation packages
 on:
   workflow_dispatch:
   push:
-    branches: ['dev/foundation-packaging','dev/foundation-performance','dev/iteration-a-offline']
+    branches: ['dev/foundation-packaging','dev/foundation-performance','dev/iteration-a-offline','qa/iteration-a-package-build']
 permissions:
   contents: read
   actions: read
