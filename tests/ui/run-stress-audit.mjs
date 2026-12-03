@@ -109,13 +109,16 @@ try {
     const d=await resize(page,c);
     assert.equal(await input.inputValue(),value,'field value changed on resize');
     assert.equal(await input.evaluate(e=>document.activeElement===e),true,'focus lost on resize');
+    await reachable(input);
+    assert.equal(await input.evaluate(e=>document.activeElement===e),true,'focus lost while revealing field');
     await capture(page,'extreme-field-'+c.id,d);
   }
   await input.fill('');
   await validate.click();
   assert.equal(await input.getAttribute('aria-invalid'),'true');
   assert.ok((await input.getAttribute('aria-describedby'))?.includes('error'));
-  await input.evaluate(e=>e.scrollIntoView({block:'center'}));
+  await resize(page,cases[2]);
+  await page.locator('.px-field-error').evaluate(e=>e.scrollIntoView({block:'start'}));
   await capture(page,'extreme-error-zoom200',await resize(page,cases[2]));
   const summary=page.getByText('Category locations',{exact:true});
   await summary.evaluate(e=>{if(!e.parentElement.open)e.click();});
@@ -140,17 +143,22 @@ try {
   const cancel=dialog.getByRole('button',{name:'Cancel',exact:true});
   const confirm=dialog.getByRole('button',{name:'Confirm',exact:true});
   await reachable(cancel);await reachable(confirm);
+  const title=dialog.getByRole('heading',{name:'Apply changes?',exact:true});
+  const titleVisible=await title.evaluate(e=>{const r=e.getBoundingClientRect(),d=e.closest('dialog').getBoundingClientRect();return r.top>=d.top&&r.bottom<=d.bottom&&r.top>=0&&r.bottom<=innerHeight;});
+  assert.ok(titleVisible,'modal title scrolled out of view');
   await capture(page,'extreme-dialog-zoom200',await resize(page,cases[2]));
   await page.keyboard.press('Escape');
   await dialog.waitFor({state:'hidden'});
   assert.equal(await open.evaluate(e=>document.activeElement===e),true);
   await profile.selectOption('localized');
   for(const c of [cases[2],cases[1],cases[3]]){
-    const d=await resize(page,c);await page.evaluate(()=>scrollTo(0,0));await capture(page,'localized-'+c.id,d);
+    const d=await resize(page,c);await page.locator('.px-catalog-case').first().evaluate(e=>e.scrollIntoView({block:'center'}));await capture(page,'localized-'+c.id,d);
   }
   await profile.selectOption('empty');
   await page.getByRole('heading',{name:'No categories'}).waitFor();
-  await capture(page,'empty-zoom200',await resize(page,cases[2]));
+  const emptyDimensions=await resize(page,cases[2]);
+  await page.getByRole('heading',{name:'No categories'}).evaluate(e=>e.scrollIntoView({block:'center'}));
+  await capture(page,'empty-zoom200',emptyDimensions);
   assert.deepEqual(errors,[]);
   console.log(JSON.stringify({stress:'PASS',screens:reports.length,errors:reports.reduce((n,r)=>n+r.counts.errors,0),warnings:reports.reduce((n,r)=>n+r.counts.warnings,0),nativeZoom:[1,1.5,2],rows:500,focusPreserved:true,keyboardModal:true,stickyNav:true}));
 }finally{await writeFile(join(output,'summary.json'),JSON.stringify({reports,errors},null,2));await close();await rm(dir,{recursive:true,force:true});}
