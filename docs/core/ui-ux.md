@@ -1,14 +1,46 @@
 # UI/UX baseline
 
-Status: initial principles; concrete visual identity, layout and component tokens are not yet designed or accepted. UI/UX owns this evolving specification and its implemented design system.
+Status: foundation design direction proposed by UI/UX for [#4](https://github.com/danilo-aversa/praxis/issues/4). Renderer implementation and visual qualification depend on the scaffold and storage contracts. The visual identity is provisional; this is not evidence of working software.
+
+## Product principles
 
 - Prioritize legible, concise, visually informative learning content, consistent native semantic rendering and accessibility.
-- Do not use chat transcripts as the canonical reader; AI-generated lessons are structured documents.
-- Explorer (working label), Laboratory and Workspace support different learning activities; consult ADR-006.
-- Core study, library and settings must be useful without AI or login.
-- First-run storage selection, per-category overrides, usage inspection and cleanup are required; see [storage management](../features/storage-management.md).
-- Use centralized CSS and reusable React components; respect [ADR-002](../decisions/ADR-002-language-and-architecture.md).
-- Keep UI controls understandable and avoid displaying internal implementation complexity to beginners.
-- Use real empty, loading, error and unavailable states; do not present unimplemented functions as working.
+- AI-generated lessons are structured documents, not canonical chat transcripts. Explorer (working label), Laboratory and Workspace support distinct activities (ADR-006).
+- Study, library and settings work offline without AI or login. Do not expose dead controls or require a provider before learning.
+- Centralize CSS tokens and reusable React controls; respect ADR-002. Prefer native semantics over custom widgets. No extra UI dependency initially.
 
-UI/UX should develop the design direction, information architecture, components, interaction and accessibility conventions incrementally. Document decisions with the implementation, including links to actual components. Do not import an unapproved design system or invent a final palette in this baseline. Design choices affecting product scope or shared contracts are coordinated with Direction and Development.
+## Foundation information architecture
+
+First launch enters storage setup before substantial data is written. On completion open a minimal local workspace. Use the same application frame for normal navigation: compact left navigation (Home / Storage settings), a page heading and a primary content region. Home contains a concise local-library empty state; import, study, Laboratory and Workspace actions appear when implemented, not as inert navigation. The OS window frame is sufficient initially; no custom title bar. Settings is always reachable after setup. No account or onboarding carousel.
+
+Use a restrained neutral light surface, high-contrast ink, one indigo action accent, and semantic error/success/warning colors with text. Provisional starting tokens: canvas #F5F6F8, surface #FFFFFF, text #172033, secondary text #475569, action #4338CA, focus #4338CA, control border #64748B, divider #DCE1E8. Error #B42318, success #166534; never use color as the only cue. Validate contrast in rendered controls. Use the platform system font, 15px body, 13px secondary, 24–28px page heading, 1.5 body line height, a 4px spacing unit (8/12/16/24/32px), 8px control radius, 12px panel radius and at least 36px command height. Avoid decorative gradients, gratuitous cards and animation. Theme tokens must be centralized, not repeated in feature components; dark mode is not required in Foundation.
+
+At wide desktop sizes use a roughly 220px navigation rail and flexible content; at narrow widths collapse to a compact, labeled navigation row and stack fields/actions. No document-wide horizontal scroll at 640 CSS px; long paths wrap, and individual content such as code can scroll locally. Respect text zoom, reduced motion and keyboard use. Do not introduce icon-only controls without accessible names and tooltips.
+
+## First-run and storage recovery
+
+1. Show the actual service-provided recommended root and explain that courses, workspaces and settings remain on this computer. Offer the default or Choose folder; selected path is visible and wraps. Native picker cancellation preserves the current selection.
+2. Validate through the storage service. Show validating, valid, or actionable invalid/unavailable status adjacent to the path. Do not infer writability or free space in the renderer.
+3. Explicit Continue/Use this location commits the validated selection. Prevent duplicate submission; display progress or an honest busy state. A failed commit remains on setup and retains the selection for retry. Do not write to an alternative root without a new choice.
+4. An unavailable previously configured root is a recovery state, not new-user onboarding: offer retry and only supported recovery actions. Never present an empty replacement library as the original data.
+
+## Storage settings
+
+Follow [Storage management](../features/storage-management.md). Use one page with clearly separated Data location, Storage usage and Cleanup sections.
+
+- Data location: effective root and Change location; categories list resolved paths and whether inherited/overridden. Choose or reset an override through the service. Changes to live data follow the relocation flow, not a cosmetic path edit.
+- Usage: show category name, resolved path, measured size (unknown is distinct from zero), and applicable retention or protected status. Display actual inspection time when available. Refresh is explicit; a failed refresh does not relabel stale values as current. Avoid a chart if totals are unknown.
+- Relocation: show source, proposed destination, validation and explicit confirmation. Present reported progress or indeterminate activity. Disable conflicting operations; cancellation only when the service supports it. Failure/interruption preserves old authoritative data; success shows the actual effective location. Source deletion, if supported, is a separate confirmation with its own scope; no automatic original removal.
+- Cleanup: show last actual outcome, protected data explanation, and Preview cleanup. List eligible categories and service-reported estimate, including exclusions/unknowns when available. Empty preview says nothing is eligible; failure offers retry. Confirm a fresh preview before executing; stale preview requires reinspection. Report actual reclaimed bytes, partial failures and refreshed usage. Never display estimated bytes as actual deletion or treat protected/unknown data as selectable trash. No generic filesystem-delete control.
+
+## Components and interaction states
+
+Initial reusable units: application frame, page heading, button, field/label/hint/error, status notice, loading/empty state, confirmation dialog, path display, storage category list and result summary. Render native buttons and inputs; use headings/landmarks and meaningful names. Modal confirmation traps focus, supports Escape when cancellation is safe and restores focus. Errors identify affected controls; status/progress uses appropriate live announcements without flooding. Keep current content visible during refresh when still valid; distinguish unavailable, loading, error, empty and success. Do not use disabled placeholders to imply functionality.
+
+Development owns shared contracts, main/preload and storage effects. UI components consume the agreed typed service; no direct filesystem access, invented channels or false success. UI-only fixtures belong to tests, not production paths. Entry-point ownership is coordinated with Development in #4.
+
+## Verification and handoff
+
+UI/UX will test render/state transitions against the real agreed contracts once available. QA independently checks keyboard-only setup/navigation, visible focus, contrast and wrapping at 640/1024/1440 CSS px, folder-picker cancellation, validation and commit errors, unavailable configured root, category unknown/zero sizes, refresh failure, override and relocation success/failure, empty/stale/failed cleanup preview, and partial cleanup results. Actual Windows/Linux desktop tests must verify persistence, effective paths, preservation and reclaimed bytes through the real service; a fixture-only renderer test is not evidence of filesystem behavior. Record actual runs and limitations in the PR and checkpoint.
+
+Native lesson rendering is the next milestone (#2); keep its layout independent of storage UI. Expand this specification alongside implemented components, not with speculative feature screens.
