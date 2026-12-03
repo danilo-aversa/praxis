@@ -27,6 +27,13 @@ function checkDatabase(path){return readDb(path,db=>({
 try {
   await mkdir(shared);const sentinel=join(shared,'unrelated.txt');await writeFile(sentinel,'unrelated');
   assert.equal((await launch()).configured,false);
+  const appearanceSupported=await page.evaluate(()=>typeof window.praxis.getAppearance==='function');
+  const prefs={theme:'Aurora',mode:'dark',textScale:1.25,resourceSaver:true};
+  if(appearanceSupported){
+    assert.deepEqual(await call('setAppearance',prefs),prefs);
+    await assert.rejects(call('setAppearance',{textScale:3}),/scale|appearance|invalid/i);
+    assert.deepEqual(await call('getAppearance'),prefs);
+  }else console.log('PENDING durable appearance: not in this candidate');
   await page.getByRole('button',{name:'Use this directory'}).waitFor();
   await assert.rejects(call('configureStorage',{root:'relative',overrides:{}}),/absolute/);
   const collision=join(dir,'collision');await mkdir(join(collision,'library'),{recursive:true});await writeFile(join(collision,'library','keep'),'durable');
@@ -35,6 +42,7 @@ try {
   await missing(join(bootstrap,'storage.json'));
   const saved=await call('configureStorage',{root,overrides});assert.equal(saved.restartRequired,true);
   await close();const state=await launch();await homeReady(page);
+  if(appearanceSupported)assert.deepEqual(await call('getAppearance'),prefs);
   assert.deepEqual(state.overrides,overrides);assert.deepEqual(state.paths,saved.paths);
   const runtime=await app.evaluate(({app})=>({userData:app.getPath('userData'),sessionData:app.getPath('sessionData'),logs:app.getPath('logs'),crashes:app.getPath('crashDumps')}));
   assert.deepEqual(runtime,{userData:state.paths.session,sessionData:state.paths.session,logs:state.paths.logs,crashes:state.paths.crashes});
@@ -95,11 +103,19 @@ try {
   assert.equal(await readFile(join(blocked,'library','collision'),'utf8'),'keep');
   await call('cancelRelocation');await close();await launch();await homeReady(page);
   const moved=join(dir,'relocated');await call('scheduleRelocation',{root:moved,overrides:{}});
-  await close();const relocated=await launch();await homeReady(page);
+  await close();let relocated=await launch();
+  if(relocated.restartRequired){
+    assert.equal(relocated.root,moved);assert.equal(relocated.recoveryError,undefined);
+    const isolated=await app.evaluate(({app})=>app.getPath('userData'));
+    assert.notEqual(isolated,relocated.paths.session,'relocation receipt must not claim live final session');
+    await close();relocated=await launch();
+  }
+  await homeReady(page);
+  if(appearanceSupported)assert.deepEqual(await call('getAppearance'),prefs);
   assert.equal(relocated.root,moved);assert.equal(await readFile(join(relocated.paths.library,'course.json'),'utf8'),'durable lesson');assert.equal(await readFile(durable,'utf8'),'durable lesson');
   const relocatedDb=join(relocated.paths.database,'praxis.sqlite');assert.deepEqual(checkDatabase(relocatedDb),{version:2,integrity:'ok',record:'retained',search:'qa-course'});
   assert.equal(checkDatabase(dbPath).record,'retained');assert.equal(await readFile(sentinel,'utf8'),'unrelated');
   await close();await rm(relocatedDb);const missingDb=await launch();assert.ok(missingDb.recoveryError);await missing(relocatedDb);
   assert.deepEqual(errors,[]);
-  console.log('PRAXIS_QA_LIFECYCLE_PASS '+JSON.stringify({platform:process.platform,packaged:!!process.env.PRAXIS_QA_EXECUTABLE,linkTest:rows.includes(unsafe),backup:true,relocation:true,sqlite:'ok',boundedCycles:5}));
+  console.log('PRAXIS_QA_LIFECYCLE_PASS '+JSON.stringify({platform:process.platform,packaged:!!process.env.PRAXIS_QA_EXECUTABLE,linkTest:rows.includes(unsafe),backup:true,relocation:true,sqlite:'ok',boundedCycles:5,appearanceSupported}));
 }finally{try{await close();}finally{if(link)await rm(link,{recursive:true,force:true});await rm(dir,{recursive:true,force:true});}}
