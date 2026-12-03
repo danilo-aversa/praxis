@@ -10,13 +10,13 @@
     "node": "27.0.0-alpha.0.2.0"
   },
   "scripts": {
-    "dev": "pnpm build && electron .",
+    "dev": "node scripts/build.mjs && electron .",
     "start": "electron .",
     "build": "node scripts/build.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "smoke": "node scripts/smoke.mjs",
-    "package": "pnpm build && electron-builder --config electron-builder.yml --publish never",
+    "package": "node scripts/build.mjs && electron-builder --config electron-builder.yml --publish never",
     "profile": "node scripts/profile.mjs"
   },
   "dependencies": {
