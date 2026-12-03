@@ -25,3 +25,7 @@ Cycle-4 candidate e8a13034 package run 47195757405 completed both OSes: 29/29 te
 ## Iteration A implementation note
 
 Iteration A Development: shared learning API in src/shared/learning.ts, sandboxed main/preload bridge and existing idle-retiring storage worker; SQLite v3. Generate original sample using `node scripts/create-course-fixture.mjs release/algorithm-fundamentals.praxis-course`. Foundation CI and existing package workflow exercise real offline learning IPC smoke (native picker seam), 20 samples of small/long lesson access, list, import and idle wake, plus persistence after relocation. See [v1 package format](../features/iteration-a-format.md). Independent QA owns integrated renderer and full end-to-end gate.
+
+## Iteration A — shared operation admission
+
+All foreground storage and learning operations now share one bounded (16 admitted, including active) FIFO main-process admission queue. Worker remains single-owner; readiness is checked at execution so queued work cannot cross a relocation/restart barrier. Maintenance only starts when idle; preference and operation-status IPC stay independent. Quit rejects queued unstarted work explicitly and waits for active work before closing SQLite. Deterministic deferred queue tests and real overlapping IPC on normal startup and relocated restart cover the previously split admission race. No retry/sleep workaround.

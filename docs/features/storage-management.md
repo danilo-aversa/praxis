@@ -75,3 +75,7 @@ The UI/UX role owns actual settings/recovery screens; see src/shared/desktop.ts 
 Cycle 3 packaged acceptance verifies actual configured paths, SQLite backup, relocation across two restarts, missing database/directory recovery and offline renderer IPC. NSIS uninstallation preserves durable data. Full-content backup/restore, arbitrary external-tool cleanup, physical drive/locked-file/power-loss qualification remain separate limitations.
 
 Cycle 4: the dedicated storage worker is demand-resident, not a permanent thread. An idle client closes SQLite through a confirmed worker receipt after two seconds and retires the thread. New operations wait for retirement before recreating the owner; recovery of abandoned leases and backup journals only occurs at application startup. Reopening validates configured paths and the initialized database guard. Requests remain serialized and cancellation semantics unchanged. Required recovery and durable writes are not skipped to reduce memory. The actual wake/reopen path is covered by package smoke and independent lifecycle tests.
+
+## Iteration A — shared operation admission
+
+Iteration A final integration: learning and storage operations are admitted through the same bounded FIFO queue; relocation and cancellation are serialized with them, optional maintenance is skipped when occupied. Active operation status/cancellation remain worker-scoped. A genuine full queue, unavailable configuration, restart requirement or service error is explicit, never silently retried.
