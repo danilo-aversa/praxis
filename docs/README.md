@@ -1,15 +1,11 @@
 # Praxis documentation
 
-This is the project's canonical design knowledge base. GitHub Issues track implementation work; pull requests track actual changes.
+GitHub is the canonical shared project workspace. Start with current information; consult history only when needed.
 
-| Document | Purpose |
+| Section | Purpose |
 | --- | --- |
-| [Vision](vision.md) | Product identity and principles |
-| [Roadmap](roadmap.md) | Milestones and first vertical slice |
-| [Architecture](architecture/overview.md) | Boundaries and preliminary stack |
-| [Native course format](features/course-format.md) | Portable learning documents |
-| [Learning experience](features/learning-experience.md) | Reader, tutor, practice and progression |
-| [Storage management and janitor](features/storage-management.md) | Configurable paths, lifecycle and mandatory foundation tests |
-| [Decision records](decisions/README.md) | Significant architectural tradeoffs |
+| [Core](core/README.md) | Permanent direction, current architecture, design and role mandates |
+| [Checkpoint](checkpoint/README.md) | Current milestone, four role checkpoints and actionable references |
+| [History](history/README.md) | Superseded decisions and useful historical references |
 
-Use descriptive document IDs, meaningful tags and links only where helpful. Status denotes maturity of a specification, not completion of an issue. Prefer a single coherent feature document to many atomic requirement files. Add a catalog generator only if manual navigation becomes insufficient.
+Canonical specifications retain their existing paths to preserve links. Core indexes them rather than copying their contents. Issues track implementation work, pull requests track changes, and Actions provide test evidence. Do not maintain duplicate task trackers or append chronological work logs to the checkpoints. See [workflow](core/workflow.md).
