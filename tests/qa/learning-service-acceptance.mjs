@@ -21,6 +21,23 @@ try{
   const variants=courseCases(),get=()=>call('getLesson',ref),library=()=>call('listCourses');
   const submit=input=>call('submitActivity',input);
   const current=async()=>{const v=await get();assertPublicLesson(v);return v.progress;};
+  await check('real startup migrates a disposable Foundation v2 database without losing legacy data',async()=>{
+    // Reconstruct the prior schema from the fresh configured root, before any learner data exists.
+    // No production path or migration function is patched; real app startup performs v2->v3.
+    const dbPath=join(s.state.paths.database,'praxis.sqlite');await s.close();
+    const db=new DatabaseSync(dbPath);
+    try{
+      assert.equal(db.prepare('PRAGMA user_version').get().user_version,3);
+      db.exec('DROP TABLE learning_resume; DROP TABLE learning_anchors; DROP TABLE learning_evidence; DROP TABLE learning_attempts; DROP TABLE learning_imports; DROP TABLE learning_revisions; DROP TABLE learning_courses; PRAGMA user_version=2;');
+      db.prepare('INSERT INTO learner_records VALUES (?,?)').run('legacy-qa','prior Foundation data');
+    }finally{db.close();}
+    await s.restart();const upgraded=new DatabaseSync(dbPath,{readOnly:true});
+    try{
+      assert.equal(upgraded.prepare('PRAGMA user_version').get().user_version,3);
+      assert.equal(upgraded.prepare('SELECT value FROM learner_records WHERE id=?').get('legacy-qa').value,'prior Foundation data');
+      assert.equal(upgraded.prepare('PRAGMA integrity_check').get().integrity_check,'ok');
+    }finally{upgraded.close();}
+  });
   await check('clean custom storage and cancelled native import',async()=>{
     assert.deepEqual(await library(),{items:[],nextOffset:null});
     await pickArchive(s.app,null);const cancel=await call('importCourse');
@@ -151,6 +168,21 @@ try{
       await assert.rejects(get());assert.deepEqual(await allAttempts(s.page,ref),history);
     }finally{await s.close();await rename(displaced,installedPath);}
     await s.restart();assert.equal((await call('getCourse',ids.course)).available,true);assert.equal((await current()).fullCompletion,true);
+  });
+  await check('real storage relocation retains installed courses, old data and learner history',async()=>{
+    const history=await allAttempts(s.page,ref),before=await snapshot(s.state.paths.library),source=s.state;
+    const destination=join(s.dir,'relocated learning');
+    await call('scheduleRelocation',{root:destination,overrides:{}});
+    await s.close();await s.open();let status=await call('getStorage');
+    assert.equal(status.root,destination);assert.equal(status.recoveryError,undefined);
+    if(status.restartRequired){await s.close();await s.open();status=await call('getStorage');}
+    assert.equal(status.restartRequired,false);assert.equal(status.root,destination);
+    assert.deepEqual(await snapshot(status.paths.library),before);
+    assert.deepEqual(await snapshot(source.paths.library),before);
+    assert.equal((await current()).fullCompletion,true);assert.deepEqual(await allAttempts(s.page,ref),history);
+    assert.deepEqual(await call('getResume'),(await get()).anchor);
+    const db=new DatabaseSync(join(status.paths.database,'praxis.sqlite'),{readOnly:true});
+    try{assert.equal(db.prepare('SELECT value FROM learner_records WHERE id=?').get('legacy-qa').value,'prior Foundation data');assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check,'ok');}finally{db.close();}
   });
   assert.deepEqual(s.errors,[]);assert.deepEqual(s.requests,[]);
   console.log('PRAXIS_LEARNING_SERVICE_PASS '+JSON.stringify({platform:process.platform,packaged:report.packaged,scenarios:report.scenarios.length,history:true,offlineRenderer:true}));

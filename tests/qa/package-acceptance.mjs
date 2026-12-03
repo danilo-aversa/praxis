@@ -32,6 +32,9 @@ await writeFile('qa-output/package/receipt.json',JSON.stringify({artifact:name,s
 execFileSync(process.execPath,['tests/qa/desktop-acceptance.mjs'],{env,stdio:'inherit',timeout:180000});
 execFileSync(process.execPath,['tests/ui/run-storage-flows.mjs'],{env,stdio:'inherit',timeout:240000});
 execFileSync(process.execPath,['tests/qa/performance.mjs'],{env,stdio:'inherit',timeout:600000});
+for(const script of ['learning-service-acceptance','learning-ui-acceptance','learning-performance']){
+  execFileSync(process.execPath,['tests/qa/'+script+'.mjs'],{env,stdio:'inherit',timeout:600000});
+}
 if(installedRoot){
   const prepare='scripts/prepare-uninstall-test.mjs',verify='scripts/verify-uninstall-test.mjs';
   assert.ok(existsSync(prepare)&&existsSync(verify),'required uninstall preservation fixtures missing');
