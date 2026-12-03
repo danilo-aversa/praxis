@@ -8,9 +8,9 @@ import { launchDesktop,readyPage,homeReady } from './desktop-session.mjs';
 const dir=await mkdtemp(join(tmpdir(),'praxis-qa-perf-'));
 const env={...process.env,PRAXIS_BOOTSTRAP_DIR:join(dir,'bootstrap')};
 const output='qa-output/performance';await mkdir(output,{recursive:true});
-const report={schema:1,sha:process.env.GITHUB_SHA??'local-unrecorded',profile:{os:platform(),release:release(),arch:arch(),cpu:cpus()[0]?.model,logicalCpus:cpus().length,ramBytes:totalmem(),runner:process.env.RUNNER_NAME??'local',packaged:!!process.env.PRAXIS_QA_EXECUTABLE,cache:'process-cold; OS page cache not flushed, warm after initial configured relaunch',dataset:'empty configured Foundation; 2000 unregistered 64-byte scan files',viewport:'1100x760 target; actual recorded',gpu:'not qualified',power:'unknown'},samples:{startup:[],navigation:[],input:[],storage:[],concurrentInput:[],idle:[],growth:[]},unavailable:[],errors:[]};
+const report={schema:1,sha:process.env.QA_PACKAGE_SHA??process.env.GITHUB_SHA??'local-unrecorded',harnessSha:process.env.GITHUB_SHA??'local-unrecorded',profile:{os:platform(),release:release(),arch:arch(),cpu:cpus()[0]?.model,logicalCpus:cpus().length,ramBytes:totalmem(),runner:process.env.RUNNER_NAME??'local',packaged:!!process.env.PRAXIS_QA_EXECUTABLE,cache:'process-cold; OS page cache not flushed, warm after initial configured relaunch',dataset:'empty configured Foundation; 2000 unregistered 64-byte scan files',viewport:'1100x760 target; actual recorded',gpu:'not qualified',power:'unknown'},samples:{startup:[],navigation:[],input:[],storage:[],concurrentInput:[],idle:[],growth:[]},unavailable:[],errors:[]};
 let app,page;
-const summary=values=>{const s=[...values].sort((a,b)=>a-b);return s.length?{n:s.length,p50:s[Math.ceil(s.length*.5)-1],p95:s[Math.ceil(s.length*.95)-1],max:s.at(-1)}:{n:0};};
+const summary=values=>{const s=[...values].sort((a,b)=>a-b);return s.length?{n:s.length,p50:s[Math.ceil(s.length*.5)-1],p95:s[Math.ceil(s.length*.95)-1],max:s.at(-1),mean:s.reduce((a,b)=>a+b,0)/s.length}:{n:0};};
 async function close(){if(app){await app.close();app=undefined;}}
 async function launch(){const t=performance.now();app=await launchDesktop(env);page=await readyPage(app);return t;}
 async function metrics(){
