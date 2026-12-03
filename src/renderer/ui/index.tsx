@@ -1,0 +1,95 @@
+import { useLayoutEffect, useId, useRef, useState } from 'react';
+import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from 'react';
+import './tokens.css';
+import './components.css';
+
+export const themeNames = ['Spectrum', 'Blueprint', 'Botanical', 'Graphite', 'Aurora'] as const;
+export type ThemeName = typeof themeNames[number];
+export type ThemeMode = 'system' | 'light' | 'dark';
+export function useAppearance() {
+  const [theme, setTheme] = useState<ThemeName>('Spectrum');
+  const [mode, setMode] = useState<ThemeMode>('system');
+  useLayoutEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    document.documentElement.dataset.mode = mode;
+  }, [theme, mode]);
+  return { theme, setTheme, mode, setMode };
+}
+export function Button({ variant = 'secondary', className = '', type = 'button', busy, disabled, onClick, children, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'secondary' | 'quiet'; busy?: boolean }) {
+  return <button {...props} type={type} className={'px-button px-button--' + variant + ' ' + className} disabled={disabled} aria-busy={busy || undefined} aria-disabled={busy || disabled || undefined}
+    onClick={e => { if (busy) { e.preventDefault(); return; } onClick?.(e); }}>
+    {busy !== undefined && <span className="px-busy-slot" aria-hidden="true">{busy && <span className="px-spinner"/>}</span>}<span className="px-button-label">{children}</span>
+  </button>;
+}
+export function Select({ label, children, id, ...props }: SelectHTMLAttributes<HTMLSelectElement> & { label: string }) {
+  const generated = useId();
+  const controlId = id ?? generated;
+  return <label className="px-field" htmlFor={controlId}><span id={generated + "-label"}>{label}</span><select {...props} id={controlId} aria-labelledby={generated + "-label"}>{children}</select></label>;
+}
+export function TextField({ label, hint, error, id, ...props }: InputHTMLAttributes<HTMLInputElement> & {label: string; hint?: string; error?: string}) {
+  const generated=useId();
+  const controlId=id??generated;
+  const describedBy=[props['aria-describedby'],hint?generated+'-hint':undefined,error?generated+'-error':undefined].filter(Boolean).join(' ');
+  return <div className="px-field">
+    <label htmlFor={controlId}>{label}</label>
+    <input {...props} id={controlId} aria-invalid={error ? true : props['aria-invalid']} aria-describedby={describedBy || undefined}/>
+    {hint && <span id={generated+'-hint'} className="px-field-hint">{hint}</span>}
+    {error && <span id={generated+'-error'} className="px-field-error">{error}</span>}
+  </div>;
+}
+export function ConfirmDialog({open,title,children,confirmLabel='Confirm',cancelLabel='Cancel',onConfirm,onDismiss}: {open:boolean;title:string;children:ReactNode;confirmLabel?:string;cancelLabel?:string;onConfirm:()=>void;onDismiss:()=>void}) {
+  const dialog=useRef<HTMLDialogElement>(null);
+  const titleId=useId();
+  useLayoutEffect(()=>{
+    const node=dialog.current;
+    if(!node)return;
+    if(open&&!node.open){node.showModal();node.querySelector<HTMLButtonElement>('.px-actions button')?.focus();}
+    else if(!open&&node.open)node.close();
+  },[open]);
+  return <dialog ref={dialog} className="px-dialog" aria-labelledby={titleId} onCancel={e=>{e.preventDefault();onDismiss();}}>
+    <h2 id={titleId}>{title}</h2><div className="px-dialog-body" tabIndex={0}>{children}</div>
+    <Actions><Button autoFocus onClick={onDismiss}>{cancelLabel}</Button><Button variant="primary" onClick={onConfirm}>{confirmLabel}</Button></Actions>
+  </dialog>;
+}
+export function LoadingState({children='Loading…'}:{children?:ReactNode}) {
+  return <div className="px-loading" role="status"><span className="px-spinner" aria-hidden="true"/>{children}</div>;
+}
+export function AppearanceControls({ appearance, children }: { appearance: ReturnType<typeof useAppearance>; children?: ReactNode }) {
+  return <div className="px-fields">
+    <Select label="Theme" value={appearance.theme} onChange={e => appearance.setTheme(e.currentTarget.value as ThemeName)}>{themeNames.map(name => <option key={name}>{name}</option>)}</Select>
+    <Select label="Color mode" value={appearance.mode} onChange={e => appearance.setMode(e.currentTarget.value as ThemeMode)}><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></Select>{children}
+  </div>;
+}
+export function Icon({ name }: { name: 'home' | 'settings' | 'folder' }) {
+  return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+    {name === 'home' ? <path d="M3 10.5 12 3l9 7.5V21h-6v-7H9v7H3z"/> : name === 'folder' ? <path d="M3 6h7l2 3h9v12H3z"/> : <><path d="M4 6h16M4 12h16M4 18h16"/><path d="M8 3v6m8 0v6m-6 0v6"/></>}
+  </svg>;
+}
+export function AppFrame({ area, onNavigate, navigationDisabled = false, children }: { area?: 'home' | 'settings'; onNavigate?: (area: 'home' | 'settings') => void; navigationDisabled?: boolean; children: ReactNode }) {
+  return <div className="px-frame"><header className="px-header"><span className="px-mark" aria-hidden="true">P</span><h1>Praxis</h1></header>
+    <div className="px-workspace">{area && onNavigate && <nav aria-label="Main navigation" className="px-activity" data-area={area}>
+      <Button disabled={navigationDisabled} variant="quiet" title="Home" aria-label="Home" aria-current={area === 'home' ? 'page' : undefined} onClick={() => onNavigate('home')}><Icon name="home"/></Button>
+      <Button disabled={navigationDisabled} variant="quiet" title="Settings" aria-label="Settings" aria-current={area === 'settings' ? 'page' : undefined} onClick={() => onNavigate('settings')}><Icon name="settings"/></Button>
+    </nav>}<main className="px-main">{children}</main></div></div>;
+}
+export function PageHeading({ title, eyebrow, description, motif = 'dots', focused = false }: { title: string; eyebrow?: string; description?: string; motif?: 'dots' | 'grid' | 'circuit'; focused?: boolean }) {
+  return <header className="px-page-heading"><div className={'px-motif px-motif--' + motif} aria-hidden="true">{motif === 'circuit' && <svg viewBox="0 0 180 120" preserveAspectRatio="xMidYMid slice" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M0 22H42L58 38H112L135 15H180M0 58H30L57 85H106L137 54H180M0 102H48L63 117H148L163 102H180"/>{[[42,22],[112,38],[57,85],[106,85],[148,117]].map(([x,y])=><circle key={x+','+y} cx={x} cy={y} r="4" fill="currentColor"/>)}</svg>}</div><div data-layout-anchor="main" className={focused ? 'px-heading-inner px-heading-inner--focused' : 'px-heading-inner'}>{eyebrow && <p className="px-eyebrow">{eyebrow}</p>}<h2>{title}</h2>{description && <p>{description}</p>}</div></header>;
+}
+export function Panel({ title, children }: { title?: string; children: ReactNode }) {
+  return <section className="px-panel" data-layout-group="">{title && <h3>{title}</h3>}{children}</section>;
+}
+export function Notice({ kind = 'info', children }: { kind?: 'info' | 'error' | 'success'; children: ReactNode }) {
+  return <div className={'px-notice px-notice--' + kind} role={kind === 'error' ? 'alert' : 'status'}>{children}</div>;
+}
+export function PathDisplay({ children }: { children: string }) { return <code className="px-path">{children}</code>; }
+export function Actions({ children }: { children: ReactNode }) { return <div className="px-actions" data-layout-group="">{children}</div>; }
+export function EmptyState({ children, title = 'Your library is empty' }: { children?: ReactNode; title?: string }) { return <section className="px-empty"><Icon name="folder"/><h2>{title}</h2>{children}</section>; }
+export function Content({ children, focused = false }: { children: ReactNode; focused?: boolean }) { return <div data-layout-anchor="main" className={focused ? "px-content px-content--focused" : "px-content"}>{children}</div>; }
+export function Disclosure({ label, children }: { label: string; children: ReactNode }) {
+  return <details className="px-disclosure"><summary>{label}</summary><div className="px-disclosure-body">{children}</div></details>;
+}
+export function PathList({ paths }: { paths: Array<{ label: string; path: string; overridden?: boolean }> }) {
+  return <dl className="px-path-list">{paths.map(item => <div key={item.label}><dt>{item.label}{item.overridden && <span> · Override</span>}</dt><dd><PathDisplay>{item.path}</PathDisplay></dd></div>)}</dl>;
+}
+
+
