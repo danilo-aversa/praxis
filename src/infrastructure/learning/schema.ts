@@ -11,7 +11,7 @@ export interface LessonEntry {id:string;title:string;path:string;sha256:string}
 export interface Manifest {schemaVersion:1;id:string;revisionId:string;version:number;parentRevisionId:string|null;title:string;summary:string;language:string;author:string;license:string;modules:{id:string;title:string;lessons:LessonEntry[]}[]}
 export const sha256=(b:Uint8Array|string)=>createHash('sha256').update(b).digest('hex');
 export function insist(ok:unknown,message:string):asserts ok {if(!ok)throw new Error(message);}
-export function id(v:unknown):string {insist(typeof v==='string'&&/^[a-z][a-z0-9-]{0,63}$/.test(v),'Invalid stable ID');return v;}
+export function id(v:unknown):string {insist(typeof v==='string'&&v===v.trim()&&/^[a-z][a-z0-9-]{0,63}$/.test(v),'Invalid stable ID');return v;}
 export function obj(v:unknown,keys:string[],optional:string[]=[]):Record<string,unknown>{
   insist(v!==null&&typeof v==='object'&&!Array.isArray(v),'Expected object');
   const o=v as Record<string,unknown>;
@@ -84,11 +84,11 @@ export function readLesson(zip:CourseZip,entry:LessonEntry):AuthoredLesson{
   const bytes=zip.entry(entry.path);insist(sha256(bytes)===entry.sha256,'Lesson SHA-256 mismatch: '+entry.id);
   const result=lesson(parseJSON(bytes));insist(result.id===entry.id&&result.title===entry.title,'Lesson identity/title mismatch');return result;
 }
-export function validatePackage(zip:CourseZip,check:()=>void=()=>{}):Manifest{
+export function validatePackage(zip:CourseZip,check:()=>void=()=>{},onLesson?:(lesson:AuthoredLesson)=>void):Manifest{
   const m=manifest(parseJSON(zip.entry('manifest.json'))),entries=m.modules.flatMap(x=>x.lessons);
   const expected=new Set(['manifest.json',...entries.map(x=>x.path)]);
   insist(zip.names().length===expected.size&&zip.names().every(n=>expected.has(n)),'Unexpected package entry');
-  for(const entry of entries){check();readLesson(zip,entry);}
+  for(const entry of entries){check();const l=readLesson(zip,entry);onLesson?.(l);}
   return m;
 }
 export function publicQuestion(q:AuthoredQuestion):Question{const {correctChoiceId,feedback,...safe}=q;return safe;}

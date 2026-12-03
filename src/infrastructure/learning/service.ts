@@ -22,7 +22,7 @@ function syncDirectory(path:string){if(process.platform==='win32')return;const f
 export class LearningService{
   constructor(private readonly db:DatabaseSync,private readonly library:string,private readonly janitor:Janitor){}
   private directory(){canonical(this.library);const dir=join(this.library,'praxis-courses');canonical(dir);return dir;}
-  private path(fileId:string,partial=false){insist(uuid.test(fileId),'Invalid managed file identity');return join(this.directory(),fileId+'.praxis-course'+(partial?'.partial':''));}
+  private path(fileId:string,partial=false){insist(fileId.length===36&&uuid.test(fileId),'Invalid managed file identity');return join(this.directory(),fileId+'.praxis-course'+(partial?'.partial':''));}
   private revision(courseId:unknown,revisionId?:unknown):Revision{
     const course=id(courseId);
     const row=(revisionId===undefined?this.db.prepare('SELECT r.* FROM learning_revisions r JOIN learning_courses c ON c.id=r.course_id AND c.active_revision=r.revision_id WHERE c.id=?').get(course):
@@ -31,14 +31,15 @@ export class LearningService{
   }
   private manifest(r:Revision):Manifest{return JSON.parse(r.manifest) as Manifest;}
   private available(r:Revision){try{regular(this.path(r.file_id));return true;}catch{return false;}}
+  private fileDigest(r:Revision){const path=this.path(r.file_id);const stat=regular(path);insist(stat.size<=zipLimits.archive,'Managed archive exceeds size limit');return sha256(readFileSync(path));}
   private authored(r:Revision,lessonId:string):AuthoredLesson{
     const entry=this.manifest(r).modules.flatMap(m=>m.lessons).find(l=>l.id===lessonId);
     insist(entry,'Lesson not installed');const file=this.path(r.file_id);regular(file);
     const zip=new CourseZip(file);try{return readLesson(zip,entry);}finally{zip.close();}
   }
   private successes(r:LessonRef){return new Set(this.db.prepare('SELECT DISTINCT activity_id FROM learning_attempts WHERE course_id=? AND revision_id=? AND lesson_id=? AND passed=1').all(r.courseId,r.revisionId,r.lessonId).map(x=>String(x.activity_id)));}
-  private progress(r:LessonRef,l:Pick<AuthoredLesson,'tasks'|'finalAssessment'>):LessonProgress{
-    const passed=this.successes(r),core=l.tasks.filter(t=>t.kind==='core'),advanced=l.tasks.filter(t=>t.kind==='advanced');
+  private progress(r:LessonRef,l:{tasks:{id:string;kind:'core'|'advanced'}[];finalAssessment:{id:string}},passed=this.successes(r)):LessonProgress{
+    const core=l.tasks.filter(t=>t.kind==='core'),advanced=l.tasks.filter(t=>t.kind==='advanced');
     const coreSucceeded=core.filter(t=>passed.has(t.id)).map(t=>t.id),advancedSucceeded=advanced.filter(t=>passed.has(t.id)).map(t=>t.id);
     const finalEligible=coreSucceeded.length===core.length,finalPassed=passed.has(l.finalAssessment.id),completed=finalEligible&&finalPassed;
     return {coreSucceeded,advancedSucceeded,finalEligible,finalPassed,completed,fullCompletion:completed&&advancedSucceeded.length===advanced.length};
@@ -47,24 +48,29 @@ export class LearningService{
     const a=this.db.prepare('SELECT block_id,updated_at FROM learning_anchors WHERE course_id=? AND revision_id=? AND lesson_id=?').get(r.courseId,r.revisionId,r.lessonId);
     return a?{...r,blockId:String(a.block_id),updatedAt:String(a.updated_at)}:null;
   }
-  private lessonProgress(r:Revision,lessonId:string):LessonProgress{
-    // Compact task metadata stored alongside validated manifest; never load content for listing.
+  private progressMap(r:Revision):Map<string,LessonProgress>{
+    // One indexed query per listed course revision, no N+1 per lesson and no content reads.
     const all=JSON.parse(r.manifest) as Manifest&{progressDefinitions:Record<string,{tasks:{id:string;kind:'core'|'advanced'}[];finalAssessment:{id:string}}>};
-    const d=all.progressDefinitions[lessonId];insist(d,'Missing progress definition');
-    return this.progress({courseId:r.course_id,revisionId:r.revision_id,lessonId},d as Pick<AuthoredLesson,'tasks'|'finalAssessment'>);
+    const passed=new Map<string,Set<string>>();
+    for(const row of this.db.prepare('SELECT DISTINCT lesson_id,activity_id FROM learning_attempts WHERE course_id=? AND revision_id=? AND passed=1').all(r.course_id,r.revision_id)){
+      const lid=String(row.lesson_id),set=passed.get(lid)??new Set<string>();set.add(String(row.activity_id));passed.set(lid,set);
+    }
+    const result=new Map<string,LessonProgress>();
+    for(const [lessonId,d] of Object.entries(all.progressDefinitions))result.set(lessonId,this.progress({courseId:r.course_id,revisionId:r.revision_id,lessonId},d,passed.get(lessonId)??new Set()));
+    return result;
   }
-  private summary(r:Revision):CourseSummary{
+  private summary(r:Revision,progress=this.progressMap(r)):CourseSummary{
     const m=this.manifest(r),lessons=m.modules.flatMap(x=>x.lessons);
-    const progress=lessons.map(l=>this.lessonProgress(r,l.id));
-    return {id:m.id,revisionId:m.revisionId,title:m.title,summary:m.summary,language:m.language,version:m.version,license:m.license,author:m.author,lessonCount:lessons.length,completedCount:progress.filter(p=>p.completed).length,fullCompletionCount:progress.filter(p=>p.fullCompletion).length,available:this.available(r)};
+    const values=[...progress.values()];
+    return {id:m.id,revisionId:m.revisionId,title:m.title,summary:m.summary,language:m.language,version:m.version,license:m.license,author:m.author,lessonCount:lessons.length,completedCount:values.filter(p=>p.completed).length,fullCompletionCount:values.filter(p=>p.fullCompletion).length,available:this.available(r)};
   }
   listCourses(offset?:unknown,limit?:unknown):Page<CourseSummary>{
     const [o,n]=pagination(offset,limit),rows=this.db.prepare('SELECT r.* FROM learning_courses c JOIN learning_revisions r ON r.course_id=c.id AND r.revision_id=c.active_revision ORDER BY c.id LIMIT ? OFFSET ?').all(n+1,o) as Revision[];
     return {items:rows.slice(0,n).map(r=>this.summary(r)),nextOffset:rows.length>n?o+n:null};
   }
   getCourse(courseId:unknown,revisionId?:unknown):CourseDetails{
-    const r=this.revision(courseId,revisionId),m=this.manifest(r);
-    return {...this.summary(r),modules:m.modules.map(x=>({id:x.id,title:x.title,lessons:x.lessons.map(l=>({id:l.id,title:l.title,progress:this.lessonProgress(r,l.id)}))})),
+    const r=this.revision(courseId,revisionId),m=this.manifest(r),progress=this.progressMap(r);
+    return {...this.summary(r,progress),modules:m.modules.map(x=>({id:x.id,title:x.title,lessons:x.lessons.map(l=>({id:l.id,title:l.title,progress:progress.get(l.id)!}))})),
       revisions:this.db.prepare('SELECT revision_id AS revisionId,version FROM learning_revisions WHERE course_id=? ORDER BY version DESC').all(r.course_id) as {revisionId:string;version:number}[]};
   }
   getLesson(input:unknown):Lesson{
@@ -86,7 +92,7 @@ export class LearningService{
     return a?this.anchor({courseId:String(a.course_id),revisionId:String(a.revision_id),lessonId:String(a.lesson_id)}):null;
   }
   activateRevision(course:unknown,revision:unknown):CourseDetails{
-    const r=this.revision(course,revision);insist(this.available(r),'Course content unavailable');
+    const r=this.revision(course,revision);insist(this.available(r)&&this.fileDigest(r)===r.digest,'Course content unavailable or corrupt');
     // Validate all required content before switching; no automatic equivalence.
     const zip=new CourseZip(this.path(r.file_id));try{const m=validatePackage(zip);insist(m.id===r.course_id&&m.revisionId===r.revision_id,'Revision identity mismatch');}finally{zip.close();}
     this.db.prepare('UPDATE learning_courses SET active_revision=? WHERE id=?').run(r.revision_id,r.course_id);
@@ -100,7 +106,7 @@ export class LearningService{
   submit(input:unknown):SubmissionResult{
     const s=obj(input,['courseId','revisionId','lessonId','submissionId','activityId','answers']);
     const r=ref({courseId:s.courseId,revisionId:s.revisionId,lessonId:s.lessonId}),activityId=id(s.activityId);
-    insist(typeof s.submissionId==='string'&&uuid.test(s.submissionId),'Invalid submission UUID');const submissionId=s.submissionId.toLowerCase();
+    insist(typeof s.submissionId==='string'&&s.submissionId.length===36&&uuid.test(s.submissionId),'Invalid submission UUID');const submissionId=s.submissionId.toLowerCase();
     const revision=this.revision(r.courseId,r.revisionId),l=this.authored(revision,r.lessonId);
     const task=l.tasks.find(t=>t.id===activityId),practice=l.blocks.find(b=>b.type==='quiz'&&b.id===activityId);
     let kind:Attempt['kind'],activity:AuthoredActivity;
@@ -162,13 +168,12 @@ export class LearningService{
         const digest=sha256(bytes);const zip=new CourseZip(staged);
         let m:Manifest,progressDefinitions:Record<string,unknown>={};
         try{
-          m=validatePackage(zip,check);
-          for(const entry of m.modules.flatMap(x=>x.lessons)){check();const l=readLesson(zip,entry);progressDefinitions[entry.id]={tasks:l.tasks.map(t=>({id:t.id,kind:t.kind})),finalAssessment:{id:l.finalAssessment.id}};}
+          m=validatePackage(zip,check,l=>{progressDefinitions[l.id]={tasks:l.tasks.map(t=>({id:t.id,kind:t.kind})),finalAssessment:{id:l.finalAssessment.id}};});
         }finally{zip.close();}
         const existing=this.db.prepare('SELECT * FROM learning_revisions WHERE course_id=? AND revision_id=?').get(m.id,m.revisionId) as Revision|undefined;
         if(existing){
           if(existing.digest!==digest)return {status:'conflict',diagnostics:['Same course/revision has different bytes. Existing revision preserved.']};
-          insist(this.available(existing),'Existing identical revision is unavailable; restore its managed file.');
+          insist(this.available(existing)&&this.fileDigest(existing)===existing.digest,'Existing identical revision is unavailable or corrupt; restore its managed file.');
           return {status:'duplicate',course:this.summary(existing),diagnostics:[]};
         }
         const latest=this.db.prepare('SELECT * FROM learning_revisions WHERE course_id=? ORDER BY version DESC LIMIT 1').get(m.id) as Revision|undefined;
