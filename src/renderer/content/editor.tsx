@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { AuthoredLesson, CourseOutline, Draft, DraftSummary, CommitReceipt, ValidationReceipt } from '../../shared/content.ts';
+import type { AuthoredLesson, CourseOutline, Draft, CommitReceipt, ValidationReceipt } from '../../shared/content.ts';
 import { Actions, Button, ConfirmDialog, Content, EmptyState, LoadingState, Notice, PageHeading, Panel, Select, TextArea, TextField } from '../ui/index.tsx';
 import { LessonEditor, move, newId, Reorder } from './lesson-editor.tsx';
 import type { Run, Operation } from '../storage-location.tsx';
 import './content.css';
 export type EditorTarget={draftId?:string;lessonId?:string;courseId?:string;revisionId?:string;fork?:boolean};
-type Props={target:EditorTarget;run:Run;operation:Operation|null;failure?:string;onBack:()=>void;onCommitted:(receipt:CommitReceipt)=>void;registerFlush:(flush:(()=>Promise<boolean>)|null)=>void};
+type Props={target:EditorTarget;run:Run;operation:Operation|null;failure?:string;onBack:()=>void;onCommitted:(receipt:CommitReceipt)=>void;onKnowledge:(target:EditorTarget)=>void;registerFlush:(flush:(()=>Promise<boolean>)|null)=>void};
 type Pending={outline?:CourseOutline;lesson?:AuthoredLesson};
-export default function EditorView({target,run,operation,failure,onBack,onCommitted,registerFlush}:Props){
+export default function EditorView({target,run,operation,failure,onBack,onCommitted,registerFlush,onKnowledge}:Props){
   const [draft,setDraft]=useState<Draft>();
   const [outline,setOutline]=useState<CourseOutline>();
   const [lesson,setLesson]=useState<AuthoredLesson>();
@@ -73,7 +73,7 @@ export default function EditorView({target,run,operation,failure,onBack,onCommit
   const updateModule=(m:NonNullable<typeof module>)=>setModules(outline.modules.map(x=>x.id===m.id?m:x));
   const openNewLesson=async()=>{if(!module||!await flush()||!draftRef.current)return;const id=newId('lesson');const next={...outline,modules:outline.modules.map(m=>m.id===module.id?{...m,lessons:[...m.lessons,{id,title:'Untitled lesson'}]}:m)};changeOutline(next);if(await flush())void selectLesson(id);};
   return <><PageHeading title={outline.title||'Untitled course'} eyebrow="Course Editor" motif="grid"/><Content stationary>
-    <div className="px-author-stack"><Actions><Button onClick={()=>void back()} disabled={busy||saving}>Back to library</Button><Button onClick={()=>void flush()} disabled={!dirty||busy} busy={saving}>Save draft</Button><Button disabled={busy||saving} onClick={()=>void validate()}>Validate draft</Button><Button variant="primary" disabled={busy||saving} onClick={()=>setPublish(true)}>Commit revision</Button><Button variant="quiet" disabled={busy||saving} onClick={()=>setDiscard(true)}>Discard draft</Button></Actions><div role="status" className="px-author-status">{saving?'Saving…':dirty?'Unsaved changes':message||'Saved draft'}</div></div>
+    <div className="px-author-stack"><Actions><Button onClick={()=>void back()} disabled={busy||saving}>Back to library</Button><Button disabled={busy||saving} onClick={()=>void (async()=>{if(await flush())onKnowledge({draftId:draft.id,lessonId:lesson?.id});})()}>Knowledge Base</Button><Button onClick={()=>void flush()} disabled={!dirty||busy} busy={saving}>Save draft</Button><Button disabled={busy||saving} onClick={()=>void validate()}>Validate draft</Button><Button variant="primary" disabled={busy||saving} onClick={()=>setPublish(true)}>Commit revision</Button><Button variant="quiet" disabled={busy||saving} onClick={()=>setDiscard(true)}>Discard draft</Button></Actions><div role="status" className="px-author-status">{saving?'Saving…':dirty?'Unsaved changes':message||'Saved draft'}</div></div>
     {saveError&&<Notice kind="error">Draft not saved: {saveError}. Your edits remain in this view. Retry Save draft or explicitly discard.</Notice>}{failure&&<Notice kind="error">{failure}</Notice>}
     {diagnostics&&<Notice kind={diagnostics.valid?'success':'error'}>{diagnostics.valid?'Draft is valid.':<><strong>Draft is incomplete or invalid</strong><ul>{diagnostics.diagnostics.map((d,i)=><li key={i}>{d}</li>)}</ul></>}</Notice>}
     {lesson?<><Actions><Button disabled={busy||saving} onClick={()=>void (async()=>{if(await flush()){setOutline(draftRef.current!.outline);setLesson(undefined);window.scrollTo(0,0);}})()}>Course outline</Button></Actions><LessonEditor key={lesson.id} lesson={lesson} onChange={changeLesson}/></>:
@@ -82,10 +82,4 @@ export default function EditorView({target,run,operation,failure,onBack,onCommit
     <ConfirmDialog open={publish} title="Commit a new revision?" confirmLabel="Commit revision" onDismiss={()=>setPublish(false)} onConfirm={()=>void commit()}>A valid draft becomes an immutable installed revision. Earlier revisions and learning history are preserved.</ConfirmDialog>
     <ConfirmDialog open={discard} title="Discard this draft?" confirmLabel="Discard draft" onDismiss={()=>setDiscard(false)} onConfirm={discardDraft}>This permanently removes the working draft and its unsaved changes, not committed courses or study history.</ConfirmDialog>
   </Content></>;
-}
-export function DraftList({run,operation,failure,onOpen}:{run:Run;operation:Operation|null;failure?:string;onOpen:(target:EditorTarget)=>void}){
-  const [items,setItems]=useState<DraftSummary[]>(),[next,setNext]=useState<number|null>(null);
-  const load=(offset=0)=>void run('content-read',async()=>{const page=await window.praxis.listDrafts(offset,30);setItems(v=>offset===0?page.items:[...(v??[]),...page.items]);setNext(page.nextOffset);});
-  useEffect(()=>{load();},[]);
-  return <Panel title="Course drafts"><Actions><Button variant="primary" disabled={operation!==null} onClick={()=>onOpen({})}>New course</Button></Actions>{!items?(failure?<Actions><Button onClick={()=>load()} disabled={operation!==null}>Retry drafts</Button></Actions>:<LoadingState>Loading drafts…</LoadingState>):items.length===0?<p>No saved drafts.</p>:<ul className="px-author-list">{items.map(d=><li key={d.id}><Button variant="quiet" disabled={operation!==null} onClick={()=>onOpen({draftId:d.id})}>{d.title||'Untitled course'}</Button><span className="px-author-status">Version {d.version} · {new Date(d.updatedAt).toLocaleString()}</span></li>)}</ul>}{next!==null&&<Actions><Button disabled={operation!==null} onClick={()=>load(next)}>Load more drafts</Button></Actions>}</Panel>;
 }
