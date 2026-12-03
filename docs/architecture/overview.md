@@ -25,9 +25,13 @@ The renderer requests privileged desktop operations through a narrow typed IPC b
 
 Electron desktop; Windows x64 primary, Linux supported from the first compilation milestones, macOS introduced progressively. Local-first core learning without a mandatory account, AI provider or remote backend. See [ADR-001](../decisions/ADR-001-desktop-platform.md).
 
-## Preliminary stack (not yet approved)
+## Accepted language and architecture baseline
 
-React, TypeScript, Vite, pnpm, SQLite, Monaco Editor and xterm.js are candidates. Vitest and Playwright for tests; GitHub Actions for builds and releases. Choose concrete compatible versions and commit a lockfile during scaffold implementation. Language and package architecture, SQLite binding, sandbox mechanism and packaging tooling remain open decisions.
+Strict TypeScript, React/TSX, centralized CSS, ESM by default and a single-package modular monolith. Domain and application logic remain independent of framework and infrastructure; typed IPC separates renderer and privileged desktop services. No mandatory Rust or internal HTTP server. See [ADR-002](../decisions/ADR-002-language-and-architecture.md) for the initial source layout and dependency rules.
+
+## Preliminary toolchain and infrastructure (not yet approved)
+
+Vite, pnpm, SQLite, Monaco Editor and xterm.js are candidates. Vitest and Playwright are test candidates; GitHub Actions is a CI candidate. Choose concrete compatible versions and commit a generated lockfile during scaffold implementation. SQLite binding, sandbox mechanism, runner and packaging tooling remain open decisions.
 
 ## Storage separation
 
