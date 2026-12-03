@@ -30,7 +30,7 @@ function App() {
   return <AppFrame area={ready ? area : undefined} onNavigate={setArea}>
     {!storage ? <Content>{error ? <><Notice kind="error">{error}</Notice><Actions><Button onClick={load} disabled={busy}>Retry</Button></Actions></> : <Notice>Loading storage…</Notice>}</Content> :
     storage.restartRequired ? <Content><Notice kind="success">Storage saved. Close and reopen Praxis to use the selected location.</Notice></Content> :
-    !storage.configured ? <><PageHeading title="Choose your data directory" description="Courses and projects are stored on this computer." motif="circuit"/><Content focused>
+    !storage.configured ? <><PageHeading title="Choose your data directory" description="Courses and projects are stored on this computer." motif="circuit" focused/><Content focused>
       <Panel title={root === storage.defaultRoot ? "Recommended location" : "Selected location"}><PathDisplay>{root}</PathDisplay>
       {error && <Notice kind="error">{error}</Notice>}<Actions><Button disabled={busy} onClick={choose}>Choose directory</Button><Button disabled={busy || !root} variant="primary" onClick={configure}>Use this directory</Button></Actions>{busy && <Notice>Working…</Notice>}</Panel>
     </Content></> : area === 'home' ? <><PageHeading title="Home"/><Content><EmptyState>{null}</EmptyState></Content></> :

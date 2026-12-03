@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import type { ButtonHTMLAttributes, ReactNode, SelectHTMLAttributes } from 'react';
 import './tokens.css';
 import './components.css';
@@ -18,8 +18,10 @@ export function useAppearance() {
 export function Button({ variant = 'secondary', className = '', type = 'button', ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'secondary' | 'quiet' }) {
   return <button type={type} className={'px-button px-button--' + variant + ' ' + className} {...props}/>;
 }
-export function Select({ label, children, ...props }: SelectHTMLAttributes<HTMLSelectElement> & { label: string }) {
-  return <label className="px-field"><span>{label}</span><select {...props}>{children}</select></label>;
+export function Select({ label, children, id, ...props }: SelectHTMLAttributes<HTMLSelectElement> & { label: string }) {
+  const generated = useId();
+  const controlId = id ?? generated;
+  return <label className="px-field" htmlFor={controlId}><span id={generated + "-label"}>{label}</span><select {...props} id={controlId} aria-labelledby={generated + "-label"}>{children}</select></label>;
 }
 export function AppearanceControls({ appearance }: { appearance: ReturnType<typeof useAppearance> }) {
   return <div className="px-fields">
@@ -39,8 +41,8 @@ export function AppFrame({ area, onNavigate, children }: { area?: 'home' | 'sett
       <Button variant="quiet" title="Settings" aria-label="Settings" aria-current={area === 'settings' ? 'page' : undefined} onClick={() => onNavigate('settings')}><Icon name="settings"/></Button>
     </nav>}<main className="px-main">{children}</main></div></div>;
 }
-export function PageHeading({ title, eyebrow, description, motif = 'dots' }: { title: string; eyebrow?: string; description?: string; motif?: 'dots' | 'grid' | 'circuit' }) {
-  return <header className="px-page-heading"><div className={'px-motif px-motif--' + motif} aria-hidden="true">{motif === 'circuit' && <svg viewBox="0 0 180 120" preserveAspectRatio="xMidYMid slice" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M0 22H42L58 38H112L135 15H180M0 58H30L57 85H106L137 54H180M0 102H48L63 117H148L163 102H180"/>{[[42,22],[112,38],[57,85],[106,85],[148,117]].map(([x,y])=><circle key={x+','+y} cx={x} cy={y} r="4" fill="currentColor"/>)}</svg>}</div>{eyebrow && <p className="px-eyebrow">{eyebrow}</p>}<h2>{title}</h2>{description && <p>{description}</p>}</header>;
+export function PageHeading({ title, eyebrow, description, motif = 'dots', focused = false }: { title: string; eyebrow?: string; description?: string; motif?: 'dots' | 'grid' | 'circuit'; focused?: boolean }) {
+  return <header className="px-page-heading"><div className={'px-motif px-motif--' + motif} aria-hidden="true">{motif === 'circuit' && <svg viewBox="0 0 180 120" preserveAspectRatio="xMidYMid slice" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M0 22H42L58 38H112L135 15H180M0 58H30L57 85H106L137 54H180M0 102H48L63 117H148L163 102H180"/>{[[42,22],[112,38],[57,85],[106,85],[148,117]].map(([x,y])=><circle key={x+','+y} cx={x} cy={y} r="4" fill="currentColor"/>)}</svg>}</div><div className={focused ? 'px-heading-inner px-heading-inner--focused' : 'px-heading-inner'}>{eyebrow && <p className="px-eyebrow">{eyebrow}</p>}<h2>{title}</h2>{description && <p>{description}</p>}</div></header>;
 }
 export function Panel({ title, children }: { title?: string; children: ReactNode }) {
   return <section className="px-panel" data-layout-group="">{title && <h3>{title}</h3>}{children}</section>;

@@ -37,16 +37,16 @@ try {
   await page.getByRole('heading',{name:'Your library is empty'}).waitFor();
   await capture('home');
   await page.getByRole('button',{name:'Settings',exact:true}).click();
-  await page.getByLabel('Theme',{exact:true}).waitFor();
+  await page.getByRole('combobox',{name:'Theme',exact:true}).waitFor();
   await capture('settings');
   // Isolated fixture page; never alter production DOM or screenshot baselines.
   const fixtureWindow=app.waitForEvent('window');
   await app.evaluate(async ({BrowserWindow})=>{const w=new BrowserWindow({show:false,webPreferences:{contextIsolation:true,nodeIntegration:false,sandbox:true}});await w.loadURL('data:text/html,<html><body></body></html>');});
   const fixture=await fixtureWindow;
-  await fixture.setContent('<main><section style="border:1px solid black;padding:8px"><div style="border:1px solid black;padding:8px"><p>Nested container</p></div></section><div data-layout-group style="display:flex;gap:1px"><button>One</button><button>Two</button></div><div style="width:3000px">Overflow</div></main>');
+  await fixture.setContent('<main><p>Click the Create button to create a project.</p><section style="border:1px solid black;padding:8px"><div style="border:1px solid black;padding:8px"><p>Nested container</p></div></section><div data-layout-group style="display:flex;gap:1px"><button>One</button><button>Two</button></div><div style="width:3000px">Overflow</div></main>');
   const bad=await fixture.evaluate(auditLayout);
-  for(const code of ['document-overflow','nested-outlines','crowded-controls','compressed-group'])assert.ok(bad.issues.some(x=>x.code===code),code+' not detected');
-  await fixture.setContent('<main><section data-layout-group style="display:flex;gap:12px"><button style="min-height:36px">One</button><button style="min-height:36px">Two</button></section></main>');
+  for(const code of ['document-overflow','nested-outlines','crowded-controls','compressed-group','instructional-copy'])assert.ok(bad.issues.some(x=>x.code===code),code+' not detected');
+  await fixture.setContent('<main><section data-layout-group style="display:flex;gap:12px"><button style="min-height:36px;min-width:36px">One</button><button style="min-height:36px;min-width:36px">Two</button></section></main>');
   const good=await fixture.evaluate(auditLayout);
   assert.equal(good.issues.length,0,JSON.stringify(good));
   await writeFile(join(output,'summary.json'),JSON.stringify(reports,null,2));
