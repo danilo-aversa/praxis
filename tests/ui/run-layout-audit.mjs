@@ -19,6 +19,7 @@ try {
       await page.emulateMedia({colorScheme:mode,reducedMotion:'reduce'});
       for(const width of [640,1024,1440]){
         await window.evaluate((w,width)=>w.setContentSize(width,760),width);
+        await page.setViewportSize({width,height:760});
         await page.waitForFunction(width=>innerWidth===width,width);
         const report=await page.evaluate(auditLayout);
         const stem=name+'-'+mode+'-'+width;
