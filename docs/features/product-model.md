@@ -27,6 +27,9 @@ Praxis is a permanent personal computer-science learning environment, not merely
 | Exercise | Bounded learning task with an objective and verification method where applicable. |
 | Laboratory | Controlled practice environment/scenario that may contain exercises; distinct from an individual exercise or trusted project. |
 | Project | User-owned real development activity and files in Workspace. |
+| Quest | Authored lesson objective/activity with a verifiable completion rule; main, side or hidden. See PD-04. |
+| Final Challenge | Lesson-level concluding assessment required for automatic completion. |
+| Achievement | Recognition derived from qualifying recorded events; separate from tasks and mastery. |
 | Evidence | Recorded result relevant to a learning objective or demonstrated skill, with provenance, conditions and revision context. |
 
 A course contains modules and lessons; lessons may reference multiple concepts and learning objectives. Concepts can be reused across courses, and may be relevant to multiple skills. Skills can contribute to multiple classes. A class is not a prerequisite for studying a subject; users may grow in several classes simultaneously. A learning path references existing resources, not copies of their contents. An exercise may be linked from a lesson, used independently, or run within a laboratory where appropriate. A project may yield evidence only through an explicit relevant assessment; presence of files or Git commits is not proof of mastery.
@@ -62,4 +65,4 @@ Core browsing, study, portable import, deterministic assessment and local record
 
 ## Accepted decisions and deferred detail
 
-The maintainer accepted the three pillars, non-exclusive professional classes, both technology-specific and transversal skills, optional customizable learning paths (including user-authored plans), goal-driven study without compulsory onboarding assessment or class selection, and gamification integrated without replacing demonstrated mastery. The exact prominence of RPG mechanics, level thresholds, taxonomy, schemas, navigation, scoring and progression rules remain for PD-02 through PD-14. No implementation authorized by this chapter alone.
+The maintainer accepted the three pillars, non-exclusive professional classes, both technology-specific and transversal skills, optional customizable learning paths (including user-authored plans), goal-driven study without compulsory onboarding assessment or class selection, and gamification integrated without replacing demonstrated mastery. The maintainer subsequently required quest-based lesson design and automatic completion (PD-04); the exact RPG reward mechanics, level thresholds, taxonomy, schemas, navigation, scoring and progression rules remain for PD-02 through PD-14. No implementation authorized by this chapter alone.

@@ -9,7 +9,7 @@ Status: planning opened 2026-12-03 by maintainer request. The accepted infrastru
 | PD-01 | [Product model and learning journey](../features/product-model.md) (accepted) | Audience, learning goals, meaning of course/skill/class/project, first-run to daily use, core workflows, offline boundaries, product scope |
 | PD-02 | [Knowledge and curriculum](../features/knowledge-base.md) (accepted) | Official knowledge, taxonomy, concept graph, prerequisites, provenance, translations, ownership, official vs personal knowledge, curriculum construction |
 | PD-03 | [Courses and authoring](../features/course-format.md) (accepted) | Course/module/lesson entities, stable IDs, semantic block catalog and schema, authoring, validation, revisions, import/export and progress compatibility |
-| PD-04 | [Reader and learning experience](../features/reader.md) (draft) | Navigation, reading, interactive blocks, annotations, search, tutor context, bookmarks, resume and review |
+| PD-04 | [Reader and learning experience](../features/reader.md) (draft) | Quest-based lessons, automatic completion, final challenge, optional full completion/hidden achievements, navigation, notes, tutor and review |
 | PD-05 | Assessment and mastery | Question bank, quizzes, assessments, attempts, rubrics, assistance, evidence, scoring, mastery, adaptive review |
 | PD-06 | Progression and professional classes | Skill model and dependencies, class aggregation, XP/levels, achievements, learning paths, optional ranked progression |
 | PD-07 | Explorer | Declarative interaction, supported models, inputs/outputs, state, deterministic behavior, block/lab boundaries |
