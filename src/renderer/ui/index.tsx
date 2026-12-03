@@ -18,7 +18,7 @@ export function useAppearance() {
 export function Button({ variant = 'secondary', className = '', type = 'button', busy, disabled, onClick, children, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'secondary' | 'quiet'; busy?: boolean }) {
   return <button {...props} type={type} className={'px-button px-button--' + variant + ' ' + className} disabled={disabled} aria-busy={busy || undefined} aria-disabled={busy || disabled || undefined}
     onClick={e => { if (busy) { e.preventDefault(); return; } onClick?.(e); }}>
-    {busy !== undefined && <span className="px-busy-slot" aria-hidden="true">{busy && <span className="px-spinner"/>}</span>}{children}
+    {busy !== undefined && <span className="px-busy-slot" aria-hidden="true">{busy && <span className="px-spinner"/>}</span>}<span className="px-button-label">{children}</span>
   </button>;
 }
 export function Select({ label, children, id, ...props }: SelectHTMLAttributes<HTMLSelectElement> & { label: string }) {
@@ -47,7 +47,7 @@ export function ConfirmDialog({open,title,children,confirmLabel='Confirm',cancel
     else if(!open&&node.open)node.close();
   },[open]);
   return <dialog ref={dialog} className="px-dialog" aria-labelledby={titleId} onCancel={e=>{e.preventDefault();onDismiss();}}>
-    <h2 id={titleId}>{title}</h2><div className="px-dialog-body">{children}</div>
+    <h2 id={titleId}>{title}</h2><div className="px-dialog-body" tabIndex={0}>{children}</div>
     <Actions><Button autoFocus onClick={onDismiss}>{cancelLabel}</Button><Button variant="primary" onClick={onConfirm}>{confirmLabel}</Button></Actions>
   </dialog>;
 }
