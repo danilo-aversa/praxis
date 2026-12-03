@@ -9,3 +9,5 @@
 .px-author-list>li+li{border-block-start:1px solid color-mix(in srgb,var(--line) 32%,transparent);padding-block-start:var(--space-3)}
 .px-author-status{color:var(--muted);font-size:var(--text-small);overflow-wrap:anywhere}
 .px-author-stack .px-field{min-inline-size:0}
+
+.px-knowledge-definition{font-size:calc(18px * var(--text-scale));line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;max-inline-size:64ch}
