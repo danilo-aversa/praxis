@@ -8,6 +8,7 @@ Read this entry point at the beginning of a new role chat. Follow only the relev
 - Core learning works offline without an account. Optional shared official knowledge and community services may use Supabase later. Personal progress stays local; ranked progress is separate.
 - Windows x64 and Linux x64 are first targets; macOS follows. Electron/React/strict TypeScript, modular monolith, experimental toolchain, GitHub-hosted CI. Exact candidates require real qualification.
 - Configurable storage locations and a tested Storage Manager/Janitor are mandatory in the initial foundation. No required remote service, paid hosting or persistent local runner.
+- Performance is a cross-cutting requirement from Foundation: responsive low-resource offline study, bounded caches and actual regression evidence. See [PD-15](../architecture/performance.md).
 - Software license: GPL-3.0-only. Official educational content license remains pending; CC BY-SA 4.0 is proposed.
 
 ## Current authoritative documents

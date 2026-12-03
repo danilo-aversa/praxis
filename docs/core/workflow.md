@@ -18,6 +18,10 @@ Own application/domain logic, main/preload, infrastructure, shared contracts, pe
 
 Own independent regression strategy, automated end-to-end/desktop/integration test suites, fixtures, cross-platform QA, visual consistency and verification of packaged builds. Implement tests and QA tooling; do not limit work to a report. Review product acceptance criteria and reproduce defects. Use issue/PR links and actual Actions run evidence with tested commit/platform, expected and actual behavior. Coordinate production fixes with the responsible role; isolated agreed fixes are allowed on a focused branch. Never report PASS for tests not executed. Maintain testing instructions, durable regression knowledge and role checkpoint. QA does not own every unit test; implementing roles test their own changes too. Independently test component reuse enforcement, visual regressions, accessibility and real integrated screens under [UI library requirements](design-system.md).
 
+## Performance responsibility (PD-15)
+
+Performance and resource efficiency are mandatory across roles from Foundation, not a final polish task. Direction owns budgets and prioritization; UI/UX owns responsive rendering/motion and accessible lazy content; Development owns startup/data access/IPC/cache/worker/runtime lifecycle; QA independently measures integrated real behavior and regressions in the existing harness. Follow [PD-15](../architecture/performance.md); numeric budgets are proposed until reviewed and qualified. Add only relevant measurements for delivered features, no redundant performance workflow or speculative certification. Do not trade correctness, durable state, isolation or accessibility for speed.
+
 ## Parallel work and integration
 
 - Direction maintains the active Foundation milestone and parallel Product Design gate in its checkpoint; real tasks are Issues. Do not start product features beyond Foundation until the integrated blueprint is accepted by the maintainer ([Product design](product-design.md)). A task declares owner role, target outcome, acceptance criteria, dependencies and affected paths (when useful). No extra permanent chats or mandatory status polling.

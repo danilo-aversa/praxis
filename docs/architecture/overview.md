@@ -61,4 +61,6 @@ Portable course packages contain authored content and assets. Learner progress r
 
 See [course format](../features/course-format.md) and [learning experience](../features/learning-experience.md).
 
-See [PD-14 integrated subsystem contracts and acceptance](system-integration.md) (draft pending maintainer review) for the cross-feature ownership, identity, state and proposed delivery map.
+See [PD-14 integrated subsystem contracts and acceptance](system-integration.md) (accepted) for the cross-feature ownership, identity, state and proposed delivery map.
+
+Performance and resource efficiency are mandatory from Foundation; see [PD-15](performance.md) for proposed budgets, bounded cache, lazy loading, offline mobility and independent regression qualification.
