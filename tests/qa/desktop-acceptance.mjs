@@ -3,6 +3,7 @@ import { _electron as electron } from 'playwright';
 import { mkdtemp, mkdir, writeFile, readFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { inspectScreen } from './visual-harness.mjs';
 
 const dir=await mkdtemp(join(tmpdir(),'praxis-qa-desktop-'));
 const bootstrap=join(dir,'bootstrap');
@@ -32,6 +33,7 @@ try {
   const use=page.getByRole('button',{name:'Use this directory'});
   await use.waitFor();
   const choose=page.getByRole('button',{name:'Choose directory'});
+  await inspectScreen(app,page,'first-run',[{role:'heading',name:'Praxis'},{role:'button',name:'Choose directory'},{role:'button',name:'Use this directory'}]);
   await choose.focus();
   await page.keyboard.press('Tab');
   assert.equal(await use.evaluate(el=>document.activeElement===el),true);
@@ -57,6 +59,7 @@ try {
   assert.deepEqual(state.overrides,overrides);
   assert.deepEqual(state.paths,saved.paths);
   await page.getByRole('heading',{name:'Your library is empty'}).waitFor();
+  await inspectScreen(app,page,'configured',[{role:'heading',name:'Praxis'},{role:'heading',name:'Your library is empty'}]);
   const runtime=await app.evaluate(({app})=>({
     userData:app.getPath('userData'),sessionData:app.getPath('sessionData'),
     logs:app.getPath('logs'),crashes:app.getPath('crashDumps')

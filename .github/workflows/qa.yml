@@ -34,6 +34,14 @@ jobs:
         run: pnpm exec node tests/qa/desktop-acceptance.mjs
       - if: runner.os == 'Linux'
         run: xvfb-run -a pnpm exec node tests/qa/desktop-acceptance.mjs
+      - name: Upload diagnostic screenshots
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: qa-desktop-${{ matrix.os }}
+          path: qa-output/*.png
+          retention-days: 7
+          if-no-files-found: ignore
   design-system:
     runs-on: ubuntu-26.04
     timeout-minutes: 10

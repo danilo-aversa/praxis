@@ -41,7 +41,7 @@ node tests/qa/desktop-acceptance.mjs
 # Linux: xvfb-run -a node tests/qa/desktop-acceptance.mjs
 ```
 
-The test uses disposable roots and the actual preload IPC. It rejects invalid and occupied paths, checks the bootstrap pointer and four independent overrides, restarts Electron, verifies actual session/log/crash paths, exercises a real disk-backed SQLite/FTS5 probe across restarts, checks unrelated files, keyboard focus and renderer errors. This probe is not the application's production database or migration qualification. The temporary renderer's English accessible names are used until UI #4 establishes final scenarios. Failures attempt a screenshot under qa-output/; these are diagnostic images, not approved baselines.
+The test uses disposable roots and the actual preload IPC. It rejects invalid and occupied paths, checks the bootstrap pointer and four independent overrides, restarts Electron, verifies actual session/log/crash paths, exercises a real disk-backed SQLite/FTS5 probe across restarts, checks unrelated files, keyboard focus and renderer errors. This probe is not the application's production database or migration qualification. The temporary renderer's English accessible names are used until UI #4 establishes final scenarios. The shared visual harness checks horizontal overflow, unique visible accessible names and control bounds at 800x600 and 1100x760 in real Electron, with light media, reduced motion and font readiness. It captures diagnostic screenshots for both setup and configured views; failures also attempt a screenshot. CI uploads these images as seven-day artifacts. They are NOT approved baselines or visual comparisons.
 
 ## Design-system compliance
 
@@ -58,4 +58,4 @@ The existing scaffold uses raw buttons and must fail the gate until migrated by 
 
 ## Remaining work
 
-Production Janitor, recovery, relocation, durable database, installer/uninstall, final library/gallery interactions and human-reviewed OS-specific screenshot baselines are pending their implementation. No automatic baseline approval. Add screenshots/diffs and artifact retention when the visual harness is connected to the agreed components. Do not treat successful fixture checks or a probe database as production acceptance.
+Production Janitor, recovery, relocation, durable database, installer/uninstall, final library/gallery interactions and human-reviewed OS-specific screenshot baselines are pending their implementation. No automatic baseline approval. Extend the visual harness to the agreed gallery and production components, establish reviewed baselines and add actual/expected/diff comparison when the visual design is accepted. Do not treat successful fixture checks or a probe database as production acceptance.
