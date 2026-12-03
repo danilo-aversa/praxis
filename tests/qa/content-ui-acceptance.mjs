@@ -80,7 +80,7 @@ export async function runContentUI(){
    assert.ok(await page.getByRole('article',{name:'Lesson content'}).getByText(keywords.body,{exact:false}).count());
  });
  assert.deepEqual(s.errors,[]);assert.deepEqual(s.requests,[]);console.log('PRAXIS_CONTENT_UI_PASS '+JSON.stringify({platform:process.platform,packaged:report.packaged,scenarios:report.scenarios.length}));
- }catch(e){report.errors.push(String(e));throw e;}
+ }catch(e){report.errors.push(String(e));if(s?.page){await s.page.screenshot({path:join(output,'failure.png')}).catch(()=>{});console.log('CONTENT_UI_FAILURE_DOM '+await s.page.locator('body').innerText().catch(()=>''));}throw e;}
  finally{if(s){try{report.pageErrors=s.errors;report.externalRequests=s.requests;await writeFile(join(output,'ui.json'),JSON.stringify(report,null,2));}finally{await s.dispose();}}}
 }
 if(process.argv[1]?.replaceAll('\\','/').endsWith('/content-ui-acceptance.mjs'))await runContentUI();
