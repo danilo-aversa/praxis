@@ -15,7 +15,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh run watch 47205312939 --interval 5
+          gh run watch 47205312939 -R "$GITHUB_REPOSITORY" --interval 5
           for run in 47203948966 47205312939; do
             for os in windows-2025 ubuntu-26.04; do
               gh run download "$run" -R "$GITHUB_REPOSITORY" --name "qa-desktop-$os" --dir "$run/$os"
