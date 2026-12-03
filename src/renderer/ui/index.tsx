@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useId, useRef, useState } from 'react';
-import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from 'react';
+import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react';
 import { appearanceThemes } from '../../shared/desktop.ts';
 import type { AppearancePreferences, AppearanceTheme } from '../../shared/desktop.ts';
 import '../fonts.css';
@@ -78,6 +78,12 @@ export function TextField({ label, hint, error, id, ...props }: InputHTMLAttribu
     {error && <span id={generated+'-error'} className="px-field-error">{error}</span>}
   </div>;
 }
+/** Multiline native field for literal authored text; no rich HTML. */
+export function TextArea({label,hint,error,id,...props}:TextareaHTMLAttributes<HTMLTextAreaElement>&{label:string;hint?:string;error?:string}){
+  const generated=useId(),controlId=id??generated;
+  const describedBy=[props['aria-describedby'],hint?generated+'-hint':undefined,error?generated+'-error':undefined].filter(Boolean).join(' ');
+  return <div className="px-field"><label htmlFor={controlId}>{label}</label><textarea {...props} id={controlId} aria-invalid={error?true:props['aria-invalid']} aria-describedby={describedBy||undefined}/>{hint&&<span id={generated+'-hint'} className="px-field-hint">{hint}</span>}{error&&<span id={generated+'-error'} className="px-field-error">{error}</span>}</div>;
+}
 export function ConfirmDialog({open,title,children,confirmLabel='Confirm',cancelLabel='Cancel',onConfirm,onDismiss}: {open:boolean;title:string;children:ReactNode;confirmLabel?:string;cancelLabel?:string;onConfirm:()=>void;onDismiss:()=>void}) {
   const dialog=useRef<HTMLDialogElement>(null);
   const titleId=useId();
@@ -101,16 +107,18 @@ export function AppearanceControls({ appearance, children, extended=false }: { a
     <Select label="Color mode" value={appearance.mode} onChange={e => appearance.setMode(e.currentTarget.value as ThemeMode)}><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></Select>{extended&&<><Select label="Text scale" value={appearance.textScale} onChange={e=>appearance.setTextScale(Number(e.currentTarget.value))}>{[...new Set([.8,1,1.25,1.5,1.75,2,appearance.textScale])].sort((a,b)=>a-b).map(n=><option key={n} value={n}>{Math.round(n*100)}%</option>)}</Select><Switch label="Resource saver" checked={appearance.resourceSaver} onChange={appearance.setResourceSaver}/></>}{children}
   </div>;
 }
-export function Icon({ name }: { name: 'home' | 'settings' | 'library' | 'folder' }) {
+export function Icon({ name }: { name: 'home' | 'settings' | 'library' | 'knowledge' | 'search' | 'folder' | 'knowledge' | 'search' }) {
   return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-    {name === 'home' ? <path d="M3 10.5 12 3l9 7.5V21h-6v-7H9v7H3z"/> : name === 'folder' ? <path d="M3 6h7l2 3h9v12H3z"/> : <><path d="M4 6h16M4 12h16M4 18h16"/><path d="M8 3v6m8 0v6m-6 0v6"/></>}
+    {name === 'home' ? <path d="M3 10.5 12 3l9 7.5V21h-6v-7H9v7H3z"/> : name === 'knowledge' ? <><path d="M4 5h7v15H4zM13 5h7v15h-7z"/><path d="M6 9h3m6 0h3M6 13h3m6 0h3"/></> : name === 'search' ? <><circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/></> : name === 'folder' ? <path d="M3 6h7l2 3h9v12H3z"/> : <><path d="M4 6h16M4 12h16M4 18h16"/><path d="M8 3v6m8 0v6m-6 0v6"/></>}
   </svg>;
 }
-export function AppFrame({ area, onNavigate, navigationDisabled = false, children }: { area?: 'home' | 'settings' | 'library'; onNavigate?: (area: 'home' | 'settings' | 'library') => void; navigationDisabled?: boolean; children: ReactNode }) {
+export function AppFrame({ area, onNavigate, navigationDisabled = false, children }: { area?: 'home' | 'settings' | 'library' | 'knowledge' | 'search'; onNavigate?: (area: 'home' | 'settings' | 'library' | 'knowledge' | 'search') => void; navigationDisabled?: boolean; children: ReactNode }) {
   return <div className="px-frame"><header className="px-header"><span className="px-mark" aria-hidden="true">P</span><h1>Praxis</h1></header>
     <div className="px-workspace">{area && onNavigate && <nav aria-label="Main navigation" className="px-activity" data-area={area}>
       <Button disabled={navigationDisabled} variant="quiet" title="Home" aria-label="Home" aria-current={area === 'home' ? 'page' : undefined} onClick={() => onNavigate('home')}><Icon name="home"/></Button>
       <Button disabled={navigationDisabled} variant="quiet" title="Library" aria-label="Library" aria-current={area === 'library' ? 'page' : undefined} onClick={() => onNavigate('library')}><Icon name="folder"/></Button>
+      <Button disabled={navigationDisabled} variant="quiet" title="Knowledge Base" aria-label="Knowledge Base" aria-current={area==='knowledge'?'page':undefined} onClick={()=>onNavigate('knowledge')}><Icon name="knowledge"/></Button>
+      <Button disabled={navigationDisabled} variant="quiet" title="Search" aria-label="Search" aria-current={area==='search'?'page':undefined} onClick={()=>onNavigate('search')}><Icon name="search"/></Button>
       <Button disabled={navigationDisabled} variant="quiet" title="Settings" aria-label="Settings" aria-current={area === 'settings' ? 'page' : undefined} onClick={() => onNavigate('settings')}><Icon name="settings"/></Button>
     </nav>}<main className="px-main">{children}</main></div></div>;
 }

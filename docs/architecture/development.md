@@ -29,3 +29,7 @@ Iteration A Development: shared learning API in src/shared/learning.ts, sandboxe
 ## Iteration A — shared operation admission
 
 All foreground storage and learning operations now share one bounded (16 admitted, including active) FIFO main-process admission queue. Worker remains single-owner; readiness is checked at execution so queued work cannot cross a relocation/restart barrier. Maintenance only starts when idle; preference and operation-status IPC stay independent. Quit rejects queued unstarted work explicitly and waits for active work before closing SQLite. Deterministic deferred queue tests and real overlapping IPC on normal startup and relocated restart cover the previously split admission race. No retry/sleep workaround.
+
+## Iteration B implementation note
+
+Iteration B extends the existing worker with native authoring, personal KB, FTS5 and collections, SQLite schema v4. Shared ContentAPI in src/shared/content.ts; main owns native export picker, no renderer filesystem paths. Production registry reused for incomplete draft structural checks and strict committed validation. Existing CI smoke now performs blank draft→restart→commit→export→fresh isolated profile reimport, real knowledge/search/collection IPC. Existing package workflow includes original sample .praxis-course and checksum. See [contract](../features/iteration-b-contract.md).

@@ -3,6 +3,8 @@ import { Component, lazy, Suspense, useCallback, useEffect, useRef, useState } f
 import type { ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { categories } from '../shared/desktop.ts';
+import type { CommitReceipt, SearchLocator } from '../shared/content.ts';
+import type { EditorTarget } from './content/editor.tsx';
 import type { Anchor, CourseDetails, LessonRef } from '../shared/learning.ts';
 import type { StorageStatus, StorageConfig, StorageOperation } from '../shared/desktop.ts';
 import { Actions, AppFrame, Button, Content, EmptyState, LoadingState, Notice, PageHeading, Panel, PathDisplay, PathList, usePersistentAppearance } from './ui/index.tsx';
@@ -13,6 +15,10 @@ import type { Failure, Operation, Run } from './storage-location.tsx';
 
 const SettingsView=lazy(()=>import('./storage.tsx'));
 const LibraryView=lazy(()=>import('./learning/library.tsx'));
+const EditorView=lazy(()=>import('./content/editor.tsx'));
+const KnowledgeView=lazy(()=>import('./content/knowledge.tsx'));
+const SearchView=lazy(()=>import('./content/search.tsx'));
+type Area='home'|'settings'|'library'|'knowledge'|'search';
 type ReaderComponent=typeof import('./learning/reader.tsx').default;
 class SettingsBoundary extends Component<{children:ReactNode},{failed:boolean}> {
   state={failed:false};
@@ -31,7 +37,11 @@ function App() {
   const [failure,setFailure]=useState<Failure|null>(null);
   const [operation,setOperation]=useState<Operation|null>(null);
   const gate=useRef(false);
-  const [area,setArea]=useState<'home'|'settings'|'library'>('home');
+  const [area,setArea]=useState<Area>('home');
+  const [editor,setEditor]=useState<EditorTarget|null>(null);
+  const [courseTarget,setCourseTarget]=useState<{courseId:string;revisionId:string}>();
+  const [conceptTarget,setConceptTarget]=useState<string>();
+  const [returnTarget,setReturnTarget]=useState<{area:Area;lesson?:LessonRef;anchor?:Anchor;editor?:EditorTarget;conceptId?:string}>();
   const [homeSnapshot,setHomeSnapshot]=useState<HomeSnapshot>();
   const [target,setTarget]=useState<LessonRef|null>(null);
   const [ReaderView,setReaderView]=useState<ReaderComponent>();
@@ -42,19 +52,33 @@ function App() {
   const flushReader=useRef<(()=>Promise<boolean>)|null>(null);
   const registerFlush=useCallback((flush:(()=>Promise<boolean>)|null)=>{flushReader.current=flush;},[]);
   const openLesson=(ref:LessonRef,anchor?:Anchor,course?:CourseDetails)=>{setCurriculum(course);setFailure(null);setResume(anchor);setTarget({courseId:ref.courseId,revisionId:ref.revisionId,lessonId:ref.lessonId});setArea('library');if(!ReaderView)loadReaderModule();};
-  const navigate=async(next:'home'|'settings'|'library')=>{if(gate.current)return;if(flushReader.current&&!await flushReader.current())return;setFailure(null);setTarget(null);setResume(undefined);setCurriculum(undefined);setArea(next);window.scrollTo(0,0);};
+  const canLeave=async()=>!gate.current&&(!flushReader.current||await flushReader.current());
+  const reset=()=>{setFailure(null);setTarget(null);setResume(undefined);setCurriculum(undefined);setEditor(null);setCourseTarget(undefined);setConceptTarget(undefined);};
+  const navigate=async(next:Area)=>{if(!await canLeave())return;reset();setReturnTarget(undefined);setArea(next);window.scrollTo(0,0);};
+  const openEditor=async(next:EditorTarget)=>{if(!await canLeave())return;reset();setEditor(next);setArea('library');window.scrollTo(0,0);};
+  const committed=(r:CommitReceipt)=>{reset();setCourseTarget({courseId:r.course.id,revisionId:r.course.revisionId});setArea('library');window.scrollTo(0,0);};
+  const openLocator=async(locator:SearchLocator,sourceConceptId?:string)=>{if(!await canLeave())return;
+    if(area==='knowledge')setReturnTarget({area:'knowledge',conceptId:sourceConceptId??conceptTarget});
+    reset();
+    if(locator.kind==='concept'){setArea('knowledge');setConceptTarget(locator.conceptId);}
+    else if(locator.kind==='course'){setArea('library');setCourseTarget({courseId:locator.courseId,revisionId:locator.revisionId});}
+    else {const ref={courseId:locator.courseId,revisionId:locator.revisionId,lessonId:locator.lessonId};openLesson(ref,locator.blockId?{...ref,blockId:locator.blockId,updatedAt:''}:undefined);}
+    window.scrollTo(0,0);
+  };
+  const openKnowledge=async(next?:EditorTarget)=>{if(!await canLeave())return;let anchor:Anchor|undefined;const ref=target;if(ref){try{const saved=await window.praxis.getResume();if(saved&&saved.courseId===ref.courseId&&saved.revisionId===ref.revisionId&&saved.lessonId===ref.lessonId)anchor=saved;}catch(e){setFailure({operation:'content-read',message:String(e)});return;}}setReturnTarget({area,lesson:ref??undefined,anchor,editor:next??editor??undefined});reset();setArea('knowledge');window.scrollTo(0,0);};
+  const returnFromReference=async()=>{if(!returnTarget||!await canLeave())return;const r=returnTarget;reset();setReturnTarget(undefined);setArea(r.area);setConceptTarget(r.conceptId);if(r.editor)setEditor(r.editor);else if(r.lesson)openLesson(r.lesson,r.anchor);window.scrollTo(0,0);};
   const busy=operation!==null;
   const run:Run=useCallback(async(kind,action)=>{
     if(gate.current)return undefined;
     gate.current=true;setOperation(kind);setFailure(null);
-    try{const result=await action();if(kind==='learning-write'||kind==='learning-import'||kind==='learning-anchor'||kind==='learning-open')setHomeSnapshot(undefined);return result;}catch(e){setFailure({operation:kind,message:String(e)});return undefined;}
+    try{const result=await action();if(kind==='learning-write'||kind==='learning-import'||kind==='learning-anchor'||kind==='learning-open'||kind==='content-write')setHomeSnapshot(undefined);return result;}catch(e){setFailure({operation:kind,message:String(e)});return undefined;}
     finally{gate.current=false;setOperation(null);}
   },[]);
   const load=()=>void run('load',async()=>{const s=await window.praxis.getStorage();setStorage(s);setDraft({root:s.root,overrides:{...s.overrides}});});
   useEffect(()=>{load();},[]);
   useEffect(()=>{
     setActiveStorage(null);setCancelRequested(false);setCancelError('');
-    if(operation!=='load'&&operation!=='inspect'&&operation!=='learning-import')return;
+    if(operation!=='load'&&operation!=='inspect'&&operation!=='learning-import'&&operation!=='content-export'&&operation!=='content-rebuild')return;
     let active=true;
     let timer:ReturnType<typeof setTimeout>;
     // Short, healthy startup needs no status IPC. Never overlap requests;
@@ -86,7 +110,7 @@ function App() {
     storage.pendingRelocation?<><PageHeading title="Relocation scheduled" motif="circuit" focused/><Content focused><Panel title="Destination"><PathDisplay>{storage.pendingRelocation.root}</PathDisplay>{categories.some(c=>storage.overrides[c]!==storage.pendingRelocation!.overrides[c])&&<PathList paths={categories.filter(c=>storage.overrides[c]!==storage.pendingRelocation!.overrides[c]).map(c=>({label:c.charAt(0).toUpperCase()+c.slice(1),path:storage.pendingRelocation!.overrides[c]??'Use data root'}))}/>}<p>Close and reopen Praxis to copy and verify the data. Original files are retained.</p><Actions><Button busy={operation==='cancel'} disabled={busy&&operation!=='cancel'} onClick={cancel}>Cancel relocation</Button></Actions>{errorNotice}</Panel></Content></>:
     storage.restartRequired?<Content><Notice kind="success">{configuredThisSession?'Storage saved. Close and reopen Praxis to use the selected location.':'Relocation verified. Close and reopen Praxis to use the new session location.'}</Notice></Content>:
     !storage.configured?<><PageHeading title="Choose your data directory" description="Courses and projects are stored on this computer." motif="circuit" focused/><Content focused><Panel title={draft.root===storage.defaultRoot?'Recommended location':'Selected location'}><LocationEditor config={draft} onChange={setDraft} operation={operation} run={run} rootActions={<Button variant="primary" disabled={!draft.root||(busy&&operation!=='configure')} busy={operation==='configure'} onClick={configure}>Use this directory</Button>}/>{errorNotice}</Panel></Content></>:
-    area==='home'?<LearningHome data={homeSnapshot} onData={setHomeSnapshot} run={run} onLibrary={()=>void navigate('library')} onResume={anchor=>openLesson(anchor,anchor)} failure={failure?.message}/>:area==='library'?<SettingsBoundary key={target?'reader':'library'}><Suspense fallback={<Content><LoadingState>{target?'Loading Reader…':'Loading Library…'}</LoadingState></Content>}>{target?(ReaderView?<ReaderView key={target.courseId+'/'+target.revisionId+'/'+target.lessonId} target={target} initialAnchor={resume} curriculum={curriculum} run={run} operation={operation} failure={failure?.message} onLesson={(ref,course)=>openLesson(ref,undefined,course)} onBack={()=>{setFailure(null);setTarget(null);setResume(undefined);setCurriculum(undefined);window.scrollTo(0,0);}} registerFlush={registerFlush}/>:<Content stationary>{readerModuleError?<><Notice kind="error">Reader could not load: {readerModuleError}</Notice><Actions><Button onClick={loadReaderModule}>Retry</Button><Button onClick={()=>void navigate('library')}>Back to library</Button></Actions></>:<LoadingState>Loading Reader…</LoadingState>}</Content>):<LibraryView cancelImport={operation==='learning-import'?cancelAction:null} run={run} operation={operation} failure={failure?.message} onLesson={(ref,course)=>openLesson(ref,undefined,course)}/>}</Suspense></SettingsBoundary>:
+    area==='home'?<LearningHome data={homeSnapshot} onData={setHomeSnapshot} run={run} onLibrary={()=>void navigate('library')} onResume={anchor=>openLesson(anchor,anchor)} failure={failure?.message}/>:area==='knowledge'?<SettingsBoundary key={'knowledge-'+(conceptTarget??'')}><Suspense fallback={<Content><LoadingState>Loading knowledge…</LoadingState></Content>}><KnowledgeView initialId={conceptTarget} run={run} operation={operation} failure={failure?.message} onOpen={(locator,source)=>void openLocator(locator,source)} onReturn={returnTarget?()=>void returnFromReference():undefined} registerFlush={registerFlush}/></Suspense></SettingsBoundary>:area==='search'?<SettingsBoundary key="search"><Suspense fallback={<Content><LoadingState>Loading search…</LoadingState></Content>}><SearchView run={run} operation={operation} failure={failure?.message} onOpen={locator=>void openLocator(locator)}/></Suspense></SettingsBoundary>:area==='library'&&editor?<SettingsBoundary key={'editor-'+(editor.draftId??editor.courseId??'new')}><Suspense fallback={<Content><LoadingState>Loading editor…</LoadingState></Content>}><EditorView target={editor} run={run} operation={operation} failure={failure?.message} onBack={()=>void navigate('library')} onCommitted={committed} registerFlush={registerFlush} onKnowledge={t=>void openKnowledge(t)}/></Suspense></SettingsBoundary>:area==='library'?<SettingsBoundary key={target?'reader':'library-'+(courseTarget?.courseId??'')}><Suspense fallback={<Content><LoadingState>{target?'Loading Reader…':'Loading Library…'}</LoadingState></Content>}>{target?(ReaderView?<ReaderView key={target.courseId+'/'+target.revisionId+'/'+target.lessonId} target={target} initialAnchor={resume} curriculum={curriculum} run={run} operation={operation} failure={failure?.message} onLesson={(ref,course)=>openLesson(ref,undefined,course)} onBack={()=>{if(returnTarget?.area==='knowledge'){void returnFromReference();return;}setFailure(null);setTarget(null);setResume(undefined);setCurriculum(undefined);window.scrollTo(0,0);}} onKnowledge={()=>void openKnowledge()} registerFlush={registerFlush}/>:<Content stationary>{readerModuleError?<><Notice kind="error">Reader could not load: {readerModuleError}</Notice><Actions><Button onClick={loadReaderModule}>Retry</Button><Button onClick={()=>void navigate('library')}>Back to library</Button></Actions></>:<LoadingState>Loading Reader…</LoadingState>}</Content>):<LibraryView initialCourse={courseTarget} onEditor={t=>void openEditor(t)} onOpen={locator=>void openLocator(locator)} cancelImport={operation==='learning-import'?cancelAction:null} run={run} operation={operation} failure={failure?.message} onLesson={(ref,course)=>openLesson(ref,undefined,course)}/>}</Suspense></SettingsBoundary>:
     <SettingsBoundary key="settings"><Suspense fallback={<Content><LoadingState>Loading settings…</LoadingState></Content>}><SettingsView appearance={appearance} storage={storage} onStorage={setStorage} operation={operation} run={run} failure={failure} cancelInspection={operation==='inspect'?cancelAction:null}/></Suspense></SettingsBoundary>}
   </AppFrame>;
 }

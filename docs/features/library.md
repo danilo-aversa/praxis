@@ -87,3 +87,7 @@ The maintainer accepted unified local resource library, virtual collections/tags
 ## Iteration A implementation note
 
 Iteration A local library stores verified immutable .praxis-course archives under managed library/praxis-courses and indexed metadata/attempts separately in SQLite v3. Import uses Janitor staging and a durable publication journal, explicit successor activation and revision-scoped history. Metadata pagination does not eagerly read lessons; missing/corrupt files are not silently replaced. See [v1 contract](iteration-a-format.md). No full export, search expansion, official distribution or full-content backup in this slice.
+
+## Iteration B implementation note
+
+Iteration B adds committed course/block and personal concept FTS5 search with indexed exact normalized title/alias/technical identifier, bounded literal terms and typed revision locators. Drafts, learner records, quiz keys and assessment metadata excluded. Transactional dirty scopes suppress stale entries; explicit rebuild from authoritative data. Virtual collections/favorites reference exact revisions or concepts, do not copy content; missing references visible. Export preserves exact v1 bytes and explicit selected-revision import into empty profile. See [contract](iteration-b-contract.md).
