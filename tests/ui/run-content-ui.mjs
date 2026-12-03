@@ -64,8 +64,8 @@ try{
    assert.equal((await call('listFavorites')).items[0].resource.courseId,ids.course);
    assert.equal((await call('listCollectionItems',collection.id)).items[0].resource.courseId,ids.course);
    await button('Back to library').click();await disclose('Collections & favorites');await button('Favorites').click();
-   await main().locator('.px-panel').filter({has:heading('Collections & favorites')}).getByRole('button',{name:names.course,exact:true}).waitFor();
-   await main().locator('.px-panel').filter({has:heading('Collections & favorites')}).getByRole('button',{name:'Remove',exact:true}).click();
+   await main().locator('.px-panel').filter({has:page.getByRole('heading',{name:'Collections & favorites',exact:true})}).getByRole('button',{name:names.course,exact:true}).waitFor();
+   await main().locator('.px-panel').filter({has:page.getByRole('heading',{name:'Collections & favorites',exact:true})}).getByRole('button',{name:'Remove',exact:true}).click();
    assert.equal((await call('listFavorites')).items.length,0);
    assert.equal((await call('listCollectionItems',collection.id)).items.length,1);
  });
