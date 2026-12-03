@@ -1,13 +1,13 @@
 ---
 id: PD-06
 title: Progression and professional classes
-status: draft
+status: accepted
 related_to: [PD-01, PD-02, PD-03, PD-04, PD-05, ADR-005, ADR-007]
 ---
 
 # PD-06 — Progression and professional classes
 
-Draft for maintainer review, 2026-12-03. PD-01–05 are accepted functional prerequisites. Gamification is central to motivation and learning but Praxis remains a professional/scientific application, not a fictional game. Numerical reward and level examples are initial balancing proposals, not measured learning outcomes or final catalog data. Implementation remains gated by the integrated blueprint.
+Accepted by the maintainer, 2026-12-03. PD-01–05 are accepted functional prerequisites. Gamification is central to motivation and learning but Praxis remains a professional/scientific application, not a fictional game. Numerical reward and level examples are initial balancing proposals, not measured learning outcomes or final catalog data. Implementation remains gated by the integrated blueprint.
 
 ## Purpose and independent dimensions
 
@@ -68,7 +68,7 @@ Use versioned typed predicates over recorded events, not arbitrary scripts or di
 
 ## Learning paths, recommendations and profile
 
-Optional paths can be authored by user, curated or proposed by AI. References span courses, concepts, assessments, tasks, labs and projects. Plan completion is based on explicit milestone predicates, distinct from skill mastery; allow reorder, skip optional resources and revise goals. Mark unavailable resources and unverified prerequisites; do not invent completion. Suggest actions from selected goals, evidence gaps, due reviews, and available activities; deterministic suggestions work offline. No pressure mechanics or obligatory daily targets. Profile displays overall level/XP, class and skill levels alongside competency evidence, completed lessons/courses, Full Completions, achievements and review queue. Show drill-down to underlying evidence/grants and distinguish personal from official definitions. No need to show all stats continuously in Reader; debriefing presents relevant gains and next actions. CHAT 02 owns actual professional/scientific visual treatment.
+Optional paths can be authored by user, curated or proposed by AI. References span courses, concepts, assessments, tasks, labs and projects. Plan completion is based on explicit milestone predicates, distinct from skill mastery; allow reorder, skip optional resources and revise goals. Mark unavailable resources and unverified prerequisites; do not invent completion. Suggest actions from selected goals, evidence gaps, due reviews, and available activities; deterministic suggestions work offline. No pressure mechanics or obligatory daily targets. Profile displays overall level/XP, class and skill levels alongside competency evidence, completed lessons/courses, Full Completions, achievements and review queue. Show drill-down to underlying evidence/grants and distinguish personal from official definitions. No need to show all stats continuously in Reader; Results presents relevant gains and next actions. CHAT 02 owns actual professional/scientific visual treatment.
 
 ## Persistence and ranked boundary
 
@@ -85,6 +85,6 @@ Local SQLite authoritative for attempts, evidence, XP grants, unlocks and path p
 - Local profiles, paths, progress and deterministic recommendations work offline; official updates preserve history and personal IDs. Ranked data is isolated.
 - QA tests grant accounting, idempotency, class weights and zero denominator rejection, levels, revision/correction behavior, evidence coverage, accessible feedback and privacy.
 
-## Decisions for maintainer review
+## Accepted decisions and deferred detail
 
-Approve or refine the five progression dimensions, initial class model, technology/transversal skill registry, central XP policy and allocation, initial illustrative level curve and weighted class projection, evidence-based mastery, achievements/medals and optional future ranked separation. Values, exact catalog/weights, mastery rubrics, reward budgets and balancing require further qualification; final visual treatment belongs to PD-12/CHAT 02. No implementation or new specialist assignment in this turn.
+The maintainer accepted the five progression dimensions, initial class model, technology/transversal skill registry, central XP policy and allocation, initial illustrative level curve and weighted class projection, evidence-based mastery, achievements/medals and optional future ranked separation. Values, exact catalog/weights, mastery rubrics, reward budgets and balancing require further qualification; final visual treatment belongs to PD-12/CHAT 02. No implementation or new specialist assignment in this turn.
