@@ -1,0 +1,26 @@
+---
+id: ROADMAP
+title: Development roadmap
+type: roadmap
+status: draft
+---
+
+# Roadmap
+
+Milestones express product outcomes, not schedules. The implementation backlog lives in GitHub Issues.
+
+| Milestone | Outcome |
+| --- | --- |
+| Foundation | Confirm license, choose toolchain, establish runnable scaffold and CI |
+| Offline learning slice | Import a sample course, navigate, render structured blocks, answer a quiz and persist progress |
+| AI-assisted learning | Provider adapters, validated content creation and contextual tutoring |
+| Coding workspace | Educational editor, explicit isolated execution, terminal and automated exercise feedback |
+| Learning analytics | Evidence-based mastery, role classes, skill progression and targeted review |
+| Git workflows | Local repositories, guided commits and branches, optional GitHub collaboration |
+| Course ecosystem | Human authoring, export, versioning and community distribution |
+
+## First acceptance milestone
+
+A fresh installation can open a bundled course without credentials or network access. The learner can read two lessons, see code and a simple diagram, answer a question with feedback, and restart without losing progress. Invalid course content is rejected without damaging the library. Automated unit and desktop smoke tests exercise these paths.
+
+Defer rich simulation engines, multiple providers, cloud accounts, marketplace, full IDE capabilities and complex gamification until this slice works.
