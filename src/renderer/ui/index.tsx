@@ -43,7 +43,7 @@ export function ConfirmDialog({open,title,children,confirmLabel='Confirm',cancel
   useLayoutEffect(()=>{
     const node=dialog.current;
     if(!node)return;
-    if(open&&!node.open)node.showModal();
+    if(open&&!node.open){node.showModal();node.querySelector<HTMLButtonElement>('.px-actions button')?.focus();}
     else if(!open&&node.open)node.close();
   },[open]);
   return <dialog ref={dialog} className="px-dialog" aria-labelledby={titleId} onCancel={e=>{e.preventDefault();onDismiss();}}>
