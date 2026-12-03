@@ -42,6 +42,8 @@ try{
   }
   report.profile.viewport=await page.evaluate(()=>({width:innerWidth,height:innerHeight,scale:devicePixelRatio}));
   const state=await homeReady(page);
+  const appearanceSupported=await page.evaluate(()=>typeof window.praxis.getAppearance==='function');
+  report.profile.resourceSaver=appearanceSupported?(await page.evaluate(()=>window.praxis.getAppearance())).resourceSaver:null;
   const requests=[];page.on('request',r=>{if(/^https?:/.test(r.url()))requests.push(r.url());});
   await page.context().setOffline(true);
   const hasRoutes=await page.getByRole('button',{name:'Settings',exact:true}).count()>0;
@@ -74,10 +76,19 @@ try{
     const result=await page.evaluate(async()=>{
       const started=performance.now();let ticks=0,maxGap=0,previous=started;
       const timer=setInterval(()=>{const n=performance.now();maxGap=Math.max(maxGap,n-previous);previous=n;ticks++;},10);
-      try{const inspection=await window.praxis.inspectStorage();return {duration:performance.now()-started,ticks,maxGap,categories:inspection.categories.length};}
+      try{
+        const inspectionPromise=window.praxis.inspectStorage();
+        let pingMs=null,operation=null;
+        if(typeof window.praxis.getAppearance==='function'){
+          const ping=performance.now();await window.praxis.getAppearance();pingMs=performance.now()-ping;
+          operation=await window.praxis.getStorageOperation();
+        }
+        const inspection=await inspectionPromise;
+        return {duration:performance.now()-started,ticks,maxGap,categories:inspection.categories.length,pingMs,operation};
+      }
       finally{clearInterval(timer);}
     });
-    assert.ok(result.categories>0);report.samples.storage.push(result.duration);report.samples.concurrentInput.push({ticks:result.ticks,maxGapMs:result.maxGap,durationMs:result.duration});
+    assert.ok(result.categories>0);report.samples.storage.push(result.duration);report.samples.concurrentInput.push({ticks:result.ticks,maxGapMs:result.maxGap,durationMs:result.duration,pingMs:result.pingMs,operation:result.operation});
   }
   if(hasRoutes){
     await route('Settings',page.getByRole('heading',{name:'Settings',exact:true}));
@@ -106,7 +117,7 @@ try{
   for(let i=0;i<12;i++){await sleep(5000);report.samples.idle.push(await metrics());}
   report.offline={rendererNetworkBlocked:true,observedHttpRequests:requests,scope:'Chromium renderer context only; not OS disconnect or main-process network proof'};
   assert.deepEqual(requests,[]);
-  report.summary={startup:summary(report.samples.startup),navigation:summary(report.samples.navigation),input:summary(report.samples.input),storage:summary(report.samples.storage),concurrentUiInput:summary(report.samples.concurrentUiInput??[]),idleCpuRaw:summary(report.samples.idle.map(x=>x.cpuRawSumPercent)),idleWorkingSetKiB:summary(report.samples.idle.map(x=>x.workingSetKiB)),idlePssKiB:summary(report.samples.idle.map(x=>x.pssKiB).filter(Number.isFinite)),idlePrivateBytesKiB:summary(report.samples.idle.map(x=>x.privateBytesKiB).filter(Number.isFinite))};
+  report.summary={startup:summary(report.samples.startup),navigation:summary(report.samples.navigation),input:summary(report.samples.input),storage:summary(report.samples.storage),concurrentUiInput:summary(report.samples.concurrentUiInput??[]),concurrentPreferenceIpc:summary(report.samples.concurrentInput.map(x=>x.pingMs).filter(Number.isFinite)),idleCpuRaw:summary(report.samples.idle.map(x=>x.cpuRawSumPercent)),idleWorkingSetKiB:summary(report.samples.idle.map(x=>x.workingSetKiB)),idlePssKiB:summary(report.samples.idle.map(x=>x.pssKiB).filter(Number.isFinite)),idlePrivateBytesKiB:summary(report.samples.idle.map(x=>x.privateBytesKiB).filter(Number.isFinite))};
   report.unavailable.push('OS-cold boot, physical battery/low-end GPU, machine-normalized CPU, Windows private resident footprint, true overlapping background work (concurrent automation dispatch does not prove overlap); uncalibrated numerical gates');
   console.log('PRAXIS_PD15_BASELINE '+JSON.stringify(report.summary));
 }catch(error){report.errors.push(String(error));throw error;}

@@ -17,7 +17,24 @@ export interface CleanupEntry { id: string; category: DisposableCategory; bytes:
 export interface CleanupPreview { entries: CleanupEntry[]; bytes: number; errors: string[] }
 export interface CleanupResult { removed: number; reclaimedBytes: number; errors: string[]; completedAt: string }
 export interface StorageInspection { categories: CategoryUsage[]; lastCleanup: CleanupResult | null }
+export const appearanceThemes = ['Spectrum','Blueprint','Botanical','Graphite','Aurora'] as const;
+export type AppearanceTheme = typeof appearanceThemes[number];
+export interface AppearancePreferences {
+  theme: AppearanceTheme;
+  mode: 'system'|'light'|'dark';
+  textScale: number;
+  resourceSaver: boolean;
+}
+export interface StorageOperation {
+  kind: 'initialize'|'inspect'|'preview'|'clean'|'retention'|'backup'|'relocate';
+  startedAt: string;
+  cancellable: boolean;
+}
 export interface DesktopAPI {
+  getAppearance(): Promise<AppearancePreferences>;
+  setAppearance(patch: Partial<AppearancePreferences>): Promise<AppearancePreferences>;
+  getStorageOperation(): Promise<StorageOperation|null>;
+  cancelStorageOperation(): Promise<boolean>;
   getStorage(): Promise<StorageStatus>;
   chooseDirectory(): Promise<string | null>;
   configureStorage(config: StorageConfig): Promise<StorageStatus>;
@@ -33,6 +50,7 @@ export const channels = {
   storage: 'praxis:storage:get', choose: 'praxis:storage:choose', configure: 'praxis:storage:configure',
   inspect: 'praxis:storage:inspect', preview: 'praxis:storage:preview', clean: 'praxis:storage:clean',
   retention: 'praxis:storage:retention', relocate: 'praxis:storage:relocate', cancel: 'praxis:storage:cancel',
-  backup: 'praxis:storage:backup'
+  backup: 'praxis:storage:backup', appearance:'praxis:appearance:get', setAppearance:'praxis:appearance:set',
+  operation:'praxis:storage:operation', cancelOperation:'praxis:storage:cancel-operation'
 } as const;
 declare global { interface Window { praxis: DesktopAPI } }
