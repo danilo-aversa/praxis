@@ -86,3 +86,7 @@ Acceptance cases:
 ## Accepted decisions and deferred detail
 
 The maintainer accepted the unified assessment engine, official/personal/imported question bank, scope types, default pass criteria (80% plus explicit critical criteria), practice/assisted/independent evidence distinctions, retry and feedback behavior, evidence dimensions and adaptive spaced review. The default threshold may be adjusted by validated author policy. Numerical intervals, detailed mastery aggregation and other implementation parameters remain provisional pending qualification; PD-06 defines skill/class/XP mechanics, PD-08/09 execution and PD-10 AI support. No assessment engine, data corpus, scoring implementation or tests have been created by this decision.
+
+## Iteration A implementation note
+
+Iteration A implements v1 weighted deterministic single-choice evaluator: score >= configured percentage plus all critical criteria, immutable attempts, idempotent submission UUID with conflict detection, first qualifying criterion evidence scoped by revision/activity, practice excluded. Feedback returned only for submitted questions; local assistance unverified, no mastery/XP projection. See [v1 contract](iteration-a-format.md).

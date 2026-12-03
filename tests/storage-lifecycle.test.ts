@@ -29,16 +29,16 @@ describe('persistent SQLite',()=>{
     const copy=new DatabaseSync(path,{readOnly:true});
     try{expect(copy.prepare('SELECT value FROM learner_records').get()?.value).toBe('progress');expect(copy.prepare('PRAGMA quick_check').get()?.quick_check).toBe('ok');}finally{copy.close();}
     db.close();const again=open(f.paths.database);
-    expect(again.prepare('PRAGMA user_version').get()?.user_version).toBe(2);
+    expect(again.prepare('PRAGMA user_version').get()?.user_version).toBe(3);
     expect(again.prepare('SELECT value FROM learner_records').get()?.value).toBe('progress');
   });
 });
 describe('backup recovery',()=>{
   it('migrates schema v1 and removes only recorded incomplete backups',()=>{
     const f=fixture(),db=open(f.paths.database);
-    db.exec('DROP TABLE backup_jobs; PRAGMA user_version=1');
+    db.exec('DROP TABLE learning_resume; DROP TABLE learning_anchors; DROP TABLE learning_evidence; DROP TABLE learning_attempts; DROP TABLE learning_imports; DROP TABLE learning_revisions; DROP TABLE learning_courses; DROP TABLE backup_jobs; PRAGMA user_version=1');
     db.close();const migrated=open(f.paths.database);
-    expect(migrated.prepare('PRAGMA user_version').get()?.user_version).toBe(2);
+    expect(migrated.prepare('PRAGMA user_version').get()?.user_version).toBe(3);
     const id='00000000-0000-4000-8000-000000000001';
     migrated.prepare('INSERT INTO backup_jobs VALUES (?)').run(id);
     const partial=join(f.paths.backups,'praxis-'+id+'.sqlite.partial');

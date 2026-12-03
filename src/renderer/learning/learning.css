@@ -1,0 +1,45 @@
+.px-study-diagram{margin:0;min-inline-size:0;display:grid;gap:var(--space-2)}
+.px-study-diagram svg{display:block;width:100%;max-inline-size:640px;height:auto;color:var(--accent)}
+.px-study-diagram .px-study-node{fill:var(--surface);stroke:var(--line)}
+.px-study-diagram .px-study-edge{fill:none;stroke:var(--accent);stroke-width:2}
+.px-study-diagram svg text{fill:var(--text);font-family:var(--font-body);font-size:calc(var(--text-small) / var(--text-scale))}
+.px-study-diagram figcaption{color:var(--muted);overflow-wrap:anywhere}
+.px-study-diagram ul{padding-inline-start:var(--space-6);margin-block:var(--space-2)}
+.px-study-diagram li{overflow-wrap:anywhere}
+
+.px-study-stack,.px-study-activity,.px-study-question,.px-course-module{display:grid;min-inline-size:0;gap:var(--space-3)}
+.px-study-document{display:grid;gap:var(--space-4);min-inline-size:0;line-height:1.75}
+.px-study-block{min-inline-size:0;overflow-wrap:anywhere;scroll-margin-block-start:var(--space-3)}
+.px-study-block h3,.px-study-block h4,.px-study-task-heading h4,.px-course-module h4{font-family:var(--font-heading);line-height:1.3;margin:0;overflow-wrap:anywhere}
+.px-study-block h3{font-size:calc(22px * var(--text-scale))}
+.px-study-block h4,.px-study-task-heading h4,.px-course-module h4{font-size:calc(17px * var(--text-scale))}
+.px-study-block:focus-visible,.px-study-stack:focus-visible{outline:var(--focus-width) solid var(--accent);outline-offset:var(--focus-offset)}
+.px-study-text{white-space:pre-wrap;max-inline-size:64ch;overflow-wrap:anywhere}
+.px-study-task-heading{display:flex;align-items:baseline;justify-content:space-between;gap:var(--space-3);flex-wrap:wrap}
+.px-study-meta{font-size:var(--text-small);color:var(--muted);overflow-wrap:anywhere}
+.px-study-metrics{display:flex;flex-wrap:wrap;gap:var(--space-6);margin:0}
+.px-study-metrics>div{display:grid;gap:var(--space-1)}
+.px-study-metrics dt{font-size:var(--text-small);color:var(--muted)}
+.px-study-metrics dd{margin:0;font:600 calc(20px * var(--text-scale))/1.3 var(--font-heading)}
+.px-study-list,.px-course-list,.px-result-list{list-style:none;padding:0;margin:0;display:grid;gap:var(--space-2)}
+.px-study-list>li,.px-course-list>li,.px-result-list>li{min-inline-size:0;display:grid;gap:var(--space-1);padding:var(--space-2) 0}
+.px-course-list>li+li,.px-result-list>li+li,.px-study-activity+.px-study-activity{border-block-start:1px solid color-mix(in srgb,var(--line) 32%,transparent);padding-block-start:var(--space-3)}
+.px-study-list>li{grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:var(--space-2)}
+.px-study-row.px-button{justify-content:flex-start;text-align:start;font-weight:600;min-inline-size:0;justify-self:start}
+.px-study-row .px-button-label{text-align:start}
+.px-objectives{margin:0;padding-inline-start:var(--space-6);overflow-wrap:anywhere}
+.px-result-list p{overflow-wrap:anywhere}
+.px-study-stack .px-field{max-inline-size:100%}
+@media(max-width:500px){.px-study-list>li{grid-template-columns:minmax(0,1fr)}.px-study-metrics{gap:var(--space-3)}}
+
+.px-diagram-scroll{min-inline-size:0;max-inline-size:100%;overflow:auto}
+.px-diagram-scroll svg{min-inline-size:calc(660px * var(--text-scale));max-inline-size:none}
+.px-diagram-scroll:focus-visible{outline:var(--focus-width) solid var(--accent);outline-offset:var(--focus-offset)}
+/* Browser-managed rendering of expensive offscreen visuals; DOM anchors and
+   text remain available, and local overflow never propagates to the page. */
+/* These native v1 blocks are bounded and lightweight; keep their true layout at every text scale. */
+
+.px-study-stack[hidden]{display:none}
+
+/* Keep study controls spatially stable while the view enters. */
+.px-content--stationary{animation:none}
