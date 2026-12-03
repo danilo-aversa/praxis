@@ -32,11 +32,15 @@ Use the built-in node:sqlite module as the first experimental persistence candid
 
 ## Data location and portability
 
-Separate application installation from user data. Proposed defaults: Windows %LOCALAPPDATA%/Praxis; Linux $XDG_DATA_HOME/praxis (fallback ~/.local/share/praxis); macOS ~/Library/Application Support/Praxis. Allow a configurable local data root, with a small bootstrap location pointer and validated migration before switching. Avoid live SQLite databases on network or synchronized filesystems.
+Separate application installation from user data. Proposed defaults: Windows %LOCALAPPDATA%/Praxis; Linux $XDG_DATA_HOME/praxis (fallback ~/.local/share/praxis); macOS ~/Library/Application Support/Praxis. The user can choose the data root during first-run setup, before creating substantial application data, and override individual storage categories. OS-standard locations are suggestions, not mandatory storage roots. A minimal per-user bootstrap pointer may remain in OS-standard configuration storage. See [storage management and janitor](../features/storage-management.md) for directory selection, migration and lifecycle requirements. Avoid live SQLite databases on network or synchronized filesystems.
 
 Organize praxis.sqlite, library/ (courses with assets), sources/, workspaces/, runtimes/, cache/, logs/ and backups/ as needed. Backups must use a consistent SQLite-aware operation rather than raw copying a live database; include durable content and progress, exclude credentials by default, and support external destinations. Cache is disposable. Same-disk backups do not protect against disk loss.
 
 Course interchange uses versioned JSON documents validated by JSON Schema within ZIP packages. The proposed extensions .praxis-course, .praxis-lab and .praxis-backup are not finalized. Do not mix private learner data with shared course packages. Use OS-backed encryption via Electron safeStorage's supported API, with session-only credentials when durable secure storage is unavailable; no plaintext fallback for durable secrets.
+
+## Mandatory storage lifecycle management (2026-12-03 amendment)
+
+The maintainer requires a functioning, automatically tested Storage Manager and Janitor from the first runnable foundation build. Every managed writer registers an ownership category and lifecycle policy; temporary files, failed operations, stale staging data and bounded caches must not accumulate indefinitely. The Janitor must never infer that an unknown file or durable user record is disposable. User-defined directories may contain unrelated files and must not be recursively cleaned as a whole. Cleanup is restricted to positively identified Praxis-owned disposable data, excludes active resources, and supports inspection and manual cleanup. See [storage management and janitor](../features/storage-management.md) for scope, behavior and acceptance tests. The foundation issue must cover this requirement.
 
 ## Official Knowledge Base
 

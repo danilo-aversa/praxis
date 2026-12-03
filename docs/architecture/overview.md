@@ -41,6 +41,8 @@ Use standard GitHub-hosted Windows and Linux x64 runners for the primary experim
 
 Filesystem course documents and assets remain authoritative for authored content; local SQLite holds learner records and rebuildable library/search indexes. The first persistence candidate is node:sqlite, pending qualification inside packaged Electron. Credentials use OS-backed protected storage. See [ADR-005](../decisions/ADR-005-local-first-cloud-optional-persistence.md).
 
+A central Storage Manager resolves user-configurable storage roots and per-category overrides; a Janitor with explicit ownership and retention policies is mandatory in the initial foundation. All managed writers must use these services. See [storage management and janitor](../features/storage-management.md).
+
 Official glossary, standardized assessments and skill/class registries are curated, versioned content with offline copies. Future Supabase/PostgreSQL services may distribute official content and support optional community accounts and server-authoritative ranked results. Personal progression remains local by default, separate from competitive scores. No remote integration is required for core learning or for the initial implementation.
 
 Portable course packages contain authored content and assets. Learner progress references stable course/lesson/block identifiers and revisions. Updating a course must not silently erase progress or alter historical attempts. Provider credentials and conversations are separate from exported courses.
