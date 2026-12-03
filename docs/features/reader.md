@@ -77,3 +77,7 @@ Keep reader and annotation records scoped to actual source identities and revisi
 ## Accepted decisions and deferred detail
 
 The maintainer accepted automatic task-based completion, recurring technical lesson template, core and advanced activities, final assessment, achievements, professional/scientific presentation, shared reader, persistent study tools and optional contextual AI. Hidden achievements are additional recognitions outside Full Completion, confirmed in PD-14. Exact UI layout and labels, shortcut set, highlight representation, retention, review algorithms, progress/evidence rules, migration contract and accessibility test matrix remain to refine in PD-05/06/10/11/12/14. No implementation authorized by this chapter alone.
+
+## Iteration A implementation note
+
+Iteration A domain service implements explicit block anchors, meaningful deterministic single-choice core/advanced tasks and automatic Completed/Full Completion. Final Assessment requires all core tasks; prior successes persist across retries. The public lesson payload strips keys and authored feedback until submission. See [v1 contract](iteration-a-format.md); production renderer and integrated QA qualify separately.

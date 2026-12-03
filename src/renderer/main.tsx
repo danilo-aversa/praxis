@@ -37,7 +37,7 @@ function App() {
   const [resume,setResume]=useState<Anchor>();
   const flushReader=useRef<(()=>Promise<boolean>)|null>(null);
   const registerFlush=useCallback((flush:(()=>Promise<boolean>)|null)=>{flushReader.current=flush;},[]);
-  const openLesson=(ref:LessonRef,anchor?:Anchor)=>{setFailure(null);setResume(anchor);setTarget(ref);setArea('library');};
+  const openLesson=(ref:LessonRef,anchor?:Anchor)=>{setFailure(null);setResume(anchor);setTarget({courseId:ref.courseId,revisionId:ref.revisionId,lessonId:ref.lessonId});setArea('library');};
   const navigate=async(next:'home'|'settings'|'library')=>{if(gate.current)return;if(flushReader.current&&!await flushReader.current())return;setFailure(null);setTarget(null);setResume(undefined);setArea(next);window.scrollTo(0,0);};
   const busy=operation!==null;
   const run:Run=useCallback(async(kind,action)=>{

@@ -3,7 +3,7 @@ import { mkdtempSync,rmSync,writeFileSync,readdirSync,existsSync,unlinkSync } fr
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import type { DatabaseSync } from 'node:sqlite';
+import { DatabaseSync } from 'node:sqlite';
 import { initializeConfig,pathsFor } from '../src/infrastructure/storage/config.ts';
 import { openDatabase } from '../src/infrastructure/storage/database.ts';
 import { Janitor } from '../src/infrastructure/storage/janitor.ts';
@@ -91,4 +91,29 @@ it('handles a long lesson and bounded list with no preloading of unrelated conte
   const f=setup();expect((await f.service.importCourse(writeFixture(join(f.root,'long.praxis-course'),{long:true}))).status).toBe('imported');
   expect(f.service.getLesson(ref).blocks).toHaveLength(185);expect(f.service.getLesson({...ref,lessonId:'binary'}).blocks).toHaveLength(5);
   expect(()=>f.service.listCourses(0,101)).toThrow('Invalid page bounds');expect(()=>f.service.saveAnchor(ref,'missing')).toThrow('Unknown reading anchor');
+});
+
+it('migrates a genuine v2-shaped database without modifying Foundation records and FTS index',()=>{
+  const f=setup();f.db.close();const path=join(f.paths.database,'praxis.sqlite');
+  const old=new DatabaseSync(path);
+  try{
+    old.exec('DROP TABLE learning_resume; DROP TABLE learning_anchors; DROP TABLE learning_evidence; DROP TABLE learning_attempts; DROP TABLE learning_imports; DROP TABLE learning_revisions; DROP TABLE learning_courses; PRAGMA user_version=2');
+    old.prepare('INSERT INTO learner_records VALUES (?,?)').run('legacy-record','retained');
+    old.prepare('INSERT INTO library_search VALUES (?,?)').run('legacy-record','existing learning material');
+  }finally{old.close();}
+  const {db,service}=f.open();expect(db.prepare('PRAGMA user_version').get()?.user_version).toBe(3);
+  expect(db.prepare('SELECT value FROM learner_records WHERE id=?').get('legacy-record')?.value).toBe('retained');
+  expect(db.prepare("SELECT content_id FROM library_search WHERE library_search MATCH 'material'").get()?.content_id).toBe('legacy-record');
+  expect(service.listCourses().items).toEqual([]);
+});
+it('enforces compressed and expansion bounds, CRC and cancellation without partial activation',async()=>{
+  const f=setup(),path=join(f.root,'invalid.praxis-course');
+  const entries=fixtureEntries();writeFileSync(path,zipFixture(entries.map((e:{name:string;bytes:Buffer})=>e.name==='manifest.json'?{...e,bytes:Buffer.alloc(4*1024*1024+1,65)}:e)));
+  expect((await f.service.importCourse(path)).diagnostics.join(' ')).toMatch(/expansion bounds/);
+  const bytes=zipFixture(entries,{deflate:false});const start=30+bytes.readUInt16LE(26);bytes[start]^=1;writeFileSync(path,bytes);
+  expect((await f.service.importCourse(path)).diagnostics.join(' ')).toMatch(/payload checksum/);
+  writeFixture(path);let checks=0;const cancelled=await f.service.importCourse(path,()=>{if(++checks>=3)throw Error('Storage operation cancelled.');});
+  expect(cancelled.status).toBe('cancelled');expect(f.service.listCourses().items).toEqual([]);
+  expect(f.db.prepare('SELECT count(*) AS n FROM learning_imports').get()?.n).toBe(0);
+  expect((await f.service.importCourse(path)).status).toBe('imported');
 });
