@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import type { ButtonHTMLAttributes, ReactNode, SelectHTMLAttributes } from 'react';
 import './tokens.css';
 import './components.css';
@@ -18,8 +18,10 @@ export function useAppearance() {
 export function Button({ variant = 'secondary', className = '', type = 'button', ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'secondary' | 'quiet' }) {
   return <button type={type} className={'px-button px-button--' + variant + ' ' + className} {...props}/>;
 }
-export function Select({ label, children, ...props }: SelectHTMLAttributes<HTMLSelectElement> & { label: string }) {
-  return <label className="px-field"><span>{label}</span><select {...props}>{children}</select></label>;
+export function Select({ label, children, id, ...props }: SelectHTMLAttributes<HTMLSelectElement> & { label: string }) {
+  const generated = useId();
+  const controlId = id ?? generated;
+  return <label className="px-field" htmlFor={controlId}><span id={generated + "-label"}>{label}</span><select {...props} id={controlId} aria-labelledby={generated + "-label"}>{children}</select></label>;
 }
 export function AppearanceControls({ appearance }: { appearance: ReturnType<typeof useAppearance> }) {
   return <div className="px-fields">
