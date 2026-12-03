@@ -46,7 +46,7 @@ export async function runContentUI(){
  const output=process.env.PRAXIS_QA_CONTENT_OUTPUT??'qa-output/content';let s;const report={schema:1,sourceSha:process.env.QA_PACKAGE_SHA??process.env.GITHUB_SHA??'local',platform:process.platform,packaged:!!process.env.PRAXIS_QA_EXECUTABLE,scenarios:[],errors:[]};
  const check=async(n,f)=>{await f();report.scenarios.push(n);console.log('CONTENT UI PASS '+n);};
  try{
- s=await startContentSession({output});const call=callFor(s);let d,c;
+ s=await startContentSession({output});s.page.on('console',m=>{if(m.type()==='error')console.log('CONTENT_UI_CONSOLE '+m.text());});s.page.on('pageerror',e=>console.log('CONTENT_UI_PAGEERROR '+e.stack));const call=callFor(s);let d,c;
  await check('native new course, module and two lessons, autosave and restart',async()=>{
    await makeDraftUI(s);await makeLesson(s.page,'UI first lesson',keywords.body+' Original QA content.');
    await command(s.page,'Course outline').click();await command(s.page,'Add lesson').click();await makeLesson(s.page,'UI second lesson','Second lesson content.');
@@ -80,7 +80,7 @@ export async function runContentUI(){
    assert.ok(await page.getByRole('article',{name:'Lesson content'}).getByText(keywords.body,{exact:false}).count());
  });
  assert.deepEqual(s.errors,[]);assert.deepEqual(s.requests,[]);console.log('PRAXIS_CONTENT_UI_PASS '+JSON.stringify({platform:process.platform,packaged:report.packaged,scenarios:report.scenarios.length}));
- }catch(e){report.errors.push(String(e));throw e;}
+ }catch(e){report.errors.push(String(e));if(s?.page){await s.page.screenshot({path:join(output,'failure.png')}).catch(()=>{});console.log('CONTENT_UI_FAILURE_DOM '+await s.page.locator('body').innerText().catch(()=>''));console.log('CONTENT_UI_FAILURE_ERRORS '+JSON.stringify(s.errors));}throw e;}
  finally{if(s){try{report.pageErrors=s.errors;report.externalRequests=s.requests;await writeFile(join(output,'ui.json'),JSON.stringify(report,null,2));}finally{await s.dispose();}}}
 }
 if(process.argv[1]?.replaceAll('\\','/').endsWith('/content-ui-acceptance.mjs'))await runContentUI();

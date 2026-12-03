@@ -13,3 +13,5 @@
 .px-knowledge-definition{font-size:calc(18px * var(--text-scale));line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;max-inline-size:64ch}
 
 .px-author-fieldset{border:0;padding:0;margin:0;display:grid;min-inline-size:0;gap:var(--space-4)}
+
+.px-author-preview{display:grid;min-inline-size:0;gap:var(--space-4);inline-size:100%;max-inline-size:calc(var(--focused-width) - 2 * var(--space-6));margin-inline:auto}
