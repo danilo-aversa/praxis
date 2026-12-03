@@ -101,15 +101,16 @@ export function AppearanceControls({ appearance, children, extended=false }: { a
     <Select label="Color mode" value={appearance.mode} onChange={e => appearance.setMode(e.currentTarget.value as ThemeMode)}><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></Select>{extended&&<><Select label="Text scale" value={appearance.textScale} onChange={e=>appearance.setTextScale(Number(e.currentTarget.value))}>{[...new Set([.8,1,1.25,1.5,1.75,2,appearance.textScale])].sort((a,b)=>a-b).map(n=><option key={n} value={n}>{Math.round(n*100)}%</option>)}</Select><Switch label="Resource saver" checked={appearance.resourceSaver} onChange={appearance.setResourceSaver}/></>}{children}
   </div>;
 }
-export function Icon({ name }: { name: 'home' | 'settings' | 'folder' }) {
+export function Icon({ name }: { name: 'home' | 'settings' | 'library' | 'folder' }) {
   return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
     {name === 'home' ? <path d="M3 10.5 12 3l9 7.5V21h-6v-7H9v7H3z"/> : name === 'folder' ? <path d="M3 6h7l2 3h9v12H3z"/> : <><path d="M4 6h16M4 12h16M4 18h16"/><path d="M8 3v6m8 0v6m-6 0v6"/></>}
   </svg>;
 }
-export function AppFrame({ area, onNavigate, navigationDisabled = false, children }: { area?: 'home' | 'settings'; onNavigate?: (area: 'home' | 'settings') => void; navigationDisabled?: boolean; children: ReactNode }) {
+export function AppFrame({ area, onNavigate, navigationDisabled = false, children }: { area?: 'home' | 'settings' | 'library'; onNavigate?: (area: 'home' | 'settings' | 'library') => void; navigationDisabled?: boolean; children: ReactNode }) {
   return <div className="px-frame"><header className="px-header"><span className="px-mark" aria-hidden="true">P</span><h1>Praxis</h1></header>
     <div className="px-workspace">{area && onNavigate && <nav aria-label="Main navigation" className="px-activity" data-area={area}>
       <Button disabled={navigationDisabled} variant="quiet" title="Home" aria-label="Home" aria-current={area === 'home' ? 'page' : undefined} onClick={() => onNavigate('home')}><Icon name="home"/></Button>
+      <Button disabled={navigationDisabled} variant="quiet" title="Library" aria-label="Library" aria-current={area === 'library' ? 'page' : undefined} onClick={() => onNavigate('library')}><Icon name="folder"/></Button>
       <Button disabled={navigationDisabled} variant="quiet" title="Settings" aria-label="Settings" aria-current={area === 'settings' ? 'page' : undefined} onClick={() => onNavigate('settings')}><Icon name="settings"/></Button>
     </nav>}<main className="px-main">{children}</main></div></div>;
 }
@@ -125,7 +126,7 @@ export function Notice({ kind = 'info', children }: { kind?: 'info' | 'error' | 
 export function PathDisplay({ children }: { children: string }) { return <code className="px-path">{children}</code>; }
 export function Actions({ children }: { children: ReactNode }) { return <div className="px-actions" data-layout-group="">{children}</div>; }
 export function EmptyState({ children, title = 'Your library is empty' }: { children?: ReactNode; title?: string }) { return <section className="px-empty"><Icon name="folder"/><h2>{title}</h2>{children}</section>; }
-export function Content({ children, focused = false }: { children: ReactNode; focused?: boolean }) { return <div data-layout-anchor="main" className={focused ? "px-content px-content--focused" : "px-content"}>{children}</div>; }
+export function Content({ children, focused = false, stationary = false }: { children: ReactNode; focused?: boolean; stationary?: boolean }) { return <div data-layout-anchor="main" className={(focused ? "px-content px-content--focused" : "px-content")+(stationary?" px-content--stationary":"")}>{children}</div>; }
 export function Disclosure({ label, children, defer = false }: { label: string; children: ReactNode; defer?: boolean }) {
   // Avoid mounting expensive optional content on every route entry. After
   // its first opening, keep the subtree mounted to preserve interaction state.
@@ -137,3 +138,19 @@ export function PathList({ paths }: { paths: Array<{ label: string; path: string
 }
 
 
+
+/** A single semantic question; the browser owns radio keyboard navigation. */
+export function ChoiceGroup({label,choices,value,onChange,disabled=false}:{label:string;choices:ReadonlyArray<{id:string;label:string}>;value?:string;onChange:(id:string)=>void;disabled?:boolean}){
+  const name=useId();
+  return <fieldset className="px-choice-group" disabled={disabled}>
+    <legend>{label}</legend>
+    {choices.map(choice=><label key={choice.id} className="px-choice"><input type="radio" name={name} value={choice.id} checked={value===choice.id} onChange={()=>onChange(choice.id)}/><span>{choice.label}</span></label>)}
+  </fieldset>;
+}
+/** A code example is always literal text, never an executable command. */
+export function CodeExample({language,code}:{language?:string;code:string}){
+  return <figure className="px-code-example">{language&&<figcaption>{language}</figcaption>}<pre tabIndex={0} aria-label={language?language+' code example':'Code example'}><code>{code}</code></pre></figure>;
+}
+export function CompletionLabel({completed,fullCompletion}:{completed:boolean;fullCompletion:boolean}){
+  return <span className={'px-completion'+(completed?' px-completion--done':'')}>{fullCompletion?'Full Completion':completed?'Completed':'In progress'}</span>;
+}

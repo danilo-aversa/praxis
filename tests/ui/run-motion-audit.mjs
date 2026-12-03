@@ -64,7 +64,7 @@ try {
     buttons[0].focus();buttons[0].click(); // reverse from Settings
     let start=await frame();capture(start,'reverse-to-home');
     for(let i=0;i<4;i++){const t=await frame();capture(t,'reverse-to-home');}
-    buttons[1].focus();buttons[1].click(); // interrupt before nominal duration on normal cadence
+    const settingsButton=buttons.find(b=>b.getAttribute('aria-label')==='Settings');settingsButton.focus();settingsButton.click(); // interrupt before nominal duration on normal cadence
     for(let i=0;i<4;i++){const t=await frame();capture(t,'reverse-to-settings');}
     buttons[0].focus();buttons[0].click();
     // Bound the loop by elapsed time, not a fixed number of frames.
@@ -87,7 +87,7 @@ try {
   const reduced=await page.evaluate(async()=>{
     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
     const nav=document.querySelector('.px-activity'),style=getComputedStyle(nav,'::before');
-    return {active:document.getAnimations().filter(a=>a.playState==='running'||a.pending).map(a=>a.animationName||a.transitionProperty),position:new DOMMatrixReadOnly(style.transform).m42,expected:nav.querySelector('button').getBoundingClientRect().height,focus:document.activeElement?.getAttribute('aria-label')};
+    return {active:document.getAnimations().filter(a=>a.playState==='running'||a.pending).map(a=>a.animationName||a.transitionProperty),position:new DOMMatrixReadOnly(style.transform).m42,expected:nav.querySelector('[aria-label="Settings"]').offsetTop,focus:document.activeElement?.getAttribute('aria-label')};
   });
   assert.deepEqual(reduced.active,[]);assert.ok(Math.abs(reduced.position-reduced.expected)<=1);assert.equal(reduced.focus,'Settings');
   report.routes.push({reducedMotion:reduced});
