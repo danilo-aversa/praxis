@@ -42,7 +42,7 @@ export function AppFrame({ area, onNavigate, children }: { area?: 'home' | 'sett
     </nav>}<main className="px-main">{children}</main></div></div>;
 }
 export function PageHeading({ title, eyebrow, description, motif = 'dots', focused = false }: { title: string; eyebrow?: string; description?: string; motif?: 'dots' | 'grid' | 'circuit'; focused?: boolean }) {
-  return <header className="px-page-heading"><div className={'px-motif px-motif--' + motif} aria-hidden="true">{motif === 'circuit' && <svg viewBox="0 0 180 120" preserveAspectRatio="xMidYMid slice" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M0 22H42L58 38H112L135 15H180M0 58H30L57 85H106L137 54H180M0 102H48L63 117H148L163 102H180"/>{[[42,22],[112,38],[57,85],[106,85],[148,117]].map(([x,y])=><circle key={x+','+y} cx={x} cy={y} r="4" fill="currentColor"/>)}</svg>}</div><div className={focused ? 'px-heading-inner px-heading-inner--focused' : 'px-heading-inner'}>{eyebrow && <p className="px-eyebrow">{eyebrow}</p>}<h2>{title}</h2>{description && <p>{description}</p>}</div></header>;
+  return <header className="px-page-heading"><div className={'px-motif px-motif--' + motif} aria-hidden="true">{motif === 'circuit' && <svg viewBox="0 0 180 120" preserveAspectRatio="xMidYMid slice" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M0 22H42L58 38H112L135 15H180M0 58H30L57 85H106L137 54H180M0 102H48L63 117H148L163 102H180"/>{[[42,22],[112,38],[57,85],[106,85],[148,117]].map(([x,y])=><circle key={x+','+y} cx={x} cy={y} r="4" fill="currentColor"/>)}</svg>}</div><div data-layout-anchor="main" className={focused ? 'px-heading-inner px-heading-inner--focused' : 'px-heading-inner'}>{eyebrow && <p className="px-eyebrow">{eyebrow}</p>}<h2>{title}</h2>{description && <p>{description}</p>}</div></header>;
 }
 export function Panel({ title, children }: { title?: string; children: ReactNode }) {
   return <section className="px-panel" data-layout-group="">{title && <h3>{title}</h3>}{children}</section>;
@@ -53,7 +53,7 @@ export function Notice({ kind = 'info', children }: { kind?: 'info' | 'error' | 
 export function PathDisplay({ children }: { children: string }) { return <code className="px-path">{children}</code>; }
 export function Actions({ children }: { children: ReactNode }) { return <div className="px-actions" data-layout-group="">{children}</div>; }
 export function EmptyState({ children }: { children: ReactNode }) { return <section className="px-empty"><Icon name="folder"/><h2>Your library is empty</h2>{children}</section>; }
-export function Content({ children, focused = false }: { children: ReactNode; focused?: boolean }) { return <div className={focused ? "px-content px-content--focused" : "px-content"}>{children}</div>; }
+export function Content({ children, focused = false }: { children: ReactNode; focused?: boolean }) { return <div data-layout-anchor="main" className={focused ? "px-content px-content--focused" : "px-content"}>{children}</div>; }
 export function Disclosure({ label, children }: { label: string; children: ReactNode }) {
   return <details className="px-disclosure"><summary>{label}</summary><div className="px-disclosure-body">{children}</div></details>;
 }
