@@ -24,6 +24,7 @@ jobs:
       - run: npm install --global pnpm@12.26.0
       - run: pnpm install --frozen-lockfile --prod=false
       - run: pnpm typecheck
+      - run: pnpm exec vitest run tests/ui-theme.test.ts
       - run: pnpm build
       - if: runner.os == 'Windows'
         run: node tests/ui/run-layout-audit.mjs

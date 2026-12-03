@@ -25,7 +25,7 @@ export function auditLayout() {
       const clippedY=['clip','hidden'].includes(ps.overflowY)&& (r.y<top-2||r.bottom>bottom+2);
       if(clippedX||clippedY){add('ancestor-clipping','error',e,{ancestor:id(p),axis:clippedX?'x':'y'},2);break;}
     }
-    if(e.tagName==='BUTTON'&&(e.innerText||'').trim()&&r.width>320){const range=document.createRange();range.selectNodeContents(e);const textWidth=range.getBoundingClientRect().width;if(textWidth>0&&textWidth/r.width<.22)add('oversized-control','warning',e,Math.round(textWidth/r.width*100),22);}
+    if(e.tagName==='BUTTON'&&(e.innerText||'').trim()){const range=document.createRange();range.selectNodeContents(e);const text=range.getBoundingClientRect(),s=getComputedStyle(e);if(r.width>320&&text.width>0&&text.width/r.width<.22)add('oversized-control','warning',e,Math.round(text.width/r.width*100),22);const expected=Math.max(36,text.height+px(s.paddingTop)+px(s.paddingBottom)+px(s.borderTopWidth)+px(s.borderBottomWidth));if(text.height>0&&r.height-expected>12)add('oversized-control-height','warning',e,Math.round(r.height-expected),12);}
   }
   for(let i=0;i<controls.length;i++)for(let j=i+1;j<controls.length;j++){
     const a=controls[i],b=controls[j];

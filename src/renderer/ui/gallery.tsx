@@ -13,7 +13,7 @@ export function Gallery() {
   const label=long?'Create a new distributed computer systems learning workspace':'Create workspace';
   const paths=Array.from({length:profile==='many'?50:3},(_,i)=>({label:'Category '+(i+1),path:long?('/example/long-folder-name/'.repeat(12)+i):'/example/data/category-'+i,overridden:i%3===0}));
   return <AppFrame><PageHeading eyebrow="DEVELOPMENT / CATALOG" title="Component Studio" motif="grid"/><Content>
-    <Panel title="Preview"><div className="px-catalog-controls"><AppearanceControls appearance={appearance}/><Select label="Content profile" value={profile} onChange={e=>setProfile(e.currentTarget.value as Profile)}>{profiles.map(p=><option key={p}>{p}</option>)}</Select></div></Panel>
+    <Panel title="Preview"><AppearanceControls appearance={appearance}><Select label="Content profile" value={profile} onChange={e=>setProfile(e.currentTarget.value as Profile)}>{profiles.map(p=><option key={p}>{p}</option>)}</Select></AppearanceControls></Panel>
     <Panel title="Commands"><div className="px-catalog-cases">
       <div className="px-catalog-case"><span>Primary</span><Button variant="primary" onClick={()=>setMessage('Primary command')}>{label}</Button></div>
       <div className="px-catalog-case"><span>Secondary</span><Button onClick={()=>setMessage('Secondary command')}>Configure</Button></div>
