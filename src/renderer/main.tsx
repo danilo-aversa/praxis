@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { StorageStatus } from '../shared/desktop.ts';
-import { Actions, AppFrame, AppearanceControls, Button, Content, Disclosure, EmptyState, Gallery, Notice, PageHeading, Panel, PathDisplay, PathList, useAppearance } from './ui/index.tsx';
+import { Actions, AppFrame, AppearanceControls, Button, Content, Disclosure, EmptyState, LoadingState, Notice, PageHeading, Panel, PathDisplay, PathList, useAppearance } from './ui/index.tsx';
 function App() {
   const appearance = useAppearance();
   const [storage, setStorage] = useState<StorageStatus>();
@@ -28,17 +28,15 @@ function App() {
   }
   const ready=storage?.configured && !storage.restartRequired;
   return <AppFrame area={ready ? area : undefined} onNavigate={setArea}>
-    {!storage ? <Content>{error ? <><Notice kind="error">{error}</Notice><Actions><Button onClick={load} disabled={busy}>Retry</Button></Actions></> : <Notice>Loading storage…</Notice>}</Content> :
+    {!storage ? <Content>{error ? <><Notice kind="error">{error}</Notice><Actions><Button onClick={load} disabled={busy}>Retry</Button></Actions></> : <LoadingState>Loading storage…</LoadingState>}</Content> :
     storage.restartRequired ? <Content><Notice kind="success">Storage saved. Close and reopen Praxis to use the selected location.</Notice></Content> :
     !storage.configured ? <><PageHeading title="Choose your data directory" description="Courses and projects are stored on this computer." motif="circuit" focused/><Content focused>
       <Panel title={root === storage.defaultRoot ? "Recommended location" : "Selected location"}><PathDisplay>{root}</PathDisplay>
-      {error && <Notice kind="error">{error}</Notice>}<Actions><Button disabled={busy} onClick={choose}>Choose directory</Button><Button disabled={busy || !root} variant="primary" onClick={configure}>Use this directory</Button></Actions>{busy && <Notice>Working…</Notice>}</Panel>
+      {error && <Notice kind="error">{error}</Notice>}<Actions><Button disabled={busy} onClick={choose}>Choose directory</Button><Button disabled={!root} busy={busy} variant="primary" onClick={configure}>Use this directory</Button></Actions>{busy && <LoadingState>Working…</LoadingState>}</Panel>
     </Content></> : area === 'home' ? <><PageHeading title="Home"/><Content><EmptyState>{null}</EmptyState></Content></> :
     <><PageHeading title="Settings" motif="grid"/><Content><Panel title="Appearance"><AppearanceControls appearance={appearance}/><p>Session only.</p></Panel><Panel title="Data location"><PathDisplay>{storage.root}</PathDisplay><Disclosure label="Category locations"><PathList paths={Object.entries(storage.paths).map(([label,path])=>({label:label.charAt(0).toUpperCase()+label.slice(1),path,overridden:Object.hasOwn(storage.overrides,label)}))}/></Disclosure></Panel></Content></>}
   </AppFrame>;
 }
 const container = document.getElementById('root')!;
 const renderer = createRoot(container);
-if (import.meta.env.DEV && location.hash === '#gallery') {
-  renderer.render(<Gallery/>);
-} else { renderer.render(<App/>); }
+renderer.render(<App/>);
