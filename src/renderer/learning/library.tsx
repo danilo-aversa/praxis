@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
+import type { ReactNode } from 'react';
 import type { CourseSummary, CourseDetails, ImportResult, LessonRef } from '../../shared/learning.ts';
 import { Actions, Button, CompletionLabel, ConfirmDialog, Content, Disclosure, EmptyState, LoadingState, Notice, PageHeading, Panel, Select } from '../ui/index.tsx';
 import type { LearningRun, LearningOperation } from './operations.ts';
 import './learning.css';
 
 const importMessages:Record<ImportResult['status'],string>={imported:'Course imported.',duplicate:'This course revision is already installed.',conflict:'Course conflicts with an installed revision.',rejected:'Course could not be imported.',cancelled:'Import cancelled.','update-available':'A new revision is installed and available to activate.'};
-export default function LibraryView({run,operation,failure,onLesson}:{run:LearningRun;operation:LearningOperation|null;failure?:string;onLesson:(ref:LessonRef)=>void}){
+export default function LibraryView({run,operation,failure,onLesson,cancelImport}:{run:LearningRun;operation:LearningOperation|null;failure?:string;cancelImport?:ReactNode;onLesson:(ref:LessonRef)=>void}){
   const [items,setItems]=useState<CourseSummary[]>();
   const [next,setNext]=useState<number|null>(null);
   const [detail,setDetail]=useState<CourseDetails|null>(null);
@@ -42,7 +43,7 @@ export default function LibraryView({run,operation,failure,onLesson}:{run:Learni
     <ConfirmDialog open={activate} title="Activate course revision?" confirmLabel="Activate revision" onDismiss={()=>setActivate(false)} onConfirm={activateRevision}>Progress and attempts remain associated with their original revision. The selected revision has its own study state.</ConfirmDialog>
   </Content></>;
   return <><PageHeading title="Library" motif="grid"/><Content>
-    <Actions><Button variant="primary" busy={operation==='learning-import'} disabled={busy&&operation!=='learning-import'} onClick={importCourse}>Import course</Button></Actions>
+    <Actions><Button variant="primary" busy={operation==='learning-import'} disabled={busy&&operation!=='learning-import'} onClick={importCourse}>Import course</Button>{cancelImport}</Actions>
     {failure&&<Notice kind="error">{failure}</Notice>}
     {receipt&&<div className="px-study-stack"><Notice kind={receipt.status==='imported'?'success':receipt.status==='rejected'||receipt.status==='conflict'?'error':'info'}>{importMessages[receipt.status]}{receipt.course?' '+receipt.course.title:''}</Notice>{receipt.diagnostics.length>0&&<Disclosure label="Import diagnostics"><ul>{receipt.diagnostics.map((d,i)=><li key={i}>{d}</li>)}</ul></Disclosure>}</div>}
     {!items?(failure?<Actions><Button onClick={load}>Retry</Button></Actions>:<LoadingState>Loading courses…</LoadingState>):items.length===0?<EmptyState/>:

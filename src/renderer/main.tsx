@@ -6,6 +6,7 @@ import { categories } from '../shared/desktop.ts';
 import type { Anchor, LessonRef } from '../shared/learning.ts';
 import type { StorageStatus, StorageConfig, StorageOperation } from '../shared/desktop.ts';
 import { Actions, AppFrame, Button, Content, EmptyState, LoadingState, Notice, PageHeading, Panel, PathDisplay, PathList, usePersistentAppearance } from './ui/index.tsx';
+import type { HomeSnapshot } from './learning/home.tsx';
 import { LearningHome } from './learning/home.tsx';
 import { LocationEditor } from './storage-location.tsx';
 import type { Failure, Operation, Run } from './storage-location.tsx';
@@ -31,6 +32,7 @@ function App() {
   const [operation,setOperation]=useState<Operation|null>(null);
   const gate=useRef(false);
   const [area,setArea]=useState<'home'|'settings'|'library'>('home');
+  const [homeSnapshot,setHomeSnapshot]=useState<HomeSnapshot>();
   const [target,setTarget]=useState<LessonRef|null>(null);
   const [resume,setResume]=useState<Anchor>();
   const flushReader=useRef<(()=>Promise<boolean>)|null>(null);
@@ -41,14 +43,14 @@ function App() {
   const run:Run=useCallback(async(kind,action)=>{
     if(gate.current)return undefined;
     gate.current=true;setOperation(kind);setFailure(null);
-    try{return await action();}catch(e){setFailure({operation:kind,message:String(e)});return undefined;}
+    try{const result=await action();if(kind==='learning-write'||kind==='learning-import'||kind==='learning-anchor')setHomeSnapshot(undefined);return result;}catch(e){setFailure({operation:kind,message:String(e)});return undefined;}
     finally{gate.current=false;setOperation(null);}
   },[]);
   const load=()=>void run('load',async()=>{const s=await window.praxis.getStorage();setStorage(s);setDraft({root:s.root,overrides:{...s.overrides}});});
   useEffect(()=>{load();},[]);
   useEffect(()=>{
     setActiveStorage(null);setCancelRequested(false);setCancelError('');
-    if(operation!=='load'&&operation!=='inspect')return;
+    if(operation!=='load'&&operation!=='inspect'&&operation!=='learning-import')return;
     let active=true;
     let timer:ReturnType<typeof setTimeout>;
     // Short, healthy startup needs no status IPC. Never overlap requests;
@@ -80,8 +82,8 @@ function App() {
     storage.pendingRelocation?<><PageHeading title="Relocation scheduled" motif="circuit" focused/><Content focused><Panel title="Destination"><PathDisplay>{storage.pendingRelocation.root}</PathDisplay>{categories.some(c=>storage.overrides[c]!==storage.pendingRelocation!.overrides[c])&&<PathList paths={categories.filter(c=>storage.overrides[c]!==storage.pendingRelocation!.overrides[c]).map(c=>({label:c.charAt(0).toUpperCase()+c.slice(1),path:storage.pendingRelocation!.overrides[c]??'Use data root'}))}/>}<p>Close and reopen Praxis to copy and verify the data. Original files are retained.</p><Actions><Button busy={operation==='cancel'} disabled={busy&&operation!=='cancel'} onClick={cancel}>Cancel relocation</Button></Actions>{errorNotice}</Panel></Content></>:
     storage.restartRequired?<Content><Notice kind="success">{configuredThisSession?'Storage saved. Close and reopen Praxis to use the selected location.':'Relocation verified. Close and reopen Praxis to use the new session location.'}</Notice></Content>:
     !storage.configured?<><PageHeading title="Choose your data directory" description="Courses and projects are stored on this computer." motif="circuit" focused/><Content focused><Panel title={draft.root===storage.defaultRoot?'Recommended location':'Selected location'}><LocationEditor config={draft} onChange={setDraft} operation={operation} run={run} rootActions={<Button variant="primary" disabled={!draft.root||(busy&&operation!=='configure')} busy={operation==='configure'} onClick={configure}>Use this directory</Button>}/>{errorNotice}</Panel></Content></>:
-    area==='home'?<LearningHome run={run} onLibrary={()=>void navigate('library')} onResume={anchor=>openLesson(anchor,anchor)} failure={failure?.message}/>:area==='library'?<SettingsBoundary key={target?'reader':'library'}><Suspense fallback={<Content><LoadingState>{target?'Loading Reader…':'Loading Library…'}</LoadingState></Content>}>{target?<ReaderView key={target.courseId+'/'+target.revisionId+'/'+target.lessonId} target={target} initialAnchor={resume} run={run} operation={operation} failure={failure?.message} onLesson={openLesson} onBack={()=>{setFailure(null);setTarget(null);setResume(undefined);window.scrollTo(0,0);}} registerFlush={registerFlush}/>:<LibraryView run={run} operation={operation} failure={failure?.message} onLesson={openLesson}/>}</Suspense></SettingsBoundary>:
-    <SettingsBoundary><Suspense fallback={<Content><LoadingState>Loading settings…</LoadingState></Content>}><SettingsView appearance={appearance} storage={storage} onStorage={setStorage} operation={operation} run={run} failure={failure} cancelInspection={operation==='inspect'?cancelAction:null}/></Suspense></SettingsBoundary>}
+    area==='home'?<LearningHome data={homeSnapshot} onData={setHomeSnapshot} run={run} onLibrary={()=>void navigate('library')} onResume={anchor=>openLesson(anchor,anchor)} failure={failure?.message}/>:area==='library'?<SettingsBoundary key={target?'reader':'library'}><Suspense fallback={<Content><LoadingState>{target?'Loading Reader…':'Loading Library…'}</LoadingState></Content>}>{target?<ReaderView key={target.courseId+'/'+target.revisionId+'/'+target.lessonId} target={target} initialAnchor={resume} run={run} operation={operation} failure={failure?.message} onLesson={openLesson} onBack={()=>{setFailure(null);setTarget(null);setResume(undefined);window.scrollTo(0,0);}} registerFlush={registerFlush}/>:<LibraryView cancelImport={operation==='learning-import'?cancelAction:null} run={run} operation={operation} failure={failure?.message} onLesson={openLesson}/>}</Suspense></SettingsBoundary>:
+    <SettingsBoundary key="settings"><Suspense fallback={<Content><LoadingState>Loading settings…</LoadingState></Content>}><SettingsView appearance={appearance} storage={storage} onStorage={setStorage} operation={operation} run={run} failure={failure} cancelInspection={operation==='inspect'?cancelAction:null}/></Suspense></SettingsBoundary>}
   </AppFrame>;
 }
 createRoot(document.getElementById('root')!).render(<App/>);

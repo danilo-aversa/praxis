@@ -18,7 +18,7 @@ function ActivityForm({activity,kind,succeeded,eligible=true,busy,onSubmit}:Acti
   const [result,setResult]=useState<SubmissionResult>();
   const [pending,setPending]=useState(false);
   const [expanded,setExpanded]=useState(kind==='practice');
-  const submission=useRef<{id:string;key:string}>();
+  const submission=useRef<{id:string;key:string}|undefined>(undefined);
   const resultRef=useRef<HTMLDivElement>(null);
   const complete=activity.questions.every(q=>Object.hasOwn(answers,q.id));
   const submit=async()=>{
@@ -70,8 +70,9 @@ function StudyDocument({lesson,course,operation,run,failure,onLesson,onBack,regi
   const lastSaved=useRef(initialAnchor?.blockId??lesson.anchor?.blockId??'');
   const pendingAnchor=useRef(lastSaved.current||blocks[0]?.id||'');
   const saving=useRef(false);
-  const timer=useRef<ReturnType<typeof setTimeout>>();
+  const timer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
   const mounted=useRef(true);
+  const initialSaveAttempted=useRef(false);
   const busyRef=useRef(busy);
   busyRef.current=busy;
   const flush=useCallback(async()=>{
@@ -112,14 +113,14 @@ function StudyDocument({lesson,course,operation,run,failure,onLesson,onBack,regi
     return()=>{window.removeEventListener('scroll',scroll);clearTimeout(timer.current);};
   },[flush,blocks]);
   // Explicit navigation to the first block creates a resumable state even before scrolling.
-  useEffect(()=>{if(!lastSaved.current&&!busy)void flush();},[busy,flush]);
+  useEffect(()=>{if(!lastSaved.current&&!busy&&!initialSaveAttempted.current){initialSaveAttempted.current=true;void flush();}},[busy,flush]);
   const submit:Submit=async(activityId,answers,submissionId)=>{
     clearTimeout(timer.current);
     return run('learning-write',async()=>{
       const payload:Submission={...ref,activityId,answers,submissionId};
       const receipt=await window.praxis.submitActivity(payload);
       setProgress(receipt.progress);
-      if(historyOpen){setHistory(undefined);setHistoryNext(null);const page=await window.praxis.listAttempts(ref,0,20);setHistory(page.items);setHistoryNext(page.nextOffset);}
+      if(historyOpen){setHistoryOpen(false);setHistory(undefined);setHistoryNext(null);}
       return receipt;
     });
   };
@@ -128,12 +129,10 @@ function StudyDocument({lesson,course,operation,run,failure,onLesson,onBack,regi
   });
   const changeLesson=async(id:string)=>{if(await flush())onLesson({...ref,lessonId:id});};
   const core=lesson.tasks.filter(t=>t.kind==='core'),advanced=lesson.tasks.filter(t=>t.kind==='advanced');
-  const allOutline=blocks.filter(b=>b.type==='heading').map(b=>({value:b.id,label:b.text}));
-  const currentBlock=blocks.find(b=>b.id===outline);
-  if(currentBlock&&!allOutline.some(o=>o.value===currentBlock.id))allOutline.unshift({value:currentBlock.id,label:'Current reading position'});
+  const allOutline=blocks.map((b,i)=>({value:b.id,label:(i+1)+'. '+(b.type==='heading'?b.text:b.type==='code'?'Code · '+b.language:b.type==='diagram'?'Diagram · '+b.description:b.type==='quiz'?'Self-check · '+b.question.prompt:b.text).slice(0,120)}));
   const selected=allOutline.some(o=>o.value===outline)?outline:allOutline[0]?.value??'';
   return <><PageHeading title={lesson.title} eyebrow={course.title} motif="dots"/><Content focused>
-    <Actions><Button disabled={busy} onClick={()=>void (async()=>{if(await flush())onBack();})()}>Back to library</Button><Button disabled={busy||lessonIndex<=0} onClick={()=>void changeLesson(ordered[lessonIndex-1].id)}>Previous lesson</Button><Button disabled={busy||lessonIndex<0||lessonIndex>=ordered.length-1} onClick={()=>void changeLesson(ordered[lessonIndex+1].id)}>Next lesson</Button><Button variant="quiet" aria-pressed={focusMode} onClick={()=>setFocusMode(v=>!v)}>{focusMode?'Show study controls':'Focus reading'}</Button></Actions>
+    <Actions><Button disabled={busy} onClick={()=>void (async()=>{if(await flush())onBack();})()}>Back to library</Button><Button disabled={busy||lessonIndex<=0} onClick={()=>void changeLesson(ordered[lessonIndex-1].id)}>Previous lesson</Button><Button disabled={busy||lessonIndex<0||lessonIndex>=ordered.length-1} onClick={()=>void changeLesson(ordered[lessonIndex+1].id)}>Next lesson</Button><Button variant="quiet" aria-pressed={focusMode} onClick={()=>setFocusMode(v=>!v)}>{focusMode?'Show overview':'Hide overview'}</Button></Actions>
     {failure&&<Notice kind="error">{failure}</Notice>}
     {!focusMode&&<Panel title="Overview"><div className="px-study-task-heading"><CompletionLabel completed={progress.completed} fullCompletion={progress.fullCompletion}/><span className="px-study-meta">Lesson {lessonIndex+1} of {ordered.length}</span></div><ul className="px-objectives">{lesson.objectives.map(o=><li key={o.id}>{o.text}</li>)}</ul>
       <dl className="px-study-metrics"><div><dt>Core Tasks</dt><dd>{progress.coreSucceeded.length}/{core.length}</dd></div>{advanced.length>0&&<div><dt>Advanced Tasks</dt><dd>{progress.advancedSucceeded.length}/{advanced.length}</dd></div>}</dl>
