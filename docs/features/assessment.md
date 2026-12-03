@@ -1,13 +1,13 @@
 ---
 id: PD-05
 title: Assessment and mastery
-status: draft
+status: accepted
 related_to: [PD-01, PD-02, PD-03, PD-04, PD-06, ADR-005, ADR-006, ADR-007]
 ---
 
 # PD-05 — Assessment and mastery
 
-Draft for maintainer review, 2026-12-03. PD-01–04 establish evidence-based progression and automatic lesson completion. This chapter defines assessment semantics, not XP/level formulas (PD-06), runtime implementation (PD-08/09) or a final storage schema. The integrated blueprint gate remains binding.
+Accepted by the maintainer, 2026-12-03. PD-01–04 establish evidence-based progression and automatic lesson completion. This chapter defines assessment semantics, not XP/level formulas (PD-06), runtime implementation (PD-08/09) or a final storage schema. The integrated blueprint gate remains binding.
 
 ## Purpose
 
@@ -49,7 +49,7 @@ Use stable identities, alias/variant relationships, exact normalized duplicate d
 
 Use declarative typed evaluators and registered UI/assessment components. Initial supported slice: single-choice and deterministic feedback. Intended catalog: multiple choice, true/false where meaningful, matching, ordering, constrained short answer, numeric with defined tolerance/units, code comprehension/output prediction, debugging, code tasks with executable tests, SQL query/behavior, terminal/Git state checks, declarative Explorer observations, project rubric/checks. Free-form reasoning or architecture tradeoffs can receive rubric-guided AI or human formative feedback; subjective AI scores alone must not serve as mandatory offline pass or independent mastery. A deterministic criterion must be valid for the objective; avoid rigid string comparison where multiple correct solutions exist. Explicitly support valid alternative code implementations by behavioral tests. Runtime execution follows ADR-006 and PD-08/09; no auto-execution on import/read, no access to learner DB or arbitrary host environment. Preserve error/timeout versus actual incorrect answer.
 
-## Scoring and pass rules (proposed)
+## Scoring and pass rules
 
 Each versioned item/rubric has nonnegative weight and explicit criterion scoring, with bounded partial credit where meaningful. Normalize objective score as earned/max available points under the resolved blueprint; show both raw and normalized results. Invalid definitions, zero total weight, missing required evaluator or interrupted execution cannot yield a passing grade. No hidden negative marking by default. Display pass threshold, required critical criteria, allowed assistance, time policy and attempt/feedback rules before start. Proposed default final-assessment threshold 80% plus all explicit essential criteria; authors may define a justified alternative within validated policy. A critical objective cannot be compensated by unrelated easy points. Exact thresholds may be tuned after pilot; no universal percentage proves skill mastery. Non-evaluable attempt remains incomplete/error, distinct from a genuine failed attempt.
 
@@ -83,6 +83,6 @@ Acceptance cases:
 - A delayed correct retrieval produces retention evidence; mere time elapsed does not. Review queue reschedules on missed or failed review, with no punishment or forced access lock.
 - Fully offline core lesson completion, deterministic feedback and durable attempt/review history work without AI. QA tests scoring boundaries, partial credit, critical criteria, retries, revision compatibility, timing/assistance and accessibility.
 
-## Decisions for maintainer review
+## Accepted decisions and deferred detail
 
-Approve or refine unified assessment engine, official/personal/imported question bank, scope types, default pass criteria (80% plus explicit critical criteria), practice/assisted/independent evidence distinctions, retry and feedback behavior, evidence dimensions and spaced-review model. Numerical intervals, thresholds and mastery aggregation are provisional and require qualification; PD-06 defines skill/class/XP mechanics, PD-08/09 execution and PD-10 AI support. No assessment engine, data corpus, scoring implementation or tests have been created by this proposal.
+The maintainer accepted the unified assessment engine, official/personal/imported question bank, scope types, default pass criteria (80% plus explicit critical criteria), practice/assisted/independent evidence distinctions, retry and feedback behavior, evidence dimensions and adaptive spaced review. The default threshold may be adjusted by validated author policy. Numerical intervals, detailed mastery aggregation and other implementation parameters remain provisional pending qualification; PD-06 defines skill/class/XP mechanics, PD-08/09 execution and PD-10 AI support. No assessment engine, data corpus, scoring implementation or tests have been created by this decision.

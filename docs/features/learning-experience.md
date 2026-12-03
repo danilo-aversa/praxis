@@ -21,11 +21,11 @@ The AI can propose a curriculum, explain a concept, generate validated blocks, o
 
 Use complementary modes: Explorer (proposed working label, formerly Simulation) for declarative interactive concept models; Laboratory for explicit, restricted code exercises; Workspace for trusted real projects, terminal and Git. The Runtime Manager supports pinned versions of external or managed tools and respects configurable storage and lifecycle policies. See [ADR-006](../decisions/ADR-006-educational-runtimes.md). No imported or AI-generated content executes automatically.
 
-See [PD-05 Assessment and mastery](assessment.md) for the detailed assessment proposal.
+See [PD-05 Assessment and mastery](assessment.md) for the accepted assessment model.
 
 ## Progression
 
-Track individual skills (languages, tools and concepts) and professional classes (e.g. Developer, Architect, Tester). XP and mastery are distinct: mastery is estimated from quiz attempts, executable tests and independent problem-solving, including the extent of assistance. Reading alone does not establish mastery. Show evidence and uncertainty rather than inventing precise competence scores.
+Track individual skills (languages, tools and concepts) and professional classes (e.g. Developer, Architect, Tester). XP and mastery are distinct: mastery is estimated from quiz attempts, executable tests and independent problem-solving, including the extent of assistance. Reading alone does not establish mastery. Show evidence and uncertainty rather than inventing precise competence scores. See [PD-06 Progression](progression.md) for the detailed draft of XP, levels, professional classes and achievements.
 
 ## Official knowledge and community progression
 
