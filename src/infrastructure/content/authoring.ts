@@ -119,8 +119,19 @@ export class AuthoringService{
     try{this.prepare(r,check);return {valid:true,hash:r.hash,diagnostics:[]};}
     catch(e){return {valid:false,hash:r.hash,diagnostics:[String(e)]};}
   }
+  private equivalent(l:AuthoredLesson){return sha256(JSON.stringify({...l,title:'',blocks:[...l.blocks].sort((a,b)=>a.id.localeCompare(b.id))}));}
   async commitDraft(token:unknown,check:()=>void=()=>{}):Promise<CommitReceipt>{
     const r=this.token(token),{m,bytes}=this.prepare(r,check);
+    // Explicit, narrow equivalence: only lesson title and block ordering may differ.
+    // No answer, objective, block payload, activity or criterion changes are inferred compatible.
+    const compatible:string[]=[];
+    if(r.base_revision){
+      const base=this.learning.revision(r.course_id,r.base_revision),old=JSON.parse(base.manifest) as Manifest;
+      const oldIds=new Set(old.modules.flatMap(x=>x.lessons.map(l=>l.id)));
+      for(const entry of m.modules.flatMap(x=>x.lessons)){
+        check();if(oldIds.has(entry.id)&&this.equivalent(this.learning.authored(base,entry.id))===this.equivalent(this.getDraftLesson(r.id,entry.id)))compatible.push(entry.id);
+      }
+    }
     const receipt=await this.janitor.withStaging(async staged=>{
       writeFileSync(staged,bytes);
       return this.learning.importCourse(staged,check,undefined,installed=>{
@@ -129,6 +140,7 @@ export class AuthoringService{
         this.db.prepare('INSERT OR IGNORE INTO content_owned VALUES(?,?)').run(r.course_id,r.fork_source);
         this.db.prepare('UPDATE learning_courses SET active_revision=? WHERE id=?').run(m.revisionId,m.id);
         this.db.prepare('INSERT OR IGNORE INTO content_index_pending VALUES(?)').run('course:'+m.id);
+        for(const lid of compatible)this.db.prepare('INSERT INTO content_compatible VALUES(?,?,?,?)').run(m.id,m.revisionId,lid,r.base_revision!);
         this.db.prepare('DELETE FROM content_drafts WHERE id=?').run(r.id);
       });
     });

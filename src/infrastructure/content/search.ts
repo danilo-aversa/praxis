@@ -8,10 +8,11 @@ import { insist,obj,text,lang,pagination,normalized } from './validation.ts';
 
 export class SearchService{
   constructor(private readonly db:DatabaseSync,private readonly learning:LearningService){}
-  private clear(scope:string){this.db.prepare('DELETE FROM content_fts WHERE scope=?').run(scope);this.db.prepare('DELETE FROM content_exact WHERE scope=?').run(scope);}
+  private clear(scope:string){this.db.prepare('DELETE FROM content_fts WHERE rowid IN (SELECT rowid FROM content_search_docs WHERE scope=?)').run(scope);this.db.prepare('DELETE FROM content_search_docs WHERE scope=?').run(scope);this.db.prepare('DELETE FROM content_exact WHERE scope=?').run(scope);}
   private add(scope:string,locator:SearchLocator,language:string,title:string,identifiers:string[],body:string,terms:string[]){
     const loc=JSON.stringify(locator);
-    this.db.prepare('INSERT INTO content_fts(scope,locator,language,title,identifiers,body) VALUES(?,?,?,?,?,?)').run(scope,loc,language,title,identifiers.join(' '),body);
+    const rowid=this.db.prepare('INSERT INTO content_search_docs(scope,locator) VALUES(?,?)').run(scope,loc).lastInsertRowid;
+    this.db.prepare('INSERT INTO content_fts(rowid,scope,locator,language,title,identifiers,body) VALUES(?,?,?,?,?,?,?)').run(rowid,scope,loc,language,title,identifiers.join(' '),body);
     const insert=this.db.prepare('INSERT OR IGNORE INTO content_exact VALUES(?,?,?)');
     for(const term of new Set(terms.map(normalized).filter(Boolean)))insert.run(term,loc,scope);
   }
@@ -55,7 +56,7 @@ export class SearchService{
   rebuild(check:()=>void=()=>{}){
     // Mark all authoritative scopes pending before clearing, never advertise stale rows.
     tx(this.db,()=>{
-      this.db.exec("INSERT OR IGNORE INTO content_index_pending SELECT 'course:'||id FROM learning_courses; INSERT OR IGNORE INTO content_index_pending SELECT 'concept:'||id FROM kb_concepts; DELETE FROM content_fts; DELETE FROM content_exact;");
+      this.db.exec("INSERT OR IGNORE INTO content_index_pending SELECT 'course:'||id FROM learning_courses; INSERT OR IGNORE INTO content_index_pending SELECT 'concept:'||id FROM kb_concepts; DELETE FROM content_fts; DELETE FROM content_search_docs; DELETE FROM content_exact;");
     });
     let indexed=0;const errors:string[]=[];let last='';
     while(true){
@@ -77,13 +78,14 @@ export class SearchService{
     const kind=a.kind===undefined?null:String(a.kind);
     const args=[kind,kind,language,language];
     const rows=this.db.prepare(`
-      WITH exact AS (SELECT f.locator,f.title,f.language,substr(f.body,1,240) AS snippet,1 AS exact,0.0 AS rank FROM content_exact e JOIN content_fts f ON f.locator=e.locator WHERE e.term=? AND ${filters}),
+      WITH exact AS (SELECT f.locator,f.title,f.language,substr(f.body,1,240) AS snippet,1 AS exact,0.0 AS rank FROM content_exact e JOIN content_search_docs d ON d.locator=e.locator JOIN content_fts f ON f.rowid=d.rowid WHERE e.term=? AND ${filters}),
       matched AS (SELECT f.locator,f.title,f.language,snippet(content_fts,5,'','',' … ',24) AS snippet,0 AS exact,bm25(content_fts,0,0,0,5,3,1) AS rank FROM content_fts f WHERE content_fts MATCH ? AND ${filters} AND NOT EXISTS(SELECT 1 FROM content_exact e WHERE e.term=? AND e.locator=f.locator))
       SELECT * FROM (SELECT * FROM exact UNION ALL SELECT * FROM matched) ORDER BY exact DESC,rank,locator LIMIT ? OFFSET ?
     `).all(exact,...args,match||'"__praxis_no_tokens__"',...args,exact,limit+1,offset);
+    const availability=new Map<string,boolean>();
     const items:SearchHit[]=rows.slice(0,limit).map(r=>{
       const locator=JSON.parse(String(r.locator)) as SearchLocator;let available=true;
-      if(locator.kind!=='concept'){try{available=this.learning.getCourse(locator.courseId,locator.revisionId).available;}catch{available=false;}}
+      if(locator.kind!=='concept'){const key=locator.courseId+'@'+locator.revisionId;if(!availability.has(key)){try{availability.set(key,this.learning.available(this.learning.revision(locator.courseId,locator.revisionId)));}catch{availability.set(key,false);}}available=availability.get(key)!;}
       return {locator,title:String(r.title),snippet:String(r.snippet??''),language:String(r.language),exact:!!r.exact,available};
     });
     return {items,nextOffset:rows.length>limit?offset+limit:null,complete:complete()};

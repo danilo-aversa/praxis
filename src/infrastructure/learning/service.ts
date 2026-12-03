@@ -31,7 +31,7 @@ export class LearningService{
     insist(row,'Course revision not installed');return row;
   }
   private manifest(r:Revision):Manifest{return JSON.parse(r.manifest) as Manifest;}
-  private available(r:Revision){try{regular(this.path(r.file_id));return true;}catch{return false;}}
+  available(r:Revision){try{regular(this.path(r.file_id));return true;}catch{return false;}}
   verifiedArchive(course:unknown,revision:unknown,check:()=>void=()=>{}){const r=this.revision(course,revision);const path=this.path(r.file_id);regular(path);insist(digestFile(path,check)===r.digest,'Course archive digest mismatch');const zip=new CourseZip(path);try{const m=validatePackage(zip,check);insist(m.id===r.course_id&&m.revisionId===r.revision_id,'Revision identity mismatch');}finally{zip.close();}return {path,digest:r.digest};}
   private fileDigest(r:Revision){const path=this.path(r.file_id);const stat=regular(path);insist(stat.size<=zipLimits.archive,'Managed archive exceeds size limit');return digestFile(path);}
   authored(r:Revision,lessonId:string):AuthoredLesson{
@@ -39,7 +39,7 @@ export class LearningService{
     insist(entry,'Lesson not installed');const file=this.path(r.file_id);regular(file);
     const zip=new CourseZip(file);try{return readLesson(zip,entry);}finally{zip.close();}
   }
-  private successes(r:LessonRef){return new Set(this.db.prepare('SELECT DISTINCT activity_id FROM learning_attempts WHERE course_id=? AND revision_id=? AND lesson_id=? AND passed=1').all(r.courseId,r.revisionId,r.lessonId).map(x=>String(x.activity_id)));}
+  private successes(r:LessonRef){return new Set(this.db.prepare(`WITH RECURSIVE compatible(revision_id) AS (SELECT ? UNION SELECT c.source_revision FROM content_compatible c JOIN compatible x ON c.revision_id=x.revision_id WHERE c.course_id=? AND c.lesson_id=?) SELECT DISTINCT a.activity_id FROM learning_attempts a JOIN compatible x ON x.revision_id=a.revision_id WHERE a.course_id=? AND a.lesson_id=? AND a.passed=1`).all(r.revisionId,r.courseId,r.lessonId,r.courseId,r.lessonId).map(x=>String(x.activity_id)));}
   private progress(r:LessonRef,l:{tasks:{id:string;kind:'core'|'advanced'}[];finalAssessment:{id:string}},passed=this.successes(r)):LessonProgress{
     const core=l.tasks.filter(t=>t.kind==='core'),advanced=l.tasks.filter(t=>t.kind==='advanced');
     const coreSucceeded=core.filter(t=>passed.has(t.id)).map(t=>t.id),advancedSucceeded=advanced.filter(t=>passed.has(t.id)).map(t=>t.id);
@@ -54,7 +54,7 @@ export class LearningService{
     // One indexed query per listed course revision, no N+1 per lesson and no content reads.
     const all=JSON.parse(r.manifest) as Manifest&{progressDefinitions:Record<string,{tasks:{id:string;kind:'core'|'advanced'}[];finalAssessment:{id:string}}>};
     const passed=new Map<string,Set<string>>();
-    for(const row of this.db.prepare('SELECT DISTINCT lesson_id,activity_id FROM learning_attempts WHERE course_id=? AND revision_id=? AND passed=1').all(r.course_id,r.revision_id)){
+    for(const row of this.db.prepare('WITH RECURSIVE compatible(lesson_id,revision_id) AS (SELECT lesson_id,source_revision FROM content_compatible WHERE course_id=? AND revision_id=? UNION SELECT c.lesson_id,c.source_revision FROM content_compatible c JOIN compatible x ON c.revision_id=x.revision_id AND c.lesson_id=x.lesson_id WHERE c.course_id=?) SELECT DISTINCT a.lesson_id,a.activity_id FROM learning_attempts a WHERE a.course_id=? AND a.passed=1 AND (a.revision_id=? OR EXISTS(SELECT 1 FROM compatible x WHERE x.revision_id=a.revision_id AND x.lesson_id=a.lesson_id))').all(r.course_id,r.revision_id,r.course_id,r.course_id,r.revision_id)){
       const lid=String(row.lesson_id),set=passed.get(lid)??new Set<string>();set.add(String(row.activity_id));passed.set(lid,set);
     }
     const result=new Map<string,LessonProgress>();
@@ -137,6 +137,8 @@ export class LearningService{
       const attempt:Attempt={...r,id:submissionId,activityId,kind,submittedAt:new Date().toISOString(),passed,earned,possible,percent:earned*100/possible,criteria,evaluatorVersion:1,assistance:kind==='practice'?'practice':'unverified'};
       this.db.prepare('INSERT INTO learning_attempts VALUES(?,?,?,?,?,?,?,?)').run(submissionId,r.courseId,r.revisionId,r.lessonId,activityId,Number(passed),payload,JSON.stringify(attempt));
       if(passed&&kind!=='practice')for(const c of criteria.filter(c=>c.correct)){
+        const already=this.db.prepare(`WITH RECURSIVE compatible(revision_id) AS (SELECT ? UNION SELECT c.source_revision FROM content_compatible c JOIN compatible x ON c.revision_id=x.revision_id WHERE c.course_id=? AND c.lesson_id=?) SELECT 1 FROM learning_evidence e JOIN compatible x ON x.revision_id=e.revision_id WHERE e.course_id=? AND e.lesson_id=? AND e.activity_id=? AND e.question_id=? LIMIT 1`).get(r.revisionId,r.courseId,r.lessonId,r.courseId,r.lessonId,activityId,c.questionId);
+        if(already)continue;
         const e:Evidence={id:randomUUID(),attemptId:submissionId,questionId:c.questionId,objectiveId:c.objectiveId,kind:'theory',assistance:'unverified'};
         this.db.prepare('INSERT OR IGNORE INTO learning_evidence VALUES(?,?,?,?,?,?,?,?)').run(e.id,e.attemptId,r.courseId,r.revisionId,r.lessonId,activityId,e.questionId,JSON.stringify(e));
       }
