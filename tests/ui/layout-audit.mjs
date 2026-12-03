@@ -22,11 +22,11 @@ export function auditLayout() {
   for(let i=0;i<controls.length;i++)for(let j=i+1;j<controls.length;j++){
     const a=controls[i],b=controls[j];
     if(a.parentElement!==b.parentElement||a.contains(b)||b.contains(a))continue;
-    if(a.closest('nav')&&b.closest('nav')&&a.closest('nav')===b.closest('nav'))continue; // adjoining Activity Bar targets are intentional
+    const sameNav=Boolean(a.closest('nav')&&a.closest('nav')===b.closest('nav')); // contiguous nav targets are intentional; overlap is not
     const x=rect(a),y=rect(b);
     const ox=Math.min(x.right,y.right)-Math.max(x.x,y.x),oy=Math.min(x.bottom,y.bottom)-Math.max(x.y,y.y);
     if(ox>2&&oy>2)add('overlapping-controls','error',a,{other:id(b),intersection:[ox,oy]},2);
-    else if((ox>8&&oy<=0&&oy>-4)||(oy>8&&ox<=0&&ox>-4))add('crowded-controls','warning',a,{other:id(b),gap:Math.max(-ox,-oy)},4);
+    else if(!sameNav&&((ox>8&&oy<=0&&oy>-4)||(oy>8&&ox<=0&&ox>-4)))add('crowded-controls','warning',a,{other:id(b),gap:Math.max(-ox,-oy)},4);
   }
   const outlined=e=>{const s=getComputedStyle(e);return ['Top','Right','Bottom','Left'].every(side=>px(s['border'+side+'Width'])>=1&&s['border'+side+'Style']!=='none'&&s['border'+side+'Color']!=='transparent'&&s['border'+side+'Color']!=='rgba(0, 0, 0, 0)');};
   const containers=[...scope.querySelectorAll('section,article,fieldset,div')].filter(e=>visible(e)&&e.children.length&&outlined(e));
@@ -58,6 +58,14 @@ export function auditLayout() {
     if(outlined(e)&&Math.min(left-r.x,r.right-right,top-r.y,r.bottom-bottom)<6)add('tight-outlined-container','warning',e,Math.min(left-r.x,r.right-right,top-r.y,r.bottom-bottom),6);
     // Only explicit bounded groups: do not penalize empty states or broad application canvases.
     if(r.height>=200&&r.width>=300&&((right-left)*(bottom-top))/(r.width*r.height)<.3)add('sparse-group','warning',e,Number((((right-left)*(bottom-top))/(r.width*r.height)).toFixed(2)),.3);
+  }
+  const anchors=new Map();
+  for(const e of scope.querySelectorAll('[data-layout-anchor]')){
+    if(!visible(e))continue;
+    const key=e.getAttribute('data-layout-anchor');
+    const x=rect(e).x+px(getComputedStyle(e).paddingLeft)+px(getComputedStyle(e).borderLeftWidth);
+    if(anchors.has(key)&&Math.abs(anchors.get(key).x-x)>4)add('grid-anchor-drift','warning',e,{other:anchors.get(key).id,delta:Math.round(Math.abs(anchors.get(key).x-x))},4);
+    else if(!anchors.has(key))anchors.set(key,{x,id:id(e)});
   }
   const textSeen=new Map();
   for(const e of scope.querySelectorAll('p,h1,h2,h3,h4,label')){
