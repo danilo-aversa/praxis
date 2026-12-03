@@ -1,3 +1,4 @@
+import type { LearningAPI } from './learning.ts';
 export const categories = ['database','library','sources','workspaces','runtimes','cache','staging','logs','backups','downloads','session','crashes','updates','generated'] as const;
 export type Category = typeof categories[number];
 export const disposableCategories = ['cache','staging','logs','downloads','crashes','updates'] as const;
@@ -26,11 +27,11 @@ export interface AppearancePreferences {
   resourceSaver: boolean;
 }
 export interface StorageOperation {
-  kind: 'initialize'|'inspect'|'preview'|'clean'|'retention'|'backup'|'relocate';
+  kind: 'initialize'|'inspect'|'preview'|'clean'|'retention'|'backup'|'relocate'|'import-course'|'learning-read'|'learning-write';
   startedAt: string;
   cancellable: boolean;
 }
-export interface DesktopAPI {
+export interface DesktopAPI extends LearningAPI {
   getAppearance(): Promise<AppearancePreferences>;
   setAppearance(patch: Partial<AppearancePreferences>): Promise<AppearancePreferences>;
   getStorageOperation(): Promise<StorageOperation|null>;

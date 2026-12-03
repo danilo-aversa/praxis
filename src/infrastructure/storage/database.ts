@@ -19,7 +19,7 @@ export function openDatabase(directory:string):DatabaseSync {
   try{
     db.exec('PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000;');
     const version=Number(db.prepare('PRAGMA user_version').get()?.user_version);
-    if(version>2)throw new Error('Database was created by a newer Praxis version.');
+    if(version>3)throw new Error('Database was created by a newer Praxis version.');
     if(version===0){
       db.exec('BEGIN IMMEDIATE');
       try{
@@ -38,6 +38,31 @@ export function openDatabase(directory:string):DatabaseSync {
       db.exec('BEGIN IMMEDIATE');
       try{db.exec('CREATE TABLE backup_jobs(id TEXT PRIMARY KEY); PRAGMA user_version=2;');db.exec('COMMIT');}
       catch(error){db.exec('ROLLBACK');throw error;}
+    }
+    if(version<3){
+      db.exec('BEGIN IMMEDIATE');
+      try{
+        db.exec(`
+          CREATE TABLE learning_courses(id TEXT PRIMARY KEY, active_revision TEXT NOT NULL);
+          CREATE TABLE learning_revisions(course_id TEXT NOT NULL, revision_id TEXT NOT NULL, version INTEGER NOT NULL,
+            digest TEXT NOT NULL, file_id TEXT NOT NULL UNIQUE, manifest TEXT NOT NULL,
+            PRIMARY KEY(course_id,revision_id), UNIQUE(course_id,version));
+          CREATE TABLE learning_imports(file_id TEXT PRIMARY KEY);
+          CREATE TABLE learning_attempts(id TEXT PRIMARY KEY, course_id TEXT NOT NULL, revision_id TEXT NOT NULL,
+            lesson_id TEXT NOT NULL, activity_id TEXT NOT NULL, passed INTEGER NOT NULL, payload TEXT NOT NULL, result TEXT NOT NULL,
+            FOREIGN KEY(course_id,revision_id) REFERENCES learning_revisions(course_id,revision_id));
+          CREATE INDEX learning_attempt_scope ON learning_attempts(course_id,revision_id,lesson_id,activity_id,passed);
+          CREATE TABLE learning_evidence(id TEXT PRIMARY KEY, attempt_id TEXT NOT NULL REFERENCES learning_attempts(id),
+            course_id TEXT NOT NULL, revision_id TEXT NOT NULL, lesson_id TEXT NOT NULL, activity_id TEXT NOT NULL,
+            question_id TEXT NOT NULL, result TEXT NOT NULL, UNIQUE(course_id,revision_id,lesson_id,activity_id,question_id));
+          CREATE TABLE learning_anchors(course_id TEXT NOT NULL, revision_id TEXT NOT NULL, lesson_id TEXT NOT NULL,
+            block_id TEXT NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY(course_id,revision_id,lesson_id),
+            FOREIGN KEY(course_id,revision_id) REFERENCES learning_revisions(course_id,revision_id));
+          CREATE TABLE learning_resume(singleton INTEGER PRIMARY KEY CHECK(singleton=1), course_id TEXT NOT NULL, revision_id TEXT NOT NULL, lesson_id TEXT NOT NULL);
+          PRAGMA user_version=3;
+        `);
+        db.exec('COMMIT');
+      }catch(error){db.exec('ROLLBACK');throw error;}
     }
     return db;
   }catch(error){db.close();throw error;}
