@@ -1,0 +1,30 @@
+appId: org.praxis.learning
+productName: Praxis
+electronVersion: 46.0.0-alpha.15
+directories:
+  output: release
+files:
+  - dist/**/*
+  - package.json
+  - LICENSE
+asar: true
+npmRebuild: false
+publish: null
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+  signAndEditExecutable: false
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  deleteAppDataOnUninstall: false
+  runAfterFinish: false
+  artifactName: Praxis-${version}-setup-${arch}.${ext}
+linux:
+  target:
+    - target: AppImage
+      arch: [x64]
+  category: Education
+  artifactName: Praxis-${version}-${arch}.${ext}
