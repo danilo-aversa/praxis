@@ -83,3 +83,7 @@ Restore: inspect/validate manifest, integrity, compatibility and available space
 ## Accepted decisions and deferred detail
 
 The maintainer accepted unified local resource library, virtual collections/tags, FTS5 search and permission-aware results, managed/external ownership, shared portable package service and conflict rules, independent official catalog distribution, revision-safe asset lifecycle and separate private backup/restore. Exact schema/format extensions, optional semantic retrieval, catalog distribution details, limits, retention/backup scheduling, reference-material format support and final UX remain to qualify in PD-12/13/14. Official content licensing remains pending. No new implementation, tests, provider or specialist assignment authorized by this proposal.
+
+## Iteration A implementation note
+
+Iteration A local library stores verified immutable .praxis-course archives under managed library/praxis-courses and indexed metadata/attempts separately in SQLite v3. Import uses Janitor staging and a durable publication journal, explicit successor activation and revision-scoped history. Metadata pagination does not eagerly read lessons; missing/corrupt files are not silently replaced. See [v1 contract](iteration-a-format.md). No full export, search expansion, official distribution or full-content backup in this slice.

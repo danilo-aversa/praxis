@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { closeSync,copyFileSync,existsSync,fsyncSync,fstatSync,readSync,lstatSync,mkdirSync,openSync,readFileSync,renameSync,unlinkSync,constants } from 'node:fs';
+import { closeSync,copyFileSync,existsSync,fsyncSync,fstatSync,readSync,lstatSync,mkdirSync,openSync,renameSync,unlinkSync,constants } from 'node:fs';
 import { join } from 'node:path';
-import { randomUUID } from 'node:crypto';
+import { createHash,randomUUID } from 'node:crypto';
 import type { Anchor,Attempt,CourseDetails,CourseSummary,Evidence,ImportResult,Lesson,LessonProgress,LessonRef,Page,Submission,SubmissionResult } from '../../shared/learning.ts';
 import { canonical } from '../storage/config.ts';
 import type { Janitor } from '../storage/janitor.ts';
@@ -17,6 +17,7 @@ function pagination(offset:unknown=0,limit:unknown=30):[number,number]{
 }
 function ref(input:unknown):LessonRef{const o=obj(input,['courseId','revisionId','lessonId']);return {courseId:id(o.courseId),revisionId:id(o.revisionId),lessonId:id(o.lessonId)};}
 function regular(path:string){const s=lstatSync(path);insist(s.isFile()&&!s.isSymbolicLink()&&s.nlink===1,'Unsafe managed course file');return s;}
+function digestFile(path:string,check:()=>void=()=>{}){const fd=openSync(path,'r');try{const initial=fstatSync(fd);insist(initial.isFile()&&initial.size<=zipLimits.archive,'Archive exceeds size bound');const hash=createHash('sha256'),buf=Buffer.alloc(64*1024);let done=0;while(done<initial.size){check();const n=readSync(fd,buf,0,Math.min(buf.length,initial.size-done),done);insist(n>0,'Archive truncated');hash.update(buf.subarray(0,n));done+=n;}insist(fstatSync(fd).size===initial.size,'Archive size changed');return hash.digest('hex');}finally{closeSync(fd);}}
 function syncFile(path:string){const fd=openSync(path,'r+');try{fsyncSync(fd);}finally{closeSync(fd);}}
 function syncDirectory(path:string){if(process.platform==='win32')return;const fd=openSync(path,'r');try{fsyncSync(fd);}finally{closeSync(fd);}}
 export class LearningService{
@@ -31,7 +32,7 @@ export class LearningService{
   }
   private manifest(r:Revision):Manifest{return JSON.parse(r.manifest) as Manifest;}
   private available(r:Revision){try{regular(this.path(r.file_id));return true;}catch{return false;}}
-  private fileDigest(r:Revision){const path=this.path(r.file_id);const stat=regular(path);insist(stat.size<=zipLimits.archive,'Managed archive exceeds size limit');return sha256(readFileSync(path));}
+  private fileDigest(r:Revision){const path=this.path(r.file_id);const stat=regular(path);insist(stat.size<=zipLimits.archive,'Managed archive exceeds size limit');return digestFile(path);}
   private authored(r:Revision,lessonId:string):AuthoredLesson{
     const entry=this.manifest(r).modules.flatMap(m=>m.lessons).find(l=>l.id===lessonId);
     insist(entry,'Lesson not installed');const file=this.path(r.file_id);regular(file);
@@ -99,7 +100,8 @@ export class LearningService{
     return this.getCourse(r.course_id);
   }
   listAttempts(input:unknown,offset?:unknown,limit?:unknown):Page<Attempt>{
-    const r=ref(input),[o,n]=pagination(offset,limit);this.revision(r.courseId,r.revisionId);
+    const r=ref(input),[o,n]=pagination(offset,limit),revision=this.revision(r.courseId,r.revisionId);
+    insist(this.manifest(revision).modules.some(m=>m.lessons.some(l=>l.id===r.lessonId)),'Lesson not installed');
     const rows=this.db.prepare('SELECT result FROM learning_attempts WHERE course_id=? AND revision_id=? AND lesson_id=? ORDER BY rowid DESC LIMIT ? OFFSET ?').all(r.courseId,r.revisionId,r.lessonId,n+1,o);
     return {items:rows.slice(0,n).map(x=>JSON.parse(String(x.result)) as Attempt),nextOffset:rows.length>n?o+n:null};
   }
@@ -184,7 +186,7 @@ export class LearningService{
         this.db.prepare('INSERT INTO learning_imports VALUES(?)').run(fileId);
         try{
           check();copyFileSync(staged,partial,constants.COPYFILE_EXCL);syncFile(partial);
-          insist(sha256(readFileSync(partial))===digest,'Staged copy hash mismatch');
+          insist(digestFile(partial,check)===digest,'Staged copy hash mismatch');
           check();renameSync(partial,final);syncDirectory(dir);
           // Optional internal test seam simulates crash after publication, before DB commit.
           interrupt?.();check();
@@ -196,6 +198,6 @@ export class LearningService{
         }catch(e){if(!interrupt)this.recoverImports();throw e;}
         return {status:latest?'update-available':'imported',course:this.summary(this.revision(m.id,m.revisionId)),diagnostics:[]};
       });
-    }catch(e){return {status:'rejected',diagnostics:[String(e)]};}
+    }catch(e){return {status:String(e).includes('Storage operation cancelled.')?'cancelled':'rejected',diagnostics:[String(e)]};}
   }
 }

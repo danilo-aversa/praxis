@@ -3,7 +3,7 @@ import { Component, lazy, Suspense, useCallback, useEffect, useRef, useState } f
 import type { ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { categories } from '../shared/desktop.ts';
-import type { Anchor, LessonRef } from '../shared/learning.ts';
+import type { Anchor, CourseDetails, LessonRef } from '../shared/learning.ts';
 import type { StorageStatus, StorageConfig, StorageOperation } from '../shared/desktop.ts';
 import { Actions, AppFrame, Button, Content, EmptyState, LoadingState, Notice, PageHeading, Panel, PathDisplay, PathList, usePersistentAppearance } from './ui/index.tsx';
 import type { HomeSnapshot } from './learning/home.tsx';
@@ -35,15 +35,16 @@ function App() {
   const [homeSnapshot,setHomeSnapshot]=useState<HomeSnapshot>();
   const [target,setTarget]=useState<LessonRef|null>(null);
   const [resume,setResume]=useState<Anchor>();
+  const [curriculum,setCurriculum]=useState<CourseDetails>();
   const flushReader=useRef<(()=>Promise<boolean>)|null>(null);
   const registerFlush=useCallback((flush:(()=>Promise<boolean>)|null)=>{flushReader.current=flush;},[]);
-  const openLesson=(ref:LessonRef,anchor?:Anchor)=>{setFailure(null);setResume(anchor);setTarget(ref);setArea('library');};
-  const navigate=async(next:'home'|'settings'|'library')=>{if(gate.current)return;if(flushReader.current&&!await flushReader.current())return;setFailure(null);setTarget(null);setResume(undefined);setArea(next);window.scrollTo(0,0);};
+  const openLesson=(ref:LessonRef,anchor?:Anchor,course?:CourseDetails)=>{setCurriculum(course);setFailure(null);setResume(anchor);setTarget({courseId:ref.courseId,revisionId:ref.revisionId,lessonId:ref.lessonId});setArea('library');};
+  const navigate=async(next:'home'|'settings'|'library')=>{if(gate.current)return;if(flushReader.current&&!await flushReader.current())return;setFailure(null);setTarget(null);setResume(undefined);setCurriculum(undefined);setArea(next);window.scrollTo(0,0);};
   const busy=operation!==null;
   const run:Run=useCallback(async(kind,action)=>{
     if(gate.current)return undefined;
     gate.current=true;setOperation(kind);setFailure(null);
-    try{const result=await action();if(kind==='learning-write'||kind==='learning-import'||kind==='learning-anchor')setHomeSnapshot(undefined);return result;}catch(e){setFailure({operation:kind,message:String(e)});return undefined;}
+    try{const result=await action();if(kind==='learning-write'||kind==='learning-import'||kind==='learning-anchor'||kind==='learning-open')setHomeSnapshot(undefined);return result;}catch(e){setFailure({operation:kind,message:String(e)});return undefined;}
     finally{gate.current=false;setOperation(null);}
   },[]);
   const load=()=>void run('load',async()=>{const s=await window.praxis.getStorage();setStorage(s);setDraft({root:s.root,overrides:{...s.overrides}});});
@@ -82,7 +83,7 @@ function App() {
     storage.pendingRelocation?<><PageHeading title="Relocation scheduled" motif="circuit" focused/><Content focused><Panel title="Destination"><PathDisplay>{storage.pendingRelocation.root}</PathDisplay>{categories.some(c=>storage.overrides[c]!==storage.pendingRelocation!.overrides[c])&&<PathList paths={categories.filter(c=>storage.overrides[c]!==storage.pendingRelocation!.overrides[c]).map(c=>({label:c.charAt(0).toUpperCase()+c.slice(1),path:storage.pendingRelocation!.overrides[c]??'Use data root'}))}/>}<p>Close and reopen Praxis to copy and verify the data. Original files are retained.</p><Actions><Button busy={operation==='cancel'} disabled={busy&&operation!=='cancel'} onClick={cancel}>Cancel relocation</Button></Actions>{errorNotice}</Panel></Content></>:
     storage.restartRequired?<Content><Notice kind="success">{configuredThisSession?'Storage saved. Close and reopen Praxis to use the selected location.':'Relocation verified. Close and reopen Praxis to use the new session location.'}</Notice></Content>:
     !storage.configured?<><PageHeading title="Choose your data directory" description="Courses and projects are stored on this computer." motif="circuit" focused/><Content focused><Panel title={draft.root===storage.defaultRoot?'Recommended location':'Selected location'}><LocationEditor config={draft} onChange={setDraft} operation={operation} run={run} rootActions={<Button variant="primary" disabled={!draft.root||(busy&&operation!=='configure')} busy={operation==='configure'} onClick={configure}>Use this directory</Button>}/>{errorNotice}</Panel></Content></>:
-    area==='home'?<LearningHome data={homeSnapshot} onData={setHomeSnapshot} run={run} onLibrary={()=>void navigate('library')} onResume={anchor=>openLesson(anchor,anchor)} failure={failure?.message}/>:area==='library'?<SettingsBoundary key={target?'reader':'library'}><Suspense fallback={<Content><LoadingState>{target?'Loading Reader…':'Loading Library…'}</LoadingState></Content>}>{target?<ReaderView key={target.courseId+'/'+target.revisionId+'/'+target.lessonId} target={target} initialAnchor={resume} run={run} operation={operation} failure={failure?.message} onLesson={openLesson} onBack={()=>{setFailure(null);setTarget(null);setResume(undefined);window.scrollTo(0,0);}} registerFlush={registerFlush}/>:<LibraryView cancelImport={operation==='learning-import'?cancelAction:null} run={run} operation={operation} failure={failure?.message} onLesson={openLesson}/>}</Suspense></SettingsBoundary>:
+    area==='home'?<LearningHome data={homeSnapshot} onData={setHomeSnapshot} run={run} onLibrary={()=>void navigate('library')} onResume={anchor=>openLesson(anchor,anchor)} failure={failure?.message}/>:area==='library'?<SettingsBoundary key={target?'reader':'library'}><Suspense fallback={<Content><LoadingState>{target?'Loading Reader…':'Loading Library…'}</LoadingState></Content>}>{target?<ReaderView key={target.courseId+'/'+target.revisionId+'/'+target.lessonId} target={target} initialAnchor={resume} curriculum={curriculum} run={run} operation={operation} failure={failure?.message} onLesson={(ref,course)=>openLesson(ref,undefined,course)} onBack={()=>{setFailure(null);setTarget(null);setResume(undefined);setCurriculum(undefined);window.scrollTo(0,0);}} registerFlush={registerFlush}/>:<LibraryView cancelImport={operation==='learning-import'?cancelAction:null} run={run} operation={operation} failure={failure?.message} onLesson={(ref,course)=>openLesson(ref,undefined,course)}/>}</Suspense></SettingsBoundary>:
     <SettingsBoundary key="settings"><Suspense fallback={<Content><LoadingState>Loading settings…</LoadingState></Content>}><SettingsView appearance={appearance} storage={storage} onStorage={setStorage} operation={operation} run={run} failure={failure} cancelInspection={operation==='inspect'?cancelAction:null}/></Suspense></SettingsBoundary>}
   </AppFrame>;
 }

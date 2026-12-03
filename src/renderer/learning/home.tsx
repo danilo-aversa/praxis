@@ -12,7 +12,7 @@ export function LearningHome({data,onData,run,onLibrary,onResume,failure}:{data?
   useEffect(()=>{if(!data)load();},[]);
   return <><PageHeading title="Home"/><Content>
     {!data?(failure?<><Notice kind="error">{failure}</Notice><Actions><Button onClick={load}>Retry</Button></Actions></>:<LoadingState>Loading library…</LoadingState>):
-      data.resume?<Panel title="Continue studying"><p>{data.first?.id===data.resume.courseId?data.first.title:'Resume your last saved lesson.'}</p><Actions><Button variant="primary" onClick={()=>onResume(data.resume!)}>Continue studying</Button><Button onClick={onLibrary}>Library</Button></Actions></Panel>:
+      data.resume?<Panel title="Continue studying"><p>{data.first?.id===data.resume.courseId?data.first.title:'Resume your last saved lesson.'}</p><Actions><Button variant="primary" onClick={()=>onResume(data.resume!)}>Continue studying</Button><Button onClick={onLibrary}>Open library</Button></Actions></Panel>:
       data.first?<Panel title="Your library"><p>{data.first.title}</p><Actions><Button variant="primary" onClick={onLibrary}>Open library</Button></Actions></Panel>:
       <EmptyState><Actions><Button variant="primary" onClick={onLibrary}>Open library</Button></Actions></EmptyState>}
   </Content></>;

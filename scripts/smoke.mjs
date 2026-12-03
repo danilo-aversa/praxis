@@ -77,8 +77,14 @@ try {
   assert.equal((await submit('advanced-task',{'advanced-trace':'choice-3'})).progress.fullCompletion,true);
   await next.evaluate(r=>window.praxis.saveAnchor(r,'code'),ref);
   await pick(long);
-  const longStart=performance.now(),longReceipt=await next.evaluate(()=>window.praxis.importCourse());const longImportMs=performance.now()-longStart;
-  assert.equal(longReceipt.status,'imported');
+  const longStart=performance.now();
+  const longSample=await next.evaluate(async()=>{
+    let settled=false;const pending=window.praxis.importCourse().finally(()=>{settled=true;});let overlap=false;
+    for(let i=0;i<20&&!settled;i++){if((await window.praxis.getStorageOperation())?.kind==='import-course'){overlap=true;break;}}
+    const t=performance.now();await window.praxis.getAppearance();const pingMs=performance.now()-t;
+    return {receipt:await pending,overlap,pingMs};
+  });
+  const longImportMs=performance.now()-longStart;assert.equal(longSample.receipt.status,'imported');
   const longRef={...ref,courseId:'praxis-dev-algorithms-long'};
   const samples={small:[],long:[],list:[]};
   for(let i=0;i<20;i++){
@@ -89,7 +95,8 @@ try {
     const t=performance.now();assert.equal((await next.evaluate(()=>window.praxis.listCourses())).items.length,2);samples.list.push(performance.now()-t);
   }
   const stat=a=>{const s=[...a].sort((a,b)=>a-b);return {n:a.length,p50:s[Math.ceil(a.length*.5)-1],p95:s[Math.ceil(a.length*.95)-1],max:s.at(-1),samples:a};};
-  console.log('PRAXIS_LEARNING_PROFILE '+JSON.stringify({platform:process.platform,packaged:!!env.PRAXIS_EXECUTABLE,scope:'worker+IPC, not Reader rendering; warm repeated operations',importMs,longImportMs,smallBlocks:5,longBlocks:185,small:stat(samples.small),long:stat(samples.long),list:stat(samples.list)}));
+  await new Promise(resolve=>setTimeout(resolve,2500));const wakeStart=performance.now();assert.equal((await next.evaluate(r=>window.praxis.getLesson(r),ref)).progress.fullCompletion,true);const idleWakeLessonMs=performance.now()-wakeStart;
+  console.log('PRAXIS_LEARNING_PROFILE '+JSON.stringify({platform:process.platform,packaged:!!env.PRAXIS_EXECUTABLE,scope:'worker+IPC, not Reader rendering; warm repeated operations',importMs,longImportMs,importPingMs:longSample.pingMs,importOverlapObserved:longSample.overlap,idleWakeLessonMs,smallBlocks:5,longBlocks:185,small:stat(samples.small),long:stat(samples.long),list:stat(samples.list)}));
   const moved=join(dir,'moved');
   await next.evaluate(root=>window.praxis.scheduleRelocation({root,overrides:{}}),moved);
   await app.close();app=undefined;

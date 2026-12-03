@@ -75,6 +75,6 @@ port.on('message',async (message:{id:number;kind:string;args:unknown[];cancel:Sh
       }
     }
     port.postMessage({id,result});
-  }catch(error){port.postMessage({id,error:String(error)});}
+  }catch(error){if(kind==='import-course'&&String(error).includes('Storage operation cancelled.'))port.postMessage({id,result:{status:'cancelled',diagnostics:[String(error)]}});else port.postMessage({id,error:String(error)});}
   finally{running=false;}
 });
