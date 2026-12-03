@@ -46,7 +46,7 @@ try{
    assert.equal(await button('Edit course').count(),0);
    await button('Fork course').click();await page.getByRole('dialog').getByRole('button',{name:'Fork course',exact:true}).click();
    await field('Course title').waitFor();await field('Course title').fill('UI fork recovery');
-   await field('Summary').fill('');
+   await field('Module title').fill('');
    await button('Validate draft').click();await page.getByText('Draft is incomplete or invalid',{exact:true}).waitFor();
    const draft=(await call('listDrafts')).items.find(d=>d.title==='UI fork recovery');assert.ok(draft);
    assert.notEqual(draft.courseId,ids.course);
