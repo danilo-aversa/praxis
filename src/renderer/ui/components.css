@@ -10,7 +10,7 @@
 
 /* Motion is feedback, not a prerequisite for interaction. No layout-affecting transition. */
 .px-activity::before{content:"";position:absolute;z-index:1;inset-block-start:0;inset-inline-start:0;width:3px;height:var(--activity-size);background:var(--accent);pointer-events:none;transform:translateY(0);transition:transform var(--motion-layout) var(--ease-out)}
-.px-activity[data-area=settings]::before{transform:translateY(var(--activity-size))}
+.px-activity[data-area=library]::before{transform:translateY(var(--activity-size))}.px-activity[data-area=settings]::before{transform:translateY(calc(2 * var(--activity-size)))}
 .px-activity .px-button:active:not(:disabled):not([aria-disabled=true]){transform:none}
 .px-busy-slot{width:16px;height:16px;flex:0 0 16px;display:grid;place-items:center}
 .px-disclosure[open]>.px-disclosure-body{animation:px-disclose var(--motion-control) var(--ease-out) both}
