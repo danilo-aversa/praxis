@@ -46,7 +46,7 @@ function Usage({inspection}:{inspection:StorageInspection}){
   const bytes=inspection.categories.reduce((sum,c)=>sum+c.bytes,0);
   const owned=inspection.categories.reduce((sum,c)=>sum+c.ownedBytes,0);
   return <div className="px-storage-detail">
-    <dl className="px-storage-summary"><div><dt>Measured storage</dt><dd>{incomplete?(bytes>0?'≥ '+formatBytes(bytes):'Unknown'):formatBytes(bytes)}</dd></div><div><dt>Registered disposable files</dt><dd>{formatBytes(owned)}</dd></div></dl>
+    <dl className="px-storage-summary"><div><dt>Measured storage</dt><dd>{incomplete?(bytes>0?'≥ '+formatBytes(bytes):'Unknown'):formatBytes(bytes)}</dd></div><div><dt>Registered disposable files</dt><dd>{incomplete?(owned>0?'≥ '+formatBytes(owned):'Unknown'):formatBytes(owned)}</dd></div></dl>
     {incomplete&&<Notice kind="error">Some locations could not be fully measured.</Notice>}
     <Disclosure label="Usage by category"><dl className="px-usage">{inspection.categories.map(c=><div key={c.category}><dt>{titleCase(c.category)}</dt><dd>{c.errors.length?(c.bytes>0?'≥ '+formatBytes(c.bytes):'Unknown'):formatBytes(c.bytes)}{c.errors.length>0&&<small>Incomplete</small>}</dd></div>)}</dl></Disclosure>
     <Errors errors={inspection.categories.flatMap(c=>c.errors.map(e=>titleCase(c.category)+': '+e))} label="Inspection errors"/>
@@ -54,7 +54,7 @@ function Usage({inspection}:{inspection:StorageInspection}){
 }
 
 function CleanupReceipt({receipt}:{receipt:CleanupResult}){
-  return <div className="px-storage-detail"><Notice kind={receipt.errors.length?'error':'success'}>{receipt.errors.length?'Cleanup completed with errors.':'Cleanup completed.'} {receipt.removed} files removed · {formatBytes(receipt.reclaimedBytes)} reclaimed.</Notice><Errors errors={receipt.errors} label="Cleanup errors"/></div>;
+  return <div className="px-storage-detail"><Notice kind={receipt.errors.length?'error':'success'}>{receipt.errors.length?'Cleanup completed with errors.':'Cleanup completed.'} {receipt.removed} {receipt.removed===1?'file':'files'} removed · {formatBytes(receipt.reclaimedBytes)} reclaimed.</Notice><Errors errors={receipt.errors} label="Cleanup errors"/></div>;
 }
 
 export function StorageSettings({storage,onStorage,operation,run,failure}:Shared&{storage:StorageStatus;onStorage:(s:StorageStatus)=>void;failure:Failure|null}){
@@ -84,8 +84,8 @@ export function StorageSettings({storage,onStorage,operation,run,failure}:Shared
     setPolicyError('');setPolicySaved(false);setPreview(null);
     void run('retention',async()=>{applyInspection(await window.praxis.setRetention(category,{maxAgeMs,maxBytes}));setPolicySaved(true);});
   };
-  const previewCleanup=()=>{setPreview(null);setReceipt(null);void run('preview',async()=>{const next=await window.praxis.previewCleanup();setPreview(next);setConfirmClean(next.entries.length>0);});};
-  const clean=()=>{setConfirmClean(false);void run('clean',async()=>{const result=await window.praxis.cleanStorage();setReceipt(result);setPreview(null);setInspection(null);});};
+  const previewCleanup=()=>{setPreview(null);void run('preview',async()=>{const next=await window.praxis.previewCleanup();setPreview(next);setConfirmClean(next.entries.length>0);});};
+  const clean=()=>{setConfirmClean(false);void run('clean',async()=>{const result=await window.praxis.cleanStorage();setReceipt(result);setPreview(null);setInspection(null);setPolicySaved(false);});};
   const createBackup=()=>{setBackup(null);void run('backup',async()=>{setBackup(await window.praxis.backupDatabase());setInspection(null);});};
   const schedule=()=>{if(!draft)return;setConfirmMove(false);void run('relocate',async()=>{onStorage(await window.praxis.scheduleRelocation(draft));setDraft(null);});};
   const totals=preview?disposableCategories.map(c=>({category:c,entries:preview.entries.filter(e=>e.category===c)})).filter(c=>c.entries.length>0):[];
@@ -123,7 +123,7 @@ export function StorageSettings({storage,onStorage,operation,run,failure}:Shared
       {backup&&<><Notice kind="success">Database backup created.</Notice><PathDisplay>{backup}</PathDisplay></>}
     </Panel>
     <ConfirmDialog open={confirmClean} title="Clean eligible files?" confirmLabel="Clean files" onConfirm={clean} onDismiss={()=>setConfirmClean(false)}>
-      {preview&&<div className="px-storage-detail"><p>{preview.entries.length} files · approximately {formatBytes(preview.bytes)}</p><dl className="px-usage">{totals.map(c=><div key={c.category}><dt>{titleCase(c.category)}</dt><dd>{formatBytes(c.entries.reduce((n,e)=>n+e.bytes,0))}</dd></div>)}</dl><p>Eligibility is checked again when cleanup runs. Protected and unknown files are excluded.</p><Errors errors={preview.errors} label="Preview errors"/></div>}
+      {preview&&<div className="px-storage-detail"><p>{preview.entries.length} {preview.entries.length===1?'file':'files'} · approximately {formatBytes(preview.bytes)}</p><dl className="px-usage">{totals.map(c=><div key={c.category}><dt>{titleCase(c.category)}</dt><dd>{formatBytes(c.entries.reduce((n,e)=>n+e.bytes,0))}</dd></div>)}</dl><p>Eligibility is checked again when cleanup runs. Protected and unknown files are excluded.</p><Errors errors={preview.errors} label="Preview errors"/></div>}
     </ConfirmDialog>
     <ConfirmDialog open={confirmMove} title="Schedule relocation?" confirmLabel="Schedule" onConfirm={schedule} onDismiss={()=>setConfirmMove(false)}>
       {draft&&<div className="px-storage-detail"><PathDisplay>{draft.root}</PathDisplay>{categories.some(c=>draft.overrides[c]!==storage.overrides[c])&&<dl className="px-usage">{categories.filter(c=>draft.overrides[c]!==storage.overrides[c]).map(c=><div key={c}><dt>{titleCase(c)}</dt><dd>{draft.overrides[c]??'Use data root'}</dd></div>)}</dl>}<p>Praxis will copy and verify changed locations on the next launch. Original files are retained.</p></div>}
