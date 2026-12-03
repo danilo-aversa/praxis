@@ -37,7 +37,7 @@
 .px-diagram-scroll:focus-visible{outline:var(--focus-width) solid var(--accent);outline-offset:var(--focus-offset)}
 /* Browser-managed rendering of expensive offscreen visuals; DOM anchors and
    text remain available, and local overflow never propagates to the page. */
-.px-study-block:has(.px-code-example),.px-study-block:has(.px-study-diagram){content-visibility:auto;contain-intrinsic-block-size:auto 180px}
+/* These native v1 blocks are bounded and lightweight; keep their true layout at every text scale. */
 
 .px-study-stack[hidden]{display:none}
 

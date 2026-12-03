@@ -13,7 +13,7 @@ import type { Failure, Operation, Run } from './storage-location.tsx';
 
 const SettingsView=lazy(()=>import('./storage.tsx'));
 const LibraryView=lazy(()=>import('./learning/library.tsx'));
-const ReaderView=lazy(()=>import('./learning/reader.tsx'));
+type ReaderComponent=typeof import('./learning/reader.tsx').default;
 class SettingsBoundary extends Component<{children:ReactNode},{failed:boolean}> {
   state={failed:false};
   static getDerivedStateFromError(){return {failed:true};}
@@ -34,11 +34,14 @@ function App() {
   const [area,setArea]=useState<'home'|'settings'|'library'>('home');
   const [homeSnapshot,setHomeSnapshot]=useState<HomeSnapshot>();
   const [target,setTarget]=useState<LessonRef|null>(null);
+  const [ReaderView,setReaderView]=useState<ReaderComponent>();
+  const [readerModuleError,setReaderModuleError]=useState('');
+  const loadReaderModule=()=>{setReaderModuleError('');void import('./learning/reader.tsx').then(module=>setReaderView(()=>module.default),error=>setReaderModuleError(String(error)));};
   const [resume,setResume]=useState<Anchor>();
   const [curriculum,setCurriculum]=useState<CourseDetails>();
   const flushReader=useRef<(()=>Promise<boolean>)|null>(null);
   const registerFlush=useCallback((flush:(()=>Promise<boolean>)|null)=>{flushReader.current=flush;},[]);
-  const openLesson=(ref:LessonRef,anchor?:Anchor,course?:CourseDetails)=>{setCurriculum(course);setFailure(null);setResume(anchor);setTarget({courseId:ref.courseId,revisionId:ref.revisionId,lessonId:ref.lessonId});setArea('library');};
+  const openLesson=(ref:LessonRef,anchor?:Anchor,course?:CourseDetails)=>{setCurriculum(course);setFailure(null);setResume(anchor);setTarget({courseId:ref.courseId,revisionId:ref.revisionId,lessonId:ref.lessonId});setArea('library');if(!ReaderView)loadReaderModule();};
   const navigate=async(next:'home'|'settings'|'library')=>{if(gate.current)return;if(flushReader.current&&!await flushReader.current())return;setFailure(null);setTarget(null);setResume(undefined);setCurriculum(undefined);setArea(next);window.scrollTo(0,0);};
   const busy=operation!==null;
   const run:Run=useCallback(async(kind,action)=>{
@@ -83,7 +86,7 @@ function App() {
     storage.pendingRelocation?<><PageHeading title="Relocation scheduled" motif="circuit" focused/><Content focused><Panel title="Destination"><PathDisplay>{storage.pendingRelocation.root}</PathDisplay>{categories.some(c=>storage.overrides[c]!==storage.pendingRelocation!.overrides[c])&&<PathList paths={categories.filter(c=>storage.overrides[c]!==storage.pendingRelocation!.overrides[c]).map(c=>({label:c.charAt(0).toUpperCase()+c.slice(1),path:storage.pendingRelocation!.overrides[c]??'Use data root'}))}/>}<p>Close and reopen Praxis to copy and verify the data. Original files are retained.</p><Actions><Button busy={operation==='cancel'} disabled={busy&&operation!=='cancel'} onClick={cancel}>Cancel relocation</Button></Actions>{errorNotice}</Panel></Content></>:
     storage.restartRequired?<Content><Notice kind="success">{configuredThisSession?'Storage saved. Close and reopen Praxis to use the selected location.':'Relocation verified. Close and reopen Praxis to use the new session location.'}</Notice></Content>:
     !storage.configured?<><PageHeading title="Choose your data directory" description="Courses and projects are stored on this computer." motif="circuit" focused/><Content focused><Panel title={draft.root===storage.defaultRoot?'Recommended location':'Selected location'}><LocationEditor config={draft} onChange={setDraft} operation={operation} run={run} rootActions={<Button variant="primary" disabled={!draft.root||(busy&&operation!=='configure')} busy={operation==='configure'} onClick={configure}>Use this directory</Button>}/>{errorNotice}</Panel></Content></>:
-    area==='home'?<LearningHome data={homeSnapshot} onData={setHomeSnapshot} run={run} onLibrary={()=>void navigate('library')} onResume={anchor=>openLesson(anchor,anchor)} failure={failure?.message}/>:area==='library'?<SettingsBoundary key={target?'reader':'library'}><Suspense fallback={<Content><LoadingState>{target?'Loading Reader…':'Loading Library…'}</LoadingState></Content>}>{target?<ReaderView key={target.courseId+'/'+target.revisionId+'/'+target.lessonId} target={target} initialAnchor={resume} curriculum={curriculum} run={run} operation={operation} failure={failure?.message} onLesson={(ref,course)=>openLesson(ref,undefined,course)} onBack={()=>{setFailure(null);setTarget(null);setResume(undefined);setCurriculum(undefined);window.scrollTo(0,0);}} registerFlush={registerFlush}/>:<LibraryView cancelImport={operation==='learning-import'?cancelAction:null} run={run} operation={operation} failure={failure?.message} onLesson={(ref,course)=>openLesson(ref,undefined,course)}/>}</Suspense></SettingsBoundary>:
+    area==='home'?<LearningHome data={homeSnapshot} onData={setHomeSnapshot} run={run} onLibrary={()=>void navigate('library')} onResume={anchor=>openLesson(anchor,anchor)} failure={failure?.message}/>:area==='library'?<SettingsBoundary key={target?'reader':'library'}><Suspense fallback={<Content><LoadingState>{target?'Loading Reader…':'Loading Library…'}</LoadingState></Content>}>{target?(ReaderView?<ReaderView key={target.courseId+'/'+target.revisionId+'/'+target.lessonId} target={target} initialAnchor={resume} curriculum={curriculum} run={run} operation={operation} failure={failure?.message} onLesson={(ref,course)=>openLesson(ref,undefined,course)} onBack={()=>{setFailure(null);setTarget(null);setResume(undefined);setCurriculum(undefined);window.scrollTo(0,0);}} registerFlush={registerFlush}/>:<Content stationary>{readerModuleError?<><Notice kind="error">Reader could not load: {readerModuleError}</Notice><Actions><Button onClick={loadReaderModule}>Retry</Button><Button onClick={()=>void navigate('library')}>Back to library</Button></Actions></>:<LoadingState>Loading Reader…</LoadingState>}</Content>):<LibraryView cancelImport={operation==='learning-import'?cancelAction:null} run={run} operation={operation} failure={failure?.message} onLesson={(ref,course)=>openLesson(ref,undefined,course)}/>}</Suspense></SettingsBoundary>:
     <SettingsBoundary key="settings"><Suspense fallback={<Content><LoadingState>Loading settings…</LoadingState></Content>}><SettingsView appearance={appearance} storage={storage} onStorage={setStorage} operation={operation} run={run} failure={failure} cancelInspection={operation==='inspect'?cancelAction:null}/></Suspense></SettingsBoundary>}
   </AppFrame>;
 }
