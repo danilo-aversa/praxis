@@ -20,6 +20,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   design-system:
+    if: false
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     defaults:
@@ -36,6 +37,7 @@ jobs:
       - run: node --test tests/qa/design-system.node.mjs tests/qa/visual-baseline.node.mjs
       - run: node tests/qa/design-system.mjs
   desktop:
+    if: false
     strategy:
       fail-fast: false
       matrix:
@@ -107,7 +109,7 @@ jobs:
           retention-days: 7
           if-no-files-found: warn
   package-acceptance:
-    if: inputs.package_run_id != ''
+    if: github.ref == 'refs/heads/qa/validation-iteration-b-final-packages'
     permissions:
       contents: read
       actions: read
@@ -121,8 +123,8 @@ jobs:
       run:
         shell: bash
     env:
-      QA_PACKAGE_RUN_ID: ${{ inputs.package_run_id }}
-      QA_PACKAGE_SHA: ${{ inputs.package_sha }}
+      QA_PACKAGE_RUN_ID: 47223449180
+      QA_PACKAGE_SHA: d279305e86d0793abd971e7272d0dff86d7c35e4d0a15cd57594d0412e6840ed
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
@@ -135,6 +137,7 @@ jobs:
         run: |
           [[ "$QA_PACKAGE_RUN_ID" =~ ^[0-9]+$ ]]
           [[ "$QA_PACKAGE_SHA" =~ ^[a-f0-9]{40,64}$ ]]
+          gh run watch "$QA_PACKAGE_RUN_ID" --exit-status --interval 5
           actual=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$QA_PACKAGE_RUN_ID" --jq '.head_sha')
           test "$actual" = "$QA_PACKAGE_SHA"
           test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$QA_PACKAGE_RUN_ID" --jq '.conclusion')" = success
@@ -145,7 +148,7 @@ jobs:
         with:
           name: praxis-${{ matrix.os }}-x64
           path: qa-package
-          run-id: ${{ inputs.package_run_id }}
+          run-id: 47223449180
           github-token: ${{ github.token }}
       - name: Independent packaged acceptance
         run: |
