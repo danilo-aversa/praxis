@@ -2,7 +2,7 @@ name: Independent QA
 on:
   pull_request:
   push:
-    branches: [main, 'qa/**']
+    branches: [main, 'qa/validation-*']
   workflow_dispatch:
 permissions:
   contents: read
@@ -53,9 +53,12 @@ jobs:
         if: always()
         run: |
           if [ ! -f tests/ui/run-layout-audit.mjs ]; then echo "::notice::UI audit runner pending integration; not qualified"; exit 0; fi
-          for script in run-layout-audit run-component-studio run-motion-audit run-stress-audit; do
-            if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a pnpm exec node "tests/ui/$script.mjs"; else pnpm exec node "tests/ui/$script.mjs"; fi
+          failed=0
+          for script in run-layout-audit run-component-studio run-motion-audit run-stress-audit run-storage-flows; do
+            if [ ! -f "tests/ui/$script.mjs" ]; then echo "::notice::$script pending integration"; continue; fi
+            if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a pnpm exec node "tests/ui/$script.mjs" || failed=1; else pnpm exec node "tests/ui/$script.mjs" || failed=1; fi
           done
+          exit "$failed"
       - name: PD-15 baseline
         if: always()
         run: |

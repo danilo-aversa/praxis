@@ -55,7 +55,13 @@ try{
     }
     await route('Settings',settings);
     // Input scenario uses an actual editable field when exposed by the UI.
-    const field=page.getByRole('spinbutton').first();
+    const inspect=page.getByRole('button',{name:'Inspect storage',exact:true});
+    if(await inspect.count()){
+      await inspect.click();await page.getByText('Measured storage',{exact:true}).waitFor();
+      const disclosure=page.getByText('Retention policies',{exact:true});
+      if(await disclosure.count())await disclosure.click();
+    }
+    const field=page.getByRole('spinbutton',{name:'Maximum age (days)',exact:true});
     if(await field.count()){
       const initial=await field.inputValue();for(let i=0;i<20;i++)report.samples.input.push(await feedback(field,String(i+1)));
       await field.fill(initial);
@@ -73,13 +79,35 @@ try{
     });
     assert.ok(result.categories>0);report.samples.storage.push(result.duration);report.samples.concurrentInput.push({ticks:result.ticks,maxGapMs:result.maxGap,durationMs:result.duration});
   }
+  if(hasRoutes){
+    await route('Settings',page.getByRole('heading',{name:'Settings',exact:true}));
+    const inspect=page.getByRole('button',{name:'Inspect storage',exact:true});
+    if(await inspect.count()){
+      await inspect.click();await page.getByText('Measured storage',{exact:true}).waitFor();
+      const disclosure=page.getByText('Retention policies',{exact:true});
+      if(await disclosure.count())await disclosure.click();
+    }
+    const field=page.getByRole('spinbutton',{name:'Maximum age (days)',exact:true});
+    if(await field.count()){
+      const initial=await field.inputValue();
+      report.samples.concurrentUiInput=[];
+      for(let i=0;i<20;i++){
+        const pending=page.evaluate(()=>window.praxis.inspectStorage());
+        const duration=await feedback(field,String(i+1));
+        await pending;
+        report.samples.concurrentUiInput.push(duration);
+      }
+      await field.fill(initial);
+    }
+    await route('Home',page.getByRole('heading',{name:'Your library is empty',exact:true}));
+  }
   await rm(scan,{recursive:true});
   await sleep(5000);await metrics(); // prime Electron CPU counters
   for(let i=0;i<12;i++){await sleep(5000);report.samples.idle.push(await metrics());}
   report.offline={rendererNetworkBlocked:true,observedHttpRequests:requests,scope:'Chromium renderer context only; not OS disconnect or main-process network proof'};
   assert.deepEqual(requests,[]);
-  report.summary={startup:summary(report.samples.startup),navigation:summary(report.samples.navigation),input:summary(report.samples.input),storage:summary(report.samples.storage),idleCpuRaw:summary(report.samples.idle.map(x=>x.cpuRawSumPercent)),idleWorkingSetKiB:summary(report.samples.idle.map(x=>x.workingSetKiB)),idlePssKiB:summary(report.samples.idle.map(x=>x.pssKiB).filter(Number.isFinite)),idlePrivateBytesKiB:summary(report.samples.idle.map(x=>x.privateBytesKiB).filter(Number.isFinite))};
-  report.unavailable.push('OS-cold boot, physical battery/low-end GPU, machine-normalized CPU, Windows private resident footprint, background input with real user action (timer heartbeat is diagnostic only); uncalibrated numerical gates');
+  report.summary={startup:summary(report.samples.startup),navigation:summary(report.samples.navigation),input:summary(report.samples.input),storage:summary(report.samples.storage),concurrentUiInput:summary(report.samples.concurrentUiInput??[]),idleCpuRaw:summary(report.samples.idle.map(x=>x.cpuRawSumPercent)),idleWorkingSetKiB:summary(report.samples.idle.map(x=>x.workingSetKiB)),idlePssKiB:summary(report.samples.idle.map(x=>x.pssKiB).filter(Number.isFinite)),idlePrivateBytesKiB:summary(report.samples.idle.map(x=>x.privateBytesKiB).filter(Number.isFinite))};
+  report.unavailable.push('OS-cold boot, physical battery/low-end GPU, machine-normalized CPU, Windows private resident footprint, true overlapping background work (concurrent automation dispatch does not prove overlap); uncalibrated numerical gates');
   console.log('PRAXIS_PD15_BASELINE '+JSON.stringify(report.summary));
 }catch(error){report.errors.push(String(error));throw error;}
 finally{try{await writeFile(join(output,'baseline.json'),JSON.stringify(report,null,2));await close();}finally{await rm(dir,{recursive:true,force:true});}}
