@@ -17,7 +17,8 @@ export class SearchService{
     for(const term of new Set(terms.map(normalized).filter(Boolean)))insert.run(term,loc,scope);
   }
   private index(scope:string,check:()=>void){
-    tx(this.db,()=>{
+    this.db.exec('SAVEPOINT content_scope');
+    try{
       this.clear(scope);
       const sep=scope.indexOf(':'),kind=scope.slice(0,sep),cid=scope.slice(sep+1);
       if(kind==='concept'){
@@ -44,7 +45,8 @@ export class SearchService{
         }
       }else throw Error('Invalid index scope');
       this.db.prepare('DELETE FROM content_index_pending WHERE scope=?').run(scope);
-    });
+      this.db.exec('RELEASE content_scope');
+    }catch(error){this.db.exec('ROLLBACK TO content_scope; RELEASE content_scope');throw error;}
   }
   refresh(scope:string,check:()=>void=()=>{}):string|null{
     if(!this.db.prepare('SELECT 1 FROM content_index_pending WHERE scope=?').get(scope))return null;
@@ -66,7 +68,7 @@ export class SearchService{
     let indexed=0;const errors:string[]=[];let last='';
     while(true){
       check();const rows=this.db.prepare('SELECT scope FROM content_index_pending WHERE scope>? ORDER BY scope LIMIT 32').all(last);if(!rows.length)break;
-      for(const row of rows){check();last=String(row.scope);const error=this.refresh(last,check);if(error)errors.push(last+': '+error);else indexed++;}
+      tx(this.db,()=>{for(const row of rows){check();last=String(row.scope);const error=this.refresh(last,check);if(error){if(errors.length<100)errors.push(last+': '+error);}else indexed++;}});
     }
     return {indexed,errors:errors.slice(0,100)};
   }

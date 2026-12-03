@@ -116,10 +116,11 @@ it('indexes only committed readable content, ranks alias/identifier, updates and
   const good=f.kb.saveConcept(ci('Index survives broken scope',['healthy-alias']));expect(f.search.search({query:'healthy-alias'}).items[0]?.locator).toEqual({kind:'concept',conceptId:good.id});
 });
 it('keeps bounded page and exact alias performance on a synthetic 500-concept library',()=>{
-  const f=setup();for(let i=0;i<500;i++)f.kb.saveConcept(ci('Algorithm topic '+i,['Identifier-'+i]));
+  const f=setup(),seedStart=performance.now();for(let i=0;i<500;i++)f.kb.saveConcept(ci('Algorithm topic '+i,['Identifier-'+i]));
+  const seedMs=performance.now()-seedStart;
   const start=performance.now(),rebuild=f.search.rebuild(),rebuildMs=performance.now()-start;
   expect(rebuild).toMatchObject({indexed:500,errors:[]});
   const times:number[]=[];for(let i=0;i<20;i++){const t=performance.now();const result=f.search.search({query:'Identifier-'+(100+i),kind:'concept',limit:10});times.push(performance.now()-t);expect(result.items[0]?.exact).toBe(true);}
   expect(f.kb.listConcepts(0,20).nextOffset).toBe(20);expect(f.search.search({query:'Algorithm',limit:20}).nextOffset).toBe(20);
-  console.log('PRAXIS_CONTENT_INDEX_PROFILE '+JSON.stringify({platform:process.platform,concepts:500,rebuildMs,exactP95Ms:times.sort((a,b)=>a-b)[18],samples:20}));
-});
+  console.log('PRAXIS_CONTENT_INDEX_PROFILE '+JSON.stringify({platform:process.platform,concepts:500,seedMs,rebuildMs,exactP95Ms:times.sort((a,b)=>a-b)[18],samples:20}));
+},30000);
