@@ -61,12 +61,12 @@ try {
     do{const t=await frame();capture(t,'final-home');}while(performance.now()<until);
     return {frames,baseline,focus:document.activeElement?.getAttribute('aria-label'),selected:nav.dataset.area,final:y(),indicatorSize:buttons[0].getBoundingClientRect().height};
   });
+  const intervals=motion.frames.slice(1).map((f,i)=>f.t-motion.frames[i].t).filter(n=>n>=0);
+  report.routes.push({...motion,frameIntervalsMs:intervals,medianIntervalMs:intervals.sort((a,b)=>a-b)[Math.floor(intervals.length/2)]});
   assert.equal(motion.selected,'home');assert.equal(motion.focus,'Home');assert.ok(Math.abs(motion.final)<=1);
   assert.ok(motion.frames.some(f=>f.position>1&&f.position<motion.indicatorSize-1),'no intermediate indicator position observed');
   assert.ok(motion.frames.some(f=>f.route==='settings'&&f.active==='Settings'),'no immediate semantic selection');
-  for(const f of motion.frames)for(let i=0;i<f.geometry.length;i++)for(let j=0;j<4;j++)assert.ok(Math.abs(f.geometry[i][j]-motion.baseline[i][j])<=1,'shell geometry drift');
-  const intervals=motion.frames.slice(1).map((f,i)=>f.t-motion.frames[i].t).filter(n=>n>=0);
-  report.routes.push({...motion,frameIntervalsMs:intervals,medianIntervalMs:intervals.sort((a,b)=>a-b)[Math.floor(intervals.length/2)]});
+  for(const f of motion.frames)for(let i=0;i<f.geometry.length;i++)for(let j=0;j<4;j++)assert.ok(Math.abs(f.geometry[i][j]-motion.baseline[i][j])<=1,'shell geometry drift '+JSON.stringify({phase:f.phase,geometry:f.geometry[i],baseline:motion.baseline[i]}));
   sameBox(before,await box(heading),'header moved');sameBox(homeBefore,await box(home),'home control moved');sameBox(settingsBefore,await box(settings),'settings control moved');
   await screenshot(page,'route-final-home');
   // Change reduced-motion preference while navigation is active.
