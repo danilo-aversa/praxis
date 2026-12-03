@@ -1,11 +1,19 @@
 /// <reference types="vite/client" />
-import { useEffect, useRef, useState } from 'react';
+import { Component, lazy, Suspense, useEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { categories } from '../shared/desktop.ts';
 import type { StorageStatus, StorageConfig, StorageOperation } from '../shared/desktop.ts';
-import { Actions, AppFrame, AppearanceControls, Button, Content, EmptyState, LoadingState, Notice, PageHeading, Panel, PathDisplay, PathList, usePersistentAppearance } from './ui/index.tsx';
-import { LocationEditor, StorageSettings } from './storage.tsx';
-import type { Failure, Operation, Run } from './storage.tsx';
+import { Actions, AppFrame, Button, Content, EmptyState, LoadingState, Notice, PageHeading, Panel, PathDisplay, PathList, usePersistentAppearance } from './ui/index.tsx';
+import { LocationEditor } from './storage-location.tsx';
+import type { Failure, Operation, Run } from './storage-location.tsx';
+
+const SettingsView=lazy(()=>import('./storage.tsx'));
+class SettingsBoundary extends Component<{children:ReactNode},{failed:boolean}> {
+  state={failed:false};
+  static getDerivedStateFromError(){return {failed:true};}
+  render(){return this.state.failed?<Content><Notice kind="error">Settings could not load. Close and reopen Praxis.</Notice></Content>:this.props.children;}
+}
 
 function App() {
   const appearance=usePersistentAppearance();
@@ -32,9 +40,18 @@ function App() {
     setActiveStorage(null);setCancelRequested(false);setCancelError('');
     if(operation!=='load'&&operation!=='inspect')return;
     let active=true;
-    const poll=()=>void window.praxis.getStorageOperation().then(s=>{if(active)setActiveStorage(s);}).catch(()=>{});
-    poll();const timer=setInterval(poll,250);
-    return ()=>{active=false;clearInterval(timer);};
+    let timer:ReturnType<typeof setTimeout>;
+    // Short, healthy startup needs no status IPC. Never overlap requests;
+    // a slow status read must finish before the next one is scheduled.
+    const poll=async()=>{
+      try{
+        const next=await window.praxis.getStorageOperation();
+        if(active)setActiveStorage(prev=>prev?.kind===next?.kind&&prev?.startedAt===next?.startedAt&&prev?.cancellable===next?.cancellable?prev:next);
+      }catch{/* the actual service request owns its error receipt */}
+      finally{if(active)timer=setTimeout(poll,250);}
+    };
+    timer=setTimeout(poll,250);
+    return ()=>{active=false;clearTimeout(timer);};
   },[operation]);
   const cancelOperation=async()=>{
     if(cancelRequested)return;
@@ -54,7 +71,7 @@ function App() {
     storage.restartRequired?<Content><Notice kind="success">{configuredThisSession?'Storage saved. Close and reopen Praxis to use the selected location.':'Relocation verified. Close and reopen Praxis to use the new session location.'}</Notice></Content>:
     !storage.configured?<><PageHeading title="Choose your data directory" description="Courses and projects are stored on this computer." motif="circuit" focused/><Content focused><Panel title={draft.root===storage.defaultRoot?'Recommended location':'Selected location'}><LocationEditor config={draft} onChange={setDraft} operation={operation} run={run} rootActions={<Button variant="primary" disabled={!draft.root||(busy&&operation!=='configure')} busy={operation==='configure'} onClick={configure}>Use this directory</Button>}/>{errorNotice}</Panel></Content></>:
     area==='home'?<><PageHeading title="Home"/><Content key="home"><EmptyState/></Content></>:
-    <><PageHeading title="Settings" motif="grid"/><Content key="settings"><Panel title="Appearance"><AppearanceControls appearance={appearance} extended/>{appearance.saving&&<LoadingState>Saving appearance…</LoadingState>}{appearance.error&&<Notice kind="error">{appearance.error}</Notice>}</Panel><StorageSettings storage={storage} onStorage={setStorage} operation={operation} run={run} failure={failure} cancelInspection={operation==='inspect'?cancelAction:null}/></Content></>}
+    <SettingsBoundary><Suspense fallback={<Content><LoadingState>Loading settings…</LoadingState></Content>}><SettingsView appearance={appearance} storage={storage} onStorage={setStorage} operation={operation} run={run} failure={failure} cancelInspection={operation==='inspect'?cancelAction:null}/></Suspense></SettingsBoundary>}
   </AppFrame>;
 }
 createRoot(document.getElementById('root')!).render(<App/>);

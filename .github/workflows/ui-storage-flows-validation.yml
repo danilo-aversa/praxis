@@ -50,6 +50,14 @@ jobs:
         run: node tests/ui/run-storage-flows.mjs
       - if: ${{ !cancelled() && steps.build.conclusion == 'success' && runner.os == 'Linux' }}
         run: xvfb-run -a -s "-screen 0 1920x1080x24" node tests/ui/run-storage-flows.mjs
+      - name: Existing independent lifecycle acceptance
+        if: ${{ !cancelled() && steps.build.conclusion == 'success' }}
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a -s "-screen 0 1920x1080x24" node tests/qa/desktop-acceptance.mjs; else node tests/qa/desktop-acceptance.mjs; fi
+      - name: Existing PD-15 baseline
+        if: ${{ !cancelled() && steps.build.conclusion == 'success' }}
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a -s "-screen 0 1920x1080x24" node tests/qa/performance.mjs; else node tests/qa/performance.mjs; fi
       - name: Prepare offline visual review packet
         if: ${{ !cancelled() && steps.build.conclusion == 'success' }}
         run: node tests/ui/visual-critic.mjs prepare qa-output --revision ${{ github.sha }} --platform "$RUNNER_OS"
