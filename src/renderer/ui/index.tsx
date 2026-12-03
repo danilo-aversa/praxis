@@ -1,0 +1,57 @@
+import { useEffect, useState } from 'react';
+import type { ButtonHTMLAttributes, ReactNode, SelectHTMLAttributes } from 'react';
+import './tokens.css';
+import './components.css';
+
+export const themeNames = ['Spectrum', 'Blueprint', 'Botanical', 'Graphite', 'Aurora'] as const;
+export type ThemeName = typeof themeNames[number];
+export type ThemeMode = 'system' | 'light' | 'dark';
+export function useAppearance() {
+  const [theme, setTheme] = useState<ThemeName>('Spectrum');
+  const [mode, setMode] = useState<ThemeMode>('system');
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    document.documentElement.dataset.mode = mode;
+  }, [theme, mode]);
+  return { theme, setTheme, mode, setMode };
+}
+export function Button({ variant = 'secondary', className = '', type = 'button', ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'secondary' | 'quiet' }) {
+  return <button type={type} className={'px-button px-button--' + variant + ' ' + className} {...props}/>;
+}
+export function Select({ label, children, ...props }: SelectHTMLAttributes<HTMLSelectElement> & { label: string }) {
+  return <label className="px-field"><span>{label}</span><select {...props}>{children}</select></label>;
+}
+export function AppearanceControls({ appearance }: { appearance: ReturnType<typeof useAppearance> }) {
+  return <div className="px-fields">
+    <Select label="Theme" value={appearance.theme} onChange={e => appearance.setTheme(e.currentTarget.value as ThemeName)}>{themeNames.map(name => <option key={name}>{name}</option>)}</Select>
+    <Select label="Color mode" value={appearance.mode} onChange={e => appearance.setMode(e.currentTarget.value as ThemeMode)}><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></Select>
+  </div>;
+}
+export function Icon({ name }: { name: 'home' | 'settings' | 'folder' }) {
+  return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+    {name === 'home' ? <path d="M3 10.5 12 3l9 7.5V21h-6v-7H9v7H3z"/> : name === 'folder' ? <path d="M3 6h7l2 3h9v12H3z"/> : <><path d="M4 6h16M4 12h16M4 18h16"/><path d="M8 3v6m8 0v6m-6 0v6"/></>}
+  </svg>;
+}
+export function AppFrame({ area, onNavigate, children }: { area?: 'home' | 'settings'; onNavigate?: (area: 'home' | 'settings') => void; children: ReactNode }) {
+  return <div className="px-frame"><header className="px-header"><span className="px-mark" aria-hidden="true">P</span><h1>Praxis</h1><span className="px-header-meta">Understand. Experiment. Build.</span></header>
+    <div className="px-workspace">{area && onNavigate && <nav aria-label="Main navigation" className="px-activity">
+      <Button variant="quiet" title="Home" aria-label="Home" aria-current={area === 'home' ? 'page' : undefined} onClick={() => onNavigate('home')}><Icon name="home"/></Button>
+      <Button variant="quiet" title="Settings" aria-label="Settings" aria-current={area === 'settings' ? 'page' : undefined} onClick={() => onNavigate('settings')}><Icon name="settings"/></Button>
+    </nav>}<main className="px-main">{children}</main></div></div>;
+}
+export function PageHeading({ title, eyebrow, description, motif = 'dots' }: { title: string; eyebrow?: string; description?: string; motif?: 'dots' | 'grid' | 'circuit' }) {
+  return <header className="px-page-heading"><div className={'px-motif px-motif--' + motif} aria-hidden="true"/>{eyebrow && <p className="px-eyebrow">{eyebrow}</p>}<h2>{title}</h2>{description && <p>{description}</p>}</header>;
+}
+export function Panel({ title, children }: { title?: string; children: ReactNode }) {
+  return <section className="px-panel">{title && <h3>{title}</h3>}{children}</section>;
+}
+export function Notice({ kind = 'info', children }: { kind?: 'info' | 'error' | 'success'; children: ReactNode }) {
+  return <div className={'px-notice px-notice--' + kind} role={kind === 'error' ? 'alert' : 'status'}>{children}</div>;
+}
+export function PathDisplay({ children }: { children: string }) { return <code className="px-path">{children}</code>; }
+export function Actions({ children }: { children: ReactNode }) { return <div className="px-actions">{children}</div>; }
+export function EmptyState({ children }: { children: ReactNode }) { return <section className="px-empty"><Icon name="folder"/><h2>Your library is empty</h2>{children}</section>; }
+export function Content({ children }: { children: ReactNode }) { return <div className="px-content">{children}</div>; }
+export function PathList({ paths }: { paths: Array<{ label: string; path: string; overridden?: boolean }> }) {
+  return <dl className="px-path-list">{paths.map(item => <div key={item.label}><dt>{item.label}{item.overridden && <span> · Override</span>}</dt><dd><PathDisplay>{item.path}</PathDisplay></dd></div>)}</dl>;
+}

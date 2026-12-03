@@ -1,11 +1,14 @@
 # 04 — Testing & QA
 
-Updated: 2026-12-03. Status: not started; role launch pending.
-Active milestone: [Foundation #1](https://github.com/danilo-aversa/praxis/issues/1).
-Mandate: [Testing & QA](../core/workflow.md#04--testing--qa). Read [storage acceptance tests](../features/storage-management.md#foundation-acceptance-tests), [ADR-004](../decisions/ADR-004-hosted-ci.md) and [ADR-008](../decisions/ADR-008-distribution-and-updates.md).
+Updated: 2026-12-03. Status: independent scaffold acceptance passed on Windows/Linux; design gate correctly blocks provisional renderer.
+Milestone: [Foundation #1](https://github.com/danilo-aversa/praxis/issues/1). Active task: [QA #5](https://github.com/danilo-aversa/praxis/issues/5) reopened for cycle 2.
 
-Initial scope: prepare independent Windows/Linux acceptance coverage for actual app launch, custom directories, restart/relocation, Janitor ownership/limits/interruption, SQLite integrity and packaged behavior. Prepare fixtures/test design before scaffold; implement automated tests and run them when executable environment exists. Coordinate shared test/CI configuration with Development and visual tests with UI/UX.
+## Current handoff
+- #7 and #8 integrated. Original main CI [47125134802](https://github.com/danilo-aversa/praxis/actions/runs/47125134802) failed Linux Vitest discovery of node:test fixture.
+- [PR #11](https://github.com/danilo-aversa/praxis/pull/11), branch `qa/foundation-compliance`, base `a6019663`, tested candidate `68029b754c4b`, unmerged. Fixed discovery via separate runner/wrapper; explicit dev dependency install and pnpm execution resolved Windows Playwright import failure.
+- [Foundation CI 47127058801](https://github.com/danilo-aversa/praxis/actions/runs/47127058801) Windows/Linux PASS (test, build, smoke). [Independent QA 47127042874](https://github.com/danilo-aversa/praxis/actions/runs/47127042874) desktop jobs PASS both OSes: 5/5 filesystem fixture tests, real Electron first-run, invalid/colliding paths, four overrides/restarts, runtime directories, disk SQLite/FTS5 probe, keyboard focus, layout at 800x600 and 1100x760. Linux detailed stdout confirmed; Windows acceptance step metadata confirmed; Windows stdout limited.
+- Design AST gate fixtures 5/5 PASS; actual gate FAIL (two raw buttons in src/renderer/main.tsx:20–21), intended blocking result, notified #4. No exceptions. Diagnostic screenshot upload steps succeeded; Linux artifact confirmed in run, not approved baseline.
+- Instructions: `tests/qa/README.md` in PR #11. Separate QA workflow avoids editing shared ci.yml or package scripts; coordinate final CI arrangement with CHAT 03.
 
-Dependencies: scaffold, test harness and typed interfaces for real execution. No branch/PR, tests executed or results yet.
-
-Next: turn acceptance criteria into focused test implementation; record tested commit, platform and actual CI evidence. Raise reproducible defects in Issues/PRs and verify integrated candidate.
+## Dependencies / next action
+CHAT 02: migrate raw controls, confirm UI public entry and gallery/accessibility scenarios; establish reviewed visual baselines only after design agreement. CHAT 03 #9: wire real persistent DB, Janitor, recovery, relocation acceptance to new contracts. Direction integrate PR #11 in compatible order (gate intentionally red pending UI migration); do not close #5. Actual packaged app, production data and integrated Foundation remain unqualified.

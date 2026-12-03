@@ -1,19 +1,22 @@
 # 01 — Project Direction
 
-Updated: 2026-12-03. Status: initial coordination established; no software scaffold yet.
-Reference baseline before coordination changes: `6a537032f50bdb1aae8f23a76f0241bec71a622d45234f58622d4e581e005f16`.
+Updated: 2026-12-03. Status: Foundation cycle 2; initial scaffold and independent fixture suite integrated.
+Milestone: [Foundation #1](https://github.com/danilo-aversa/praxis/issues/1). Parallel gate: [Product Design #10](https://github.com/danilo-aversa/praxis/issues/10). Offline learning #2 and later features blocked until both are complete.
 
-## Current milestone
-[Issue #1 — Foundation](https://github.com/danilo-aversa/praxis/issues/1). Deliver runnable Windows/Linux app with experimental toolchain, CI, configurable storage, tested Janitor and packaged launch. [Issue #2](https://github.com/danilo-aversa/praxis/issues/2) is the next offline learning slice, not current scope. License issue #3 closed; GPL-3.0-only.
+## Integrated baseline
+- [PR #7](https://github.com/danilo-aversa/praxis/pull/7) merged: initial Electron/React scaffold, pinned experimental toolchain, typed IPC, directory configuration and restart/FTS5 smoke. Branch CI [47124305462](https://github.com/danilo-aversa/praxis/actions/runs/47124305462) succeeded on Windows/Linux (frozen install, typecheck, unit, build, smoke).
+- [PR #8](https://github.com/danilo-aversa/praxis/pull/8) merged: independent storage fixture/oracle, 5 local Linux self-tests passed on Node 22.16.0 before merge; not real product QA.
+- Integrated code base `e52a21a8271577fb87422b7ec3b7cd7ff517bd3bbff272e6d6043ec3630b9d77`; [main CI 47125134802](https://github.com/danilo-aversa/praxis/actions/runs/47125134802) pending at first observation. Integrated acceptance not established.
+- [UI PR #6](https://github.com/danilo-aversa/praxis/pull/6) open; functional planning useful, aesthetic decisions provisional pending maintainer discussion.
 
-## Coordination
-- Development: qualify toolchain, scaffold, establish shared interfaces and CI; implement storage/persistence/Janitor.
-- UI/UX: define initial information architecture and UI baseline, then implement foundation renderer against agreed interfaces.
-- QA: prepare independent acceptance tests and fixtures, wire/execute them as scaffold becomes available.
-- Direction: prioritize the first runnable integrated slice, agree interface ownership and merge order; verify actual CI and integrated QA before completion.
+## Current assignments
+- 02 UI/UX: [#4 handoff](https://github.com/danilo-aversa/praxis/issues/4#issuecomment-7381247589). Direct conversation with maintainer to establish visual language first; then shared UI library, tokens, gallery and actual renderer using agreed services. No final aesthetic approval assumed.
+- 03 Development: [#9 handoff](https://github.com/danilo-aversa/praxis/issues/9#issuecomment-7381248515). Real storage lifecycle, SQLite, Janitor, recovery, relocation and typed contracts; coordinate CI with QA. Use fresh main.
+- 04 QA: [#5 handoff](https://github.com/danilo-aversa/praxis/issues/5#issuecomment-7381249383). Test current product independently on both OSes; compliance gate, visual/accessibility harness; qualify #9 when implemented. No final screenshot baselines before design agreement.
+- 01 Direction: review and integrate next compatible PRs, check actual main CI and independent QA, manage dependency order. Provide a concise per-role completed/next recap every assignment turn.
 
-## Open decisions / dependencies
-No runnable application, workflows or passing test results yet. Experimental dependency availability remains unverified. Official content license and Explorer final name can wait. Do not provision Supabase, public MCP relay or paid signing/hosting in this milestone.
+## Product Design
+Direction and maintainer will define the complete product behavior and subsystems before feature implementation. [Design index](../core/product-design.md), [PD-01](../features/product-model.md) accepted by maintainer; [PD-02 draft](../features/knowledge-base.md) under review. Remaining chapters pending. Specialist Foundation mandates stay in force; 02 discusses aesthetics directly with maintainer. Focused specialist design input as needed; no extra role.
 
-## Next action
-Start the three specialist roles from their checkpoints; agree initial issue scopes/paths and dependency order. Track actual tasks/PRs in GitHub, not in this file.
+## Completion gates
+Production storage/Janitor and relocation, shared UI and blocking compliance/visual tests, actual integrated Windows/Linux QA, packaged launch remain outstanding. No public release, paid hosting, Supabase or public MCP relay in this milestone. Exact final UI direction, official content license and Explorer naming remain unresolved.

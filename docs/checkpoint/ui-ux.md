@@ -1,11 +1,11 @@
 # 02 — UI/UX
 
-Updated: 2026-12-03. Status: not started; role launch pending.
-Active milestone: [Foundation #1](https://github.com/danilo-aversa/praxis/issues/1).
-Mandate: [UI/UX](../core/workflow.md#02--uiux). Current baseline: [UI/UX](../core/ui-ux.md), [storage](../features/storage-management.md).
+Updated: 2026-12-03. Status: active; visual identity discussion with maintainer.
+Active milestone: [Foundation #1](https://github.com/danilo-aversa/praxis/issues/1). Owned task: [UI #4](https://github.com/danilo-aversa/praxis/issues/4).
+Mandate: [UI/UX](../core/workflow.md#02--uiux). Mandatory [shared library](../core/design-system.md).
 
-Initial scope: design minimal application shell and first-run custom storage selection/settings, including space inspection and cleanup interactions. Establish reusable React/CSS design system with accessible states; implement renderer after scaffold and agreed interfaces are available. UI-only fixtures must be clearly identified and removed from production wiring.
+[PR #6](https://github.com/danilo-aversa/praxis/pull/6), branch `ui/foundation-baseline`, candidate `659f2f82`, open/not merged. Functional baseline retained. Maintainer chose Digital Laboratory + Interactive Atlas, five extensible interchangeable theme families, primarily squared forms, fluid-to-rich motion. Prior single-indigo/rounded palette proposal superseded. Detailed composition, typography, exact tokens, default theme/modes remain under discussion; no new contrast qualification or screenshot approval yet.
 
-Dependencies: Development owns scaffold and typed storage interfaces; coordinate with it and QA on interaction/test scenarios. No branch or PR yet. No UI implemented or tested.
+Dependencies: scaffold #7 and QA fixtures #8 merged. Development storage lifecycle [#12](https://github.com/danilo-aversa/praxis/pull/12) and QA compliance [#11](https://github.com/danilo-aversa/praxis/pull/11) open at observation. UI will use real typed bridge and public `src/renderer/ui` library; provisional scaffold controls need replacement. No UI/UX production implementation or tests in this design cycle.
 
-Next: read active issue, propose concise layout/component direction and coordinate interface requirements; proceed with actual renderer work as scaffold becomes available. Update UI specification and this checkpoint when work changes.
+Next: agree detailed aesthetic language with maintainer; update canonical UI specification, implement shared tokens/components/living gallery and foundation renderer against current contracts, test and hand off to QA. Do not treat visual direction as final token approval.
