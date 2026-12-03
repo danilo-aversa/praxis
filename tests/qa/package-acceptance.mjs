@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readdir,readFile,mkdir,chmod,stat,writeFile } from 'node:fs/promises';
-import { createReadStream } from 'node:fs';
+import { createReadStream,existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join,resolve,basename } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -16,10 +16,12 @@ assert.ok(expected,'package checksum missing');
 const hash=createHash('sha256');for await(const chunk of createReadStream(file))hash.update(chunk);
 assert.equal(hash.digest('hex'),expected.toLowerCase(),'package checksum mismatch');
 const env={...process.env};
+let installedRoot;
 if(process.platform==='win32'){
   const target=join(process.env.RUNNER_TEMP??tmpdir(),'Praxis-QA-Install-'+process.pid);
   // NSIS /D must be the last argument; use the actual custom installation path.
   execFileSync(file,['/S','/D='+target],{stdio:'inherit',timeout:120000});
+  installedRoot=target;
   env.PRAXIS_QA_EXECUTABLE=join(target,'Praxis.exe');
   assert.ok((await stat(env.PRAXIS_QA_EXECUTABLE)).isFile());
 }else{
@@ -29,4 +31,16 @@ await mkdir('qa-output/package',{recursive:true});
 await writeFile('qa-output/package/receipt.json',JSON.stringify({artifact:name,sha256:expected,sourceRun:process.env.QA_PACKAGE_RUN_ID??null,sourceSha:process.env.QA_PACKAGE_SHA??null,launchPath:env.PRAXIS_QA_EXECUTABLE,platform:process.platform},null,2));
 execFileSync(process.execPath,['tests/qa/desktop-acceptance.mjs'],{env,stdio:'inherit',timeout:180000});
 execFileSync(process.execPath,['tests/qa/performance.mjs'],{env,stdio:'inherit',timeout:600000});
+if(installedRoot){
+  const prepare='scripts/prepare-uninstall-test.mjs',verify='scripts/verify-uninstall-test.mjs';
+  if(existsSync(prepare)&&existsSync(verify)){
+    const uninstallEnv={...env,PRAXIS_EXECUTABLE:env.PRAXIS_QA_EXECUTABLE};
+    execFileSync(process.execPath,[prepare],{env:uninstallEnv,stdio:'inherit',timeout:120000});
+    const uninstallers=(await readdir(installedRoot)).filter(n=>/^Uninstall.*\.exe$/i.test(n));
+    assert.equal(uninstallers.length,1);
+    execFileSync(join(installedRoot,uninstallers[0]),['/S'],{stdio:'inherit',timeout:120000});
+    assert.ok(!existsSync(env.PRAXIS_QA_EXECUTABLE),'installed executable still present');
+    execFileSync(process.execPath,[verify],{env:uninstallEnv,stdio:'inherit',timeout:120000});
+  }else console.log('PENDING shared uninstall fixture scripts not integrated');
+}
 console.log('PRAXIS_QA_PACKAGE_PASS '+name);
