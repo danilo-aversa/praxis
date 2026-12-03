@@ -36,7 +36,7 @@ async function makeLesson(page,title,text){
  await field(page,'Block type').selectOption('code');await command(page,'Add block').click();await field(panel(page,'Blocks'),'Language').fill('javascript');await field(page,'Code').fill('const invariant = true;');
  await field(page,'Block type').selectOption('diagram');await command(page,'Add block').click();await field(page,'Diagram description').fill('Compare then return');await field(page,'Node 1').fill('Compare');await command(page,'Add node').click();await field(page,'Node 2').fill('Return');await command(page,'Add edge').click();
  await field(page,'Block type').selectOption('quiz');await command(page,'Add block').click();await question(panel(page,'Blocks'),'What holds?','Invariant','Random');
- await command(page,'Tasks & assessment').click();await command(page,'Add task').click();await page.getByText('Advanced · Advanced Task',{exact:true}).click();
+ await command(page,'Tasks & assessment').click();await command(page,'Add task').click();await page.getByText('Core · Core Task',{exact:true}).click();
  const tasks=panel(page,'Tasks');await field(tasks,'Task type').selectOption('core');await field(tasks,'Activity title').fill('Core check');await field(tasks,'Instructions').fill('Select the invariant');
  await tasks.getByText('Question 1',{exact:true}).click();await question(tasks,'Core question','Invariant','Random');
  const final=panel(page,'Final Assessment');await field(final,'Instructions').fill('Select the invariant');await final.getByRole('button',{name:'Add question'}).click();await final.getByText('Question 1',{exact:true}).click();await question(final,'Final question','Invariant','Random');
