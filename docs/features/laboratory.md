@@ -1,13 +1,13 @@
 ---
 id: PD-08
 title: Laboratory — executable learning activities
-status: draft
+status: accepted
 related_to: [PD-01, PD-03, PD-04, PD-05, PD-06, PD-07, ADR-005, ADR-006, ADR-007]
 ---
 
 # PD-08 — Laboratory
 
-Draft for maintainer review, 2026-12-03. PD-01–07 and ADR-006 are accepted prerequisites. No runtime, sandbox, editor, assessment engine or laboratory has been implemented or qualified by this proposal. The integrated product-design gate remains binding.
+Accepted by the maintainer, 2026-12-03. PD-01–07 and ADR-006 are accepted prerequisites. No runtime, sandbox, editor, assessment engine or laboratory has been implemented or qualified by this proposal. The integrated product-design gate remains binding.
 
 ## Purpose and distinction
 
@@ -79,6 +79,6 @@ Portable lab package working extension .praxis-lab, or included within .praxis-c
 - Export/import a valid lab offline, preserve references and rights, omit private learner data; trusted Workspace transfer requires deliberate action and never auto-runs.
 - QA exercises actual editor, runtime and broker, test reliability, cancellation, permissions, output bounds, recovery, accessible layout and evidence/XP integration. No PASS claimed for unexecuted or simulated execution checks.
 
-## Decisions for maintainer review
+## Accepted decisions and deferred detail
 
-Approve or refine lab/exercise separation, activity types, integrated adaptive editor, explicit Run vs Evaluate, behavioral tests/hidden cases and progressive hints, runtime resolution and restricted execution, offline operation, resumable working copies, portability and explicit transition to trusted Workspace. Initial backend choices remain candidates under ADR-006 and require real qualification; exact adapter APIs, schema limits, evaluator support, dependency rules, first lab catalog and layout are not yet finalized. No feature implementation or new specialist assignment in this turn. PD-09 covers native Workspace and Git.
+The maintainer accepted lab/exercise separation, activity types, integrated adaptive editor, explicit Run vs Evaluate, behavioral tests/hidden cases and progressive hints, runtime resolution and restricted execution, offline operation, resumable working copies, portability and explicit transition to trusted Workspace. Initial backend choices remain candidates under ADR-006 and require real qualification; exact adapter APIs, schema limits, evaluator support, dependency rules, first lab catalog and layout are not yet finalized. No feature implementation or new specialist assignment in this turn. PD-09 covers native Workspace and Git.
