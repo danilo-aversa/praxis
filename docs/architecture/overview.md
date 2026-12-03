@@ -37,6 +37,10 @@ Node 27 Alpha, Electron 46 Alpha and TypeScript 7 are the approved starting cand
 
 Use standard GitHub-hosted Windows and Linux x64 runners for the primary experimental toolchain, with no persistent local runner. Node 26 LTS is diagnostic only. CI verifies the actual Electron application; development packaging is a separate workflow with short-lived artifacts. See [ADR-004](../decisions/ADR-004-hosted-ci.md). Workflow implementation and operational qualification are pending.
 
+## Accepted provider-independent AI integration
+
+One local-first MCP server exposes shared, scoped application use cases to compatible external clients. Direct desktop/local connections are preferred; private tunnels are for eligible testing, while public relay hosting is deferred. Optional provider API and local-model adapters remain independent of MCP. Structured native documents, validation and deterministic assessment belong to Praxis. See [ADR-007](../decisions/ADR-007-provider-independent-ai.md). Client eligibility, protocol compatibility and actual integration remain to be qualified.
+
 ## Accepted educational runtime architecture
 
 Three complementary modes: Explorer (proposed working label for declarative interactive concept exploration, formerly Simulation), Laboratory (qualified restricted executable exercises), and Workspace (explicitly trusted real development). Central Runtime Manager supports existing and managed toolchains, exact versions and per-process environments; execution integrates with Storage Manager and Janitor. Monaco Editor and xterm.js are implementation candidates, with LSP/DAP added incrementally. See [ADR-006](../decisions/ADR-006-educational-runtimes.md). Final UI terminology and concrete isolation backend qualification are pending.
