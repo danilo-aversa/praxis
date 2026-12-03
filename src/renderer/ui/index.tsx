@@ -15,10 +15,10 @@ export function useAppearance() {
   }, [theme, mode]);
   return { theme, setTheme, mode, setMode };
 }
-export function Button({ variant = 'secondary', className = '', type = 'button', busy = false, disabled, onClick, children, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'secondary' | 'quiet'; busy?: boolean }) {
+export function Button({ variant = 'secondary', className = '', type = 'button', busy, disabled, onClick, children, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'secondary' | 'quiet'; busy?: boolean }) {
   return <button {...props} type={type} className={'px-button px-button--' + variant + ' ' + className} disabled={disabled} aria-busy={busy || undefined} aria-disabled={busy || disabled || undefined}
     onClick={e => { if (busy) { e.preventDefault(); return; } onClick?.(e); }}>
-    {busy && <span className="px-spinner" aria-hidden="true"/>}{children}
+    {busy !== undefined && <span className="px-busy-slot" aria-hidden="true">{busy && <span className="px-spinner"/>}</span>}{children}
   </button>;
 }
 export function Select({ label, children, id, ...props }: SelectHTMLAttributes<HTMLSelectElement> & { label: string }) {
@@ -67,7 +67,7 @@ export function Icon({ name }: { name: 'home' | 'settings' | 'folder' }) {
 }
 export function AppFrame({ area, onNavigate, children }: { area?: 'home' | 'settings'; onNavigate?: (area: 'home' | 'settings') => void; children: ReactNode }) {
   return <div className="px-frame"><header className="px-header"><span className="px-mark" aria-hidden="true">P</span><h1>Praxis</h1></header>
-    <div className="px-workspace">{area && onNavigate && <nav aria-label="Main navigation" className="px-activity">
+    <div className="px-workspace">{area && onNavigate && <nav aria-label="Main navigation" className="px-activity" data-area={area}>
       <Button variant="quiet" title="Home" aria-label="Home" aria-current={area === 'home' ? 'page' : undefined} onClick={() => onNavigate('home')}><Icon name="home"/></Button>
       <Button variant="quiet" title="Settings" aria-label="Settings" aria-current={area === 'settings' ? 'page' : undefined} onClick={() => onNavigate('settings')}><Icon name="settings"/></Button>
     </nav>}<main className="px-main">{children}</main></div></div>;
