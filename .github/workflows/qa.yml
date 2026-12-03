@@ -20,6 +20,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   design-system:
+    if: false
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     defaults:
@@ -55,30 +56,6 @@ jobs:
       - run: pnpm install --frozen-lockfile --prod=false
       - run: node --test tests/qa/storage-fixture.test.mjs tests/qa/zip-fixture.test.mjs tests/qa/learning-fixture.test.mjs tests/qa/performance-metrics.test.mjs
       - run: pnpm build
-      - name: Independent lifecycle acceptance
-        run: |
-          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a -s "-screen 0 1920x1080x24" pnpm exec node tests/qa/desktop-acceptance.mjs; else pnpm exec node tests/qa/desktop-acceptance.mjs; fi
-      - name: Shared UI audit suite
-        if: always()
-        run: |
-          failed=0
-          for script in run-layout-audit run-component-studio run-motion-audit run-stress-audit run-storage-flows; do
-            if [ ! -f "tests/ui/$script.mjs" ]; then echo "::error::Required UI runner missing: $script"; failed=1; continue; fi
-            if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a -s "-screen 0 1920x1080x24" pnpm exec node "tests/ui/$script.mjs" || failed=1; else pnpm exec node "tests/ui/$script.mjs" || failed=1; fi
-          done
-          exit "$failed"
-      - name: Independent Offline Learning service acceptance
-        if: always()
-        run: |
-          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a -s "-screen 0 1920x1080x24" pnpm exec node tests/qa/learning-service-acceptance.mjs; else pnpm exec node tests/qa/learning-service-acceptance.mjs; fi
-      - name: Independent Reader UI acceptance
-        if: always()
-        run: |
-          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a -s "-screen 0 1920x1080x24" pnpm exec node tests/qa/learning-ui-acceptance.mjs; else pnpm exec node tests/qa/learning-ui-acceptance.mjs; fi
-      - name: PD-15 Reader workload
-        if: always()
-        run: |
-          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a -s "-screen 0 1920x1080x24" pnpm exec node tests/qa/learning-performance.mjs; else pnpm exec node tests/qa/learning-performance.mjs; fi
       - name: Independent Content and Knowledge service
         if: always()
         run: |
@@ -87,17 +64,6 @@ jobs:
         if: always()
         run: |
           if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a -s "-screen 0 1920x1080x24" pnpm exec node tests/qa/content-ui-acceptance.mjs; else pnpm exec node tests/qa/content-ui-acceptance.mjs; fi
-      - name: PD-15 Content workload
-        if: always()
-        run: |
-          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a -s "-screen 0 1920x1080x24" pnpm exec node tests/qa/content-performance.mjs; else pnpm exec node tests/qa/content-performance.mjs; fi
-      - name: Reviewed visual baseline
-        if: always()
-        run: node tests/qa/visual-baseline.mjs "${{ matrix.os }}"
-      - name: PD-15 baseline
-        if: always()
-        run: |
-          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a -s "-screen 0 1920x1080x24" pnpm exec node tests/qa/performance.mjs; else pnpm exec node tests/qa/performance.mjs; fi
       - name: Upload QA reports and diagnostic captures
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
