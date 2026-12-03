@@ -7,7 +7,7 @@ Owner: CHAT 04. Scope: [Foundation #1](https://github.com/danilo-aversa/praxis/i
 From the repository root:
 
 ```sh
-node --test tests/qa/storage-fixture.test.mjs
+node --test tests/qa/storage-fixture.node.mjs
 ```
 
 No packages, account or application data are needed. Tests create temporary directories and remove only those directories after completion. The fixture records logical file sizes and SHA-256 contents independently of production code; links are recorded without traversal. A junction is attempted on Windows; a directory symlink on Linux. An unsupported link operation is an explicit skip, not a pass. The backup sentinel is plain text, not a SQLite database. Names describing active, pinned, referenced and eligible artifacts are scenario labels, not actual production ownership metadata.
@@ -31,4 +31,31 @@ Use the real production services/desktop application; do not substitute a test-o
 
 Run applicable acceptance tests on Windows and Linux with the exact qualified toolchain. Record commit, OS, actual command and Actions run link in PR/issue; explicitly report blocked/skipped cases. Development owns CI configuration and package scripts: coordinate fixture and future product-suite invocation with CHAT 03 in #5. Keep fixtures separate from real user data.
 
-Current limitation: the initial scaffold and production interfaces were absent when these fixtures were implemented. Product test wiring, hosted CI, Windows qualification and packaged application checks are pending. The initial local copy self-test ran on Linux x86_64 / Node 22.16.0 (5 passed, 0 failed, 0 skipped); this is not the selected production toolchain or GitHub Actions evidence.
+## Independent desktop acceptance
+
+Build first, then run against the actual Electron app (Linux requires Xvfb):
+
+```sh
+pnpm build
+node tests/qa/desktop-acceptance.mjs
+# Linux: xvfb-run -a node tests/qa/desktop-acceptance.mjs
+```
+
+The test uses disposable roots and the actual preload IPC. It rejects invalid and occupied paths, checks the bootstrap pointer and four independent overrides, restarts Electron, verifies actual session/log/crash paths, exercises a real disk-backed SQLite/FTS5 probe across restarts, checks unrelated files, keyboard focus and renderer errors. This probe is not the application's production database or migration qualification. The temporary renderer's English accessible names are used until UI #4 establishes final scenarios. Failures attempt a screenshot under qa-output/; these are diagnostic images, not approved baselines.
+
+## Design-system compliance
+
+Binding requirements: [Design System](../../docs/core/design-system.md).
+
+```sh
+pnpm exec vitest run tests/qa/design-system.test.mjs
+node tests/qa/design-system.mjs
+```
+
+The gate parses TS/TSX/JS/JSX with the Oxc parser exposed by the Vite-locked Rolldown dependency and fails on parse errors, raw covered controls (including representative aliased React createElement calls), private library imports, replacement UI packages and literal visual tokens. CSS scanning is deliberately scoped to common literal declarations. Layout, semantic HTML and SVG are allowed. The proposed public path is src/renderer/ui (including index); no feature-path exceptions are enabled. Coordinate exact public exports and narrow exceptions with UI #4; static analysis does not prove accessibility or catch arbitrary computed values, spread props, runtime factories, CSS-in-JS or every alias.
+
+The existing scaffold uses raw buttons and must fail the gate until migrated by UI/UX. Positive/negative fixture tests must pass separately. The independent QA workflow separates the desktop matrix from the blocking design check, so a design failure cannot prevent actual desktop evidence. The node:test fixture file uses a non-Vitest filename; a small Vitest wrapper executes it to prevent the integrated discovery conflict. Development owns shared build/CI; the independent workflow is proposed for review and may be consolidated by agreement.
+
+## Remaining work
+
+Production Janitor, recovery, relocation, durable database, installer/uninstall, final library/gallery interactions and human-reviewed OS-specific screenshot baselines are pending their implementation. No automatic baseline approval. Add screenshots/diffs and artifact retention when the visual harness is connected to the agreed components. Do not treat successful fixture checks or a probe database as production acceptance.
