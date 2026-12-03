@@ -17,3 +17,5 @@ Record only consequential decisions when a real tradeoff is resolved. A short Ma
 - [ADR-006 — Educational runtimes and execution modes](ADR-006-educational-runtimes.md) — accepted 2026-12-03; Explorer working label and implementation qualification pending.
 
 - [ADR-007 — Provider-independent AI and local-first MCP](ADR-007-provider-independent-ai.md) — accepted 2026-12-03; client qualification and public distribution pending.
+
+- [ADR-008 — Distribution, installation and updates](ADR-008-distribution-and-updates.md) — accepted 2026-12-03; packaging, signing and updater qualification pending.
