@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { _electron as electron } from 'playwright';
 import { build } from 'vite';
-import { mkdtemp,mkdir,writeFile,rm } from 'node:fs/promises';
+import { mkdtemp,mkdir,writeFile,rm,readdir,readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join,resolve } from 'node:path';
 const dir=await mkdtemp(join(tmpdir(),'praxis-motion-'));
@@ -17,6 +17,13 @@ const box=async locator=>{const b=await locator.boundingBox();assert.ok(b);retur
 const sameBox=(a,b,message)=>{for(const k of ['x','y','width','height'])assert.ok(Math.abs(a[k]-b[k])<=1,message+' '+k+': '+a[k]+' vs '+b[k]);};
 const screenshot=async(page,name)=>page.screenshot({path:join(output,name+'.png'),animations:'allow',scale:'css'});
 try {
+  // Build-level evidence that the first route can load without Settings JS.
+  const assets=await readdir('dist/renderer/assets');
+  const chunks=assets.filter(n=>/^storage-[\w-]+\.js$/.test(n));
+  assert.equal(chunks.length,1,'Expected separately emitted Settings route chunk');
+  const initialHtml=await readFile('dist/renderer/index.html','utf8');
+  assert.ok(!initialHtml.includes(chunks[0]),'Settings chunk eagerly linked in HTML');
+  report.routeChunk={name:chunks[0],initialLink:false};
   let page=await launch();
   await page.getByRole('button',{name:'Use this directory'}).waitFor();
   await page.evaluate(root=>window.praxis.configureStorage({root,overrides:{}}),join(dir,'data'));
@@ -32,9 +39,13 @@ try {
   const before=await box(heading),homeBefore=await box(home),settingsBefore=await box(settings);
   // Start real navigation with keyboard activation. The indicator transitions continuously;
   // the semantic route and focus update without waiting for the animation.
+  const initialResources=await page.evaluate(()=>performance.getEntriesByType('resource').map(e=>e.name));
+  assert.ok(!initialResources.some(name=>name.includes(chunks[0])),'Settings chunk already loaded at Home');
   await settings.focus();
   await page.keyboard.press('Enter');
   await page.getByRole('heading',{name:'Settings',exact:true}).waitFor();
+  await page.getByRole('button',{name:'Inspect storage',exact:true}).waitFor();
+  report.routeChunk.loadedAfterNavigation=(await page.evaluate(()=>performance.getEntriesByType('resource').map(e=>e.name))).some(name=>name.includes(chunks[0]));
   assert.equal(await settings.getAttribute('aria-current'),'page');
   assert.equal(await settings.evaluate(e=>document.activeElement===e),true);
   // Sample an actual interrupted transition in one browser task so host/tool delays
