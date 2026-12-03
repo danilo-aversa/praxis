@@ -56,4 +56,5 @@ try {
   const failed=await recovery.evaluate(()=>window.praxis.getStorage());
   assert.ok(failed.recoveryError);assert.equal(failed.root,moved);
   assert.equal(await readFile(join(state.paths.library,'test.json'),'utf8'),'preserve');
+  console.log('PRAXIS_DESKTOP_SMOKE_PASS');
 }finally{if(app)await app.close();await rm(dir,{recursive:true,force:true});}

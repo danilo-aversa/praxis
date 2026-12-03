@@ -27,7 +27,11 @@ async function start() {
   try{
     recoverSetupSession(scratchPointer);
     config=readConfig(file);
-    if(config){loadConfig(file);config=applyRelocation(file,config);}
+    if(config){
+      loadConfig(file);
+      if(existsSync(databaseReady)&&!existsSync(join(pathsFor(config).database,databaseName)))throw new Error('Previously initialized SQLite database is missing. Restore it before restarting Praxis.');
+      config=applyRelocation(file,config);
+    }
   }catch(error){recoveryError=String(error);}
   let paths=config&&!recoveryError?pathsFor(config):null;
   if(paths){
