@@ -17,6 +17,7 @@ export function auditLayout() {
     const r=rect(e);
     if(r.width<24||r.height<24)add('small-target','warning',e,Math.min(r.width,r.height),24);
     if(e.scrollWidth>e.clientWidth+2&&e.tagName==='BUTTON')add('clipped-control','error',e,e.scrollWidth-e.clientWidth,2);
+    if(e.tagName==='BUTTON'&&(e.innerText||'').trim()&&r.width>320){const range=document.createRange();range.selectNodeContents(e);const textWidth=range.getBoundingClientRect().width;if(textWidth>0&&textWidth/r.width<.22)add('oversized-control','warning',e,Math.round(textWidth/r.width*100),22);}
   }
   for(let i=0;i<controls.length;i++)for(let j=i+1;j<controls.length;j++){
     const a=controls[i],b=controls[j];
@@ -39,6 +40,10 @@ export function auditLayout() {
     const s=getComputedStyle(e),r=rect(e);
     const axis=s.display.includes('flex')&&s.flexDirection.startsWith('row')?'horizontal':'vertical';
     const boxes=children.map(rect);
+    if(axis==='vertical'&&s.alignItems!=='center'&&s.alignItems!=='end'&&s.alignItems!=='flex-end'){
+      const aligned=children.filter(c=>['auto','normal','stretch','start','flex-start'].includes(getComputedStyle(c).alignSelf));
+      if(aligned.length>=3){const xs=aligned.map(c=>rect(c).x);const drift=Math.max(...xs)-Math.min(...xs);if(drift>8)add('misaligned-group','warning',e,Math.round(drift),8);}
+    }
     // Compare adjacent children only when they overlap on the perpendicular axis.
     for(let i=1;i<boxes.length;i++){
       const a=boxes[i-1],b=boxes[i];
@@ -58,9 +63,11 @@ export function auditLayout() {
     if(!visible(e))continue;
     const t=(e.innerText||'').trim().replace(/\s+/g,' ');
     if(!t)continue;
+    if(e.tagName==='P'&&/\b(?:click|press|use)\s+(?:the|this)\s+(?:[\w-]+\s+){0,4}button\b|\b(?:clicca|premi|usa)\s+(?:il|questo)\s+(?:pulsante|tasto)\b/i.test(t))add('instructional-copy','warning',e,{characters:t.length},'review necessity');
     if(t.length>=100&&e.tagName==='P'){
       const font=px(getComputedStyle(e).fontSize);
-      if(rect(e).width/font>45)add('wide-prose','warning',e,Math.round(rect(e).width/font),45);
+      const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
+      if(ctx&&font>0){const style=getComputedStyle(e);ctx.font=style.fontSize+' '+style.fontFamily;const sample='The quick brown fox jumps over the lazy dog. 0123456789';const avg=ctx.measureText(sample).width/sample.length;const estimate=rect(e).width/avg;if(estimate>85)add('wide-prose','warning',e,Math.round(estimate),85);}
     }
     if(t.length>=20){const k=t.toLowerCase();if(textSeen.has(k))add('repeated-copy','warning',e,{other:textSeen.get(k),characters:t.length},1);else textSeen.set(k,id(e));}
   }
