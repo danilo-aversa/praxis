@@ -31,11 +31,15 @@ Strict TypeScript, React/TSX, centralized CSS, ESM by default and a single-packa
 
 ## Accepted experimental-first toolchain
 
-Node 27 Alpha, Electron 46 Alpha and TypeScript 7 are the approved starting candidates, with exact versions and reproducibility policy recorded in [ADR-003](../decisions/ADR-003-experimental-toolchain.md). The remaining build/test candidates are listed there. Compatibility remains unverified until real installation, build, launch and test results are available. Practice isolation and packaging tooling remain open decisions. The local SQLite candidate is defined in ADR-005. Monaco Editor and xterm.js are deferred feature dependencies.
+Node 27 Alpha, Electron 46 Alpha and TypeScript 7 are the approved starting candidates, with exact versions and reproducibility policy recorded in [ADR-003](../decisions/ADR-003-experimental-toolchain.md). The remaining build/test candidates are listed there. Compatibility remains unverified until real installation, build, launch and test results are available. Specific practice isolation backends remain subject to qualification under ADR-006; packaging tooling remains open. The local SQLite candidate is defined in ADR-005. Monaco Editor and xterm.js are deferred feature dependencies.
 
 ## Accepted build and CI infrastructure
 
 Use standard GitHub-hosted Windows and Linux x64 runners for the primary experimental toolchain, with no persistent local runner. Node 26 LTS is diagnostic only. CI verifies the actual Electron application; development packaging is a separate workflow with short-lived artifacts. See [ADR-004](../decisions/ADR-004-hosted-ci.md). Workflow implementation and operational qualification are pending.
+
+## Accepted educational runtime architecture
+
+Three complementary modes: Explorer (proposed working label for declarative interactive concept exploration, formerly Simulation), Laboratory (qualified restricted executable exercises), and Workspace (explicitly trusted real development). Central Runtime Manager supports existing and managed toolchains, exact versions and per-process environments; execution integrates with Storage Manager and Janitor. Monaco Editor and xterm.js are implementation candidates, with LSP/DAP added incrementally. See [ADR-006](../decisions/ADR-006-educational-runtimes.md). Final UI terminology and concrete isolation backend qualification are pending.
 
 ## Accepted local-first, cloud-optional persistence
 

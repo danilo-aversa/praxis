@@ -13,3 +13,5 @@ Record only consequential decisions when a real tradeoff is resolved. A short Ma
 - [ADR-004 — Hosted CI and build infrastructure](ADR-004-hosted-ci.md) — accepted 2026-12-03; workflow qualification pending.
 
 - [ADR-005 — Local-first, cloud-optional persistence](ADR-005-local-first-cloud-optional-persistence.md) — accepted 2026-12-03; local storage qualification and future remote integration pending.
+
+- [ADR-006 — Educational runtimes and execution modes](ADR-006-educational-runtimes.md) — accepted 2026-12-03; Explorer working label and implementation qualification pending.
