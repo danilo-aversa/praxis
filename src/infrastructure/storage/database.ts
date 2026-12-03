@@ -69,6 +69,7 @@ export function openDatabase(directory:string):DatabaseSync {
       try{
         db.exec(`
           CREATE TABLE content_owned(course_id TEXT PRIMARY KEY, fork_source TEXT);
+          CREATE TABLE content_compatible(course_id TEXT NOT NULL, revision_id TEXT NOT NULL, lesson_id TEXT NOT NULL, source_revision TEXT NOT NULL, PRIMARY KEY(course_id,revision_id,lesson_id));
           CREATE TABLE content_drafts(id TEXT PRIMARY KEY, course_id TEXT NOT NULL, base_revision TEXT, version INTEGER NOT NULL, hash TEXT NOT NULL, updated TEXT NOT NULL, outline TEXT NOT NULL, fork_source TEXT);
           CREATE TABLE content_draft_lessons(draft_id TEXT NOT NULL REFERENCES content_drafts(id) ON DELETE CASCADE, lesson_id TEXT NOT NULL, payload TEXT NOT NULL, PRIMARY KEY(draft_id,lesson_id));
           CREATE TABLE kb_topics(id TEXT PRIMARY KEY, version INTEGER NOT NULL, updated TEXT NOT NULL, label TEXT NOT NULL, description TEXT NOT NULL, parent_id TEXT REFERENCES kb_topics(id));
@@ -81,6 +82,8 @@ export function openDatabase(directory:string):DatabaseSync {
           CREATE TABLE content_collections(id TEXT PRIMARY KEY, name TEXT NOT NULL, version INTEGER NOT NULL);
           CREATE TABLE content_memberships(collection_id TEXT NOT NULL, resource TEXT NOT NULL, PRIMARY KEY(collection_id,resource));
           CREATE VIRTUAL TABLE content_fts USING fts5(scope UNINDEXED, locator UNINDEXED, language UNINDEXED, title, identifiers, body, tokenize='unicode61 remove_diacritics 2');
+          CREATE TABLE content_search_docs(rowid INTEGER PRIMARY KEY, scope TEXT NOT NULL, locator TEXT NOT NULL UNIQUE);
+          CREATE INDEX content_search_scope ON content_search_docs(scope);
           CREATE TABLE content_exact(term TEXT NOT NULL, locator TEXT NOT NULL, scope TEXT NOT NULL, PRIMARY KEY(term,locator));
           CREATE INDEX content_exact_scope ON content_exact(scope);
           CREATE TABLE content_index_pending(scope TEXT PRIMARY KEY);

@@ -97,7 +97,7 @@ it('migrates a genuine v2-shaped database without modifying Foundation records a
   const f=setup();f.db.close();const path=join(f.paths.database,'praxis.sqlite');
   const old=new DatabaseSync(path);
   try{
-    old.exec('DROP TABLE content_index_pending; DROP TABLE content_exact; DROP TABLE content_fts; DROP TABLE content_memberships; DROP TABLE content_collections; DROP TABLE kb_links; DROP TABLE kb_relations; DROP TABLE kb_memberships; DROP TABLE kb_concepts; DROP TABLE kb_topics; DROP TABLE content_draft_lessons; DROP TABLE content_drafts; DROP TABLE content_owned; DROP TABLE learning_resume; DROP TABLE learning_anchors; DROP TABLE learning_evidence; DROP TABLE learning_attempts; DROP TABLE learning_imports; DROP TABLE learning_revisions; DROP TABLE learning_courses; PRAGMA user_version=2');
+    old.exec('DROP TABLE content_index_pending; DROP TABLE content_search_docs; DROP TABLE content_compatible; DROP TABLE content_exact; DROP TABLE content_fts; DROP TABLE content_memberships; DROP TABLE content_collections; DROP TABLE kb_links; DROP TABLE kb_relations; DROP TABLE kb_memberships; DROP TABLE kb_concepts; DROP TABLE kb_topics; DROP TABLE content_draft_lessons; DROP TABLE content_drafts; DROP TABLE content_owned; DROP TABLE learning_resume; DROP TABLE learning_anchors; DROP TABLE learning_evidence; DROP TABLE learning_attempts; DROP TABLE learning_imports; DROP TABLE learning_revisions; DROP TABLE learning_courses; PRAGMA user_version=2');
     old.prepare('INSERT INTO learner_records VALUES (?,?)').run('legacy-record','retained');
     old.prepare('INSERT INTO library_search VALUES (?,?)').run('legacy-record','existing learning material');
   }finally{old.close();}
