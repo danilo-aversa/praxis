@@ -12,7 +12,7 @@ export class StorageClient{
       this.active=undefined;
       if(message.error)active.reject(new Error(message.error));else active.resolve(message.result);
     });
-    this.worker.on('error',error=>this.fail(error));
+    this.worker.on('error',error=>this.fail(error instanceof Error?error:new Error(String(error))));
     this.worker.on('exit',code=>this.fail(new Error('Storage worker exited: '+code)));
   }
   private fail(error:Error){this.failure=error;const active=this.active;this.active=undefined;active?.reject(error);}
