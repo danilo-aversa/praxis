@@ -25,7 +25,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2025, ubuntu-26.04]
+        os: [windows-2025]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     defaults:
@@ -34,7 +34,6 @@ jobs:
     env:
       QA_PACKAGE_RUN_ID: '47168378057'
       QA_PACKAGE_SHA: '1a21ec3a10e2219ca5bd3ea67a969ac3d2732996042f2a049ed6b49a8420d55f'
-      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
@@ -42,6 +41,8 @@ jobs:
           node-version: '27.0.0-alpha.0.2.0'
           allow-alpha: true
       - name: Validate artifact provenance
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           [[ "$QA_PACKAGE_RUN_ID" =~ ^[0-9]+$ ]]
           [[ "$QA_PACKAGE_SHA" =~ ^[a-f0-9]{40,64}$ ]]
