@@ -52,7 +52,7 @@ export async function runContentUI(){
    await command(s.page,'Course outline').click();await command(s.page,'Add lesson').click();await makeLesson(s.page,'UI second lesson','Second lesson content.');
    await command(s.page,'Course outline').click();await command(s.page,'Move lesson 2 up').click();await saved(s.page);
    d=(await call('listDrafts')).items[0];assert.equal(d.title,'QA UI authored course');assert.deepEqual((await call('getDraft',d.id)).outline.modules[0].lessons.map(l=>l.title),['UI second lesson','UI first lesson']);
-   await s.restart();await goLibrary(s.page);await command(s.page,d.title).click();await heading(s.page,d.title).waitFor();
+   await s.restart();await goLibrary(s.page);await command(s.page,'Browse drafts').click();await command(s.page,d.title).click();await heading(s.page,d.title).waitFor();
    assert.equal(await field(s.page,'Lesson 1 title').inputValue(),'UI second lesson');await captureContent(s,'editor-outline-light-1024');
    await command(s.page,'Edit lesson').nth(1).click();await field(s.page,'Lesson title').waitFor();await command(s.page,'Preview lesson').click();
  });

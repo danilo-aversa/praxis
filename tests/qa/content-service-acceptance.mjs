@@ -23,7 +23,7 @@ try{
    const p=join(s.state.paths.database,'praxis.sqlite');await s.close();
    const db=new DatabaseSync(p);try{
      assert.equal(db.prepare('PRAGMA user_version').get().user_version,4);
-     db.exec('DROP TABLE content_draft_lessons; DROP TABLE content_drafts; DROP TABLE content_owned; DROP TABLE kb_memberships; DROP TABLE kb_topics; DROP TABLE kb_concepts; DROP TABLE kb_relations; DROP TABLE kb_links; DROP TABLE content_memberships; DROP TABLE content_collections; DROP TABLE content_fts; DROP TABLE content_exact; DROP TABLE content_index_pending; PRAGMA user_version=3;');
+     db.exec('DROP TABLE content_draft_lessons; DROP TABLE content_drafts; DROP TABLE content_compatible; DROP TABLE content_search_docs; DROP TABLE content_owned; DROP TABLE kb_memberships; DROP TABLE kb_topics; DROP TABLE kb_concepts; DROP TABLE kb_relations; DROP TABLE kb_links; DROP TABLE content_memberships; DROP TABLE content_collections; DROP TABLE content_fts; DROP TABLE content_exact; DROP TABLE content_index_pending; PRAGMA user_version=3;');
    }finally{db.close();}
    await s.restart();assert.deepEqual(await allAttempts(s.page,prior),attempts);assert.equal((await call('getLesson',prior)).progress.coreSucceeded.length,1);
    const upgraded=new DatabaseSync(p,{readOnly:true});try{assert.equal(upgraded.prepare('PRAGMA user_version').get().user_version,4);assert.equal(upgraded.prepare('PRAGMA integrity_check').get().integrity_check,'ok');}finally{upgraded.close();}
@@ -84,6 +84,15 @@ try{
    const hits=await searchAll(call,{query:keywords.changed,kind:'lesson',language:'en'});assert.ok(hits.items.some(h=>h.locator.courseId===c1.id&&h.locator.revisionId===c2.revisionId&&h.locator.blockId===l.blocks[1].id));
    for(const query of [keywords.secret,keywords.feedback,keywords.draft])assert.deepEqual((await searchAll(call,{query})).items,[]);
    await assert.rejects(call('openRevisionDraft',c1.id,c1.revisionId,false));
+   const changedRef={...ref,revisionId:c2.revisionId};
+   await submit(call,changedRef,f.lessons[0].tasks[0]);await submit(call,changedRef,f.lessons[0].finalAssessment);
+   const rev=await call('openRevisionDraft',c2.id,c2.revisionId),doc=await call('getDraftLesson',rev.id,ref.lessonId);doc.title='Retitled compatible lesson';doc.blocks.reverse();
+   const saved=await call('saveDraftLesson',token(rev),doc),c3=(await call('commitDraft',token(saved))).course;
+   assert.equal(c3.version,3);assert.equal(c3.completedCount,1,'explicit compatible mapping must retain completion');
+   assert.equal((await call('getLesson',{...ref,revisionId:c3.revisionId})).progress.completed,true);
+   const path=join(s.dir,'selected-revision.praxis-course');await pickExport(s.app,path);assert.equal((await call('exportCourse',c3.id,c3.revisionId)).status,'exported');
+   fresh=await startContentSession({output:join(output,'fresh-revision')});
+   assert.equal((await fresh.importBytes('selected-revision',await readFile(path))).status,'imported');assert.equal((await callFor(fresh)('getCourse',c3.id)).version,3);assert.equal((await callFor(fresh)('getCourse',c3.id)).completedCount,0);await fresh.dispose();fresh=null;
  });
  await check('topics, concept versions, aliases and prerequisite cycles',async()=>{
    topic=await call('saveTopic',topicInput('Algorithms'));child=await call('saveTopic',topicInput('Search',topic.id));

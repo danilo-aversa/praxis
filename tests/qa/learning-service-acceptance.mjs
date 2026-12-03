@@ -30,7 +30,7 @@ try{
     const db=new DatabaseSync(dbPath);
     try{
       assert.equal(db.prepare('PRAGMA user_version').get().user_version,schemaVersion);
-      if(schemaVersion===4)db.exec('DROP TABLE content_draft_lessons; DROP TABLE content_drafts; DROP TABLE content_owned; DROP TABLE kb_memberships; DROP TABLE kb_topics; DROP TABLE kb_concepts; DROP TABLE kb_relations; DROP TABLE kb_links; DROP TABLE content_memberships; DROP TABLE content_collections; DROP TABLE content_fts; DROP TABLE content_exact; DROP TABLE content_index_pending;');
+      if(schemaVersion===4)db.exec('DROP TABLE content_draft_lessons; DROP TABLE content_drafts; DROP TABLE content_compatible; DROP TABLE content_search_docs; DROP TABLE content_owned; DROP TABLE kb_memberships; DROP TABLE kb_topics; DROP TABLE kb_concepts; DROP TABLE kb_relations; DROP TABLE kb_links; DROP TABLE content_memberships; DROP TABLE content_collections; DROP TABLE content_fts; DROP TABLE content_exact; DROP TABLE content_index_pending;');
       db.exec('DROP TABLE learning_resume; DROP TABLE learning_anchors; DROP TABLE learning_evidence; DROP TABLE learning_attempts; DROP TABLE learning_imports; DROP TABLE learning_revisions; DROP TABLE learning_courses; PRAGMA user_version=2;');
       db.prepare('INSERT INTO learner_records VALUES (?,?)').run('legacy-qa','prior Foundation data');
     }finally{db.close();}

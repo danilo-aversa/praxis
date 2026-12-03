@@ -14,7 +14,7 @@ export async function compareVisual(profile,{referenceRoot=root,actualRoot='qa-o
   assert.ok(Array.isArray(items)&&items.length>0,'empty visual baseline profile');
   const results=[];
   for(const item of items){
-    assert.match(item.path,/^(layout|studio|learning)\/[a-zA-Z0-9-]+\.png$/);
+    assert.match(item.path,/^(layout|studio|learning|content)\/[a-zA-Z0-9-]+\.png$/);
     const reference=await readFile(join(referenceRoot,profile,item.path));
     assert.equal(reference.length,item.size,'reference length mismatch '+item.path);
     assert.equal(sha256(reference),item.sha256,'reviewed reference corrupted '+item.path);
