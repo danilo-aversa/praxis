@@ -38,8 +38,10 @@ try {
     await page.setViewportSize({width,height:760});
     await page.waitForFunction(width=>innerWidth===width,width);
     await page.evaluate(()=>document.fonts.ready.then(()=>undefined));
+    const modal=await page.locator('dialog[open]').count()>0;
+    if(!modal)await page.evaluate(()=>scrollTo(0,0));
     const report=await page.evaluate(auditLayout);
-    await page.screenshot({path:join(output,name+'.png'),fullPage:true,animations:'disabled',scale:'css'});
+    await page.screenshot({path:join(output,name+'.png'),fullPage:!modal,animations:'disabled',scale:'css'});
     await writeFile(join(output,name+'.json'),JSON.stringify(report,null,2));
     reports.push({screen:name,...report});
   }

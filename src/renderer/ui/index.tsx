@@ -54,10 +54,10 @@ export function ConfirmDialog({open,title,children,confirmLabel='Confirm',cancel
 export function LoadingState({children='Loading…'}:{children?:ReactNode}) {
   return <div className="px-loading" role="status"><span className="px-spinner" aria-hidden="true"/>{children}</div>;
 }
-export function AppearanceControls({ appearance }: { appearance: ReturnType<typeof useAppearance> }) {
+export function AppearanceControls({ appearance, children }: { appearance: ReturnType<typeof useAppearance>; children?: ReactNode }) {
   return <div className="px-fields">
     <Select label="Theme" value={appearance.theme} onChange={e => appearance.setTheme(e.currentTarget.value as ThemeName)}>{themeNames.map(name => <option key={name}>{name}</option>)}</Select>
-    <Select label="Color mode" value={appearance.mode} onChange={e => appearance.setMode(e.currentTarget.value as ThemeMode)}><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></Select>
+    <Select label="Color mode" value={appearance.mode} onChange={e => appearance.setMode(e.currentTarget.value as ThemeMode)}><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></Select>{children}
   </div>;
 }
 export function Icon({ name }: { name: 'home' | 'settings' | 'folder' }) {
