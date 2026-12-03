@@ -12,6 +12,10 @@ Accepted by the maintainer, 2026-12-03. This approves the product-model principl
 
 Praxis is a permanent personal computer-science learning environment, not merely a course player or AI conversation archive. Understand, Experiment, Build are complementary learning activities, not prescribed navigation tabs or compulsory linear steps. Users may enter from a concept, course, practice activity, project or learning goal.
 
+## Product identity and motivation — maintainer direction
+
+Gamification is a central functional learning and memory aid, not a fictional setting or cosmetic overlay. Praxis is a credible professional/scientific computing study environment. Use technical, scientific and institutional language; a restrained futuristic/science-fiction undertone is permitted but optional. Avoid fantasy vocabulary (quests, bosses, guilds, spells), characters/avatars as mandatory narrative devices, story campaigns, fictional roleplay and excessive game-like ornament or reward interruptions. Class, Skill, Level, XP, Achievement, medals and a personal profile are appropriate; classes represent professional roles, not fantasy characters. Keep navigation, reading and assessment clear and purposeful. Motivation should reinforce retrieval, practice, mastery, repetition and feedback, not repetitive clicks, arbitrary time spent or competitive pressure. Reward mechanics never replace evidence-based mastery. Aesthetic choices are owned by CHAT 02 in direct consultation with the maintainer; these product constraints are binding, not a prescribed color palette or final theme.
+
 ## Domain vocabulary
 
 | Entity | Meaning |
@@ -27,8 +31,8 @@ Praxis is a permanent personal computer-science learning environment, not merely
 | Exercise | Bounded learning task with an objective and verification method where applicable. |
 | Laboratory | Controlled practice environment/scenario that may contain exercises; distinct from an individual exercise or trusted project. |
 | Project | User-owned real development activity and files in Workspace. |
-| Quest | Authored lesson objective/activity with a verifiable completion rule; main, side or hidden. See PD-04. |
-| Final Challenge | Lesson-level concluding assessment required for automatic completion. |
+| Task | Authored lesson objective/activity with a verifiable completion rule; core, advanced or hidden. See PD-04. |
+| Final Assessment | Lesson-level concluding assessment required for automatic completion. |
 | Achievement | Recognition derived from qualifying recorded events; separate from tasks and mastery. |
 | Evidence | Recorded result relevant to a learning objective or demonstrated skill, with provenance, conditions and revision context. |
 
@@ -65,4 +69,4 @@ Core browsing, study, portable import, deterministic assessment and local record
 
 ## Accepted decisions and deferred detail
 
-The maintainer accepted the three pillars, non-exclusive professional classes, both technology-specific and transversal skills, optional customizable learning paths (including user-authored plans), goal-driven study without compulsory onboarding assessment or class selection, and gamification integrated without replacing demonstrated mastery. The maintainer subsequently required quest-based lesson design and automatic completion (PD-04); the exact RPG reward mechanics, level thresholds, taxonomy, schemas, navigation, scoring and progression rules remain for PD-02 through PD-14. No implementation authorized by this chapter alone.
+The maintainer accepted the three pillars, non-exclusive professional classes, both technology-specific and transversal skills, optional customizable learning paths (including user-authored plans), goal-driven study without compulsory onboarding assessment or class selection, and gamification integrated without replacing demonstrated mastery. The maintainer subsequently required task-based lesson design and automatic completion (PD-04); the exact progression and reward mechanics, level thresholds, taxonomy, schemas, navigation, scoring and progression rules remain for PD-02 through PD-14. No implementation authorized by this chapter alone.

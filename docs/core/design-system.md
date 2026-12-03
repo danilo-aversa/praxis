@@ -2,6 +2,8 @@
 
 Accepted maintainer requirement, 2026-12-03. UI/UX owns the library, token system and catalog; Development owns build/tooling integration and QA owns independent verification. Implement alongside the first renderer, not as retrospective consolidation. Visual identity and exact component APIs are owned by UI/UX and are not finalized by this document.
 
+Presentation must follow the [accepted product identity and motivation principles](../features/product-model.md#product-identity-and-motivation--maintainer-direction): central functional gamification (profile, progression, skills, achievements, medals), technical/scientific vocabulary, professional UI, optional restrained futuristic undertone, no fantasy narrative or gratuitous game ornament. CHAT 02 and maintainer decide actual aesthetic tokens and layout.
+
 ## Architecture and reuse
 
 Use a single shared React UI library, proposed path `src/renderer/ui/`, with tokens, components, layouts, icons and a documented public entry point. The exact folder organization may follow the renderer scaffold. Use centralized CSS variables/tokens for color, typography, spacing, radius, elevation, focus, motion and supported themes. Feature/page components compose approved UI primitives and may implement domain-specific visualization or semantic HTML; do not confuse legitimate feature components with duplicate UI primitives.
