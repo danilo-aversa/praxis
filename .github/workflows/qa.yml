@@ -6,28 +6,29 @@ permissions:
   contents: read
   actions: read
 jobs:
-  visual-repeatability:
+  compare-existing-performance-receipts:
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:
-      - name: Compare selected original captures across two independent runs
+      - name: Summarize actual existing QA raw receipts without rerunning benchmarks
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          for run in 47192155288 47195682110; do
+          for run in 47195682110 47197145472 47195643499 47197167087; do
             for os in windows-2025 ubuntu-26.04; do
-              gh run download "$run" -R "$GITHUB_REPOSITORY" --name "qa-desktop-$os" --dir "$run/$os"
+              prefix=qa-desktop
+              if [ "$run" = 47195643499 ] || [ "$run" = 47197167087 ]; then prefix=qa-package; fi
+              gh run download "$run" -R "$GITHUB_REPOSITORY" --name "$prefix-$os" --dir "$run/$os"
             done
           done
           python - <<'PY'
-          import hashlib,pathlib,json
-          def data(run,os,name):
-              p=pathlib.Path(run)/os/name
-              if not p.exists(): p=pathlib.Path(run)/os/'qa-output'/name
-              return p.read_bytes()
-          for os in ['windows-2025','ubuntu-26.04']:
-              for name in ['layout/home-light-1024.png','layout/home-dark-1024.png','studio/dialog-dark-640.png','studio/text-scale-200-dark-640.png']:
-                  a,b=(data(r,os,name) for r in ['47192155288','47195682110'])
-                  print('PRAXIS_VISUAL_REPEAT '+json.dumps({'os':os,'path':name,'sameBytes':a==b,'baseline':hashlib.sha256(a).hexdigest(),'repeat':hashlib.sha256(b).hexdigest()}))
+          import json,pathlib,statistics
+          for p in sorted(pathlib.Path('.').glob('*/**/performance/baseline.json')):
+              d=json.loads(p.read_text())
+              def mb(n): return round(n/1024,2) if isinstance(n,(int,float)) else None
+              metric='pssKiB' if 'ubuntu' in str(p) else 'privateBytesKiB'
+              growth=d['samples']['growth']; idle=d['samples']['idle']
+              result={'file':str(p),'sourceSha':d['sha'],'harnessSha':d.get('harnessSha'),'profile':{k:d['profile'].get(k) for k in ['cpu','logicalCpus','ramBytes','os','viewport','resourceSaver','packaged']},'metric':metric,'growth':[{ 'cycle':x.get('cycle'),'MiB':mb(x.get(metric)), 'processes':len(x['processes'])} for x in growth],'idleMiB':[mb(x.get(metric)) for x in idle],'idleProcessCounts':[len(x['processes']) for x in idle], 'firstIdleByType':[{'type':x['type'],'workingSetMiB':mb(x.get('memory',{}).get('workingSetSize'))} for x in idle[0]['processes']], 'lastIdleByType':[{'type':x['type'],'workingSetMiB':mb(x.get('memory',{}).get('workingSetSize'))} for x in idle[-1]['processes']]}
+              print('PRAXIS_RAW_QA '+json.dumps(result))
           PY
