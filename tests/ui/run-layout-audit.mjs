@@ -52,6 +52,16 @@ try {
   await fixture.setContent('<main><section data-layout-group style="display:flex;gap:12px"><button style="min-height:36px;min-width:36px">One</button><button style="min-height:36px;min-width:36px">Two</button></section></main>');
   const good=await fixture.evaluate(auditLayout);
   assert.equal(good.issues.length,0,JSON.stringify(good));
+  // A collapsed details element can retain ghost geometry in Chromium.
+  // The same actually overlapping controls must still be detected when opened.
+  await fixture.setContent('<main><details><summary>Options</summary><div style="position:relative;height:70px"><button style="position:absolute;top:0;left:0;width:100px;height:40px">First</button><button style="position:absolute;top:10px;left:10px;width:100px;height:40px">Second</button></div></details><div style="opacity:0"><button>Invisible command</button></div></main>');
+  const closed=await fixture.evaluate(auditLayout);
+  assert.equal(closed.counts.controls,1,JSON.stringify(closed));
+  assert.equal(closed.issues.length,0,JSON.stringify(closed));
+  await fixture.locator('summary').click();
+  const opened=await fixture.evaluate(auditLayout);
+  assert.equal(opened.counts.controls,3,JSON.stringify(opened));
+  assert.ok(opened.issues.some(x=>x.code==='overlapping-controls'),'visible overlap not detected');
   await writeFile(join(output,'summary.json'),JSON.stringify(reports,null,2));
   console.log(JSON.stringify({screens:reports.length,errors:reports.reduce((n,r)=>n+r.counts.errors,0),warnings:reports.reduce((n,r)=>n+r.counts.warnings,0),fixtures:'PASS'}));
   assert.equal(reports.reduce((n,r)=>n+r.counts.errors,0),0,'Rendered layout errors; inspect qa-output/layout');

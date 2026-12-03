@@ -4,16 +4,30 @@ export function auditLayout() {
   const root=document.documentElement;
   const rect=e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height,right:r.right,bottom:r.bottom};};
   const px=v=>Number.parseFloat(v)||0;
+  // Closed native details may retain nonzero descendant layout boxes even
+  // though the browser does not paint them. Do not compare these ghost boxes.
+  const hiddenAncestor=new WeakMap();
+  const hiddenByAncestor=e=>{
+    if(!e)return false;
+    if(hiddenAncestor.has(e))return hiddenAncestor.get(e);
+    const s=getComputedStyle(e);
+    const result=e.hidden||e.getAttribute('aria-hidden')==='true'||s.display==='none'||s.opacity==='0'||hiddenByAncestor(e.parentElement);
+    hiddenAncestor.set(e,Boolean(result));return Boolean(result);
+  };
   const visible=e=>{
+    if(e.closest('dialog:not([open])')||hiddenByAncestor(e))return false;
+    for(let d=e.closest('details:not([open])');d;d=d.parentElement?.closest('details:not([open])')){
+      if(d!==e&&!([...d.children].find(c=>c.tagName==='SUMMARY')?.contains(e)))return false;
+    }
     const r=rect(e),s=getComputedStyle(e);
-    return r.width>0&&r.height>0&&s.visibility==='visible'&&s.display!=='none'&&s.opacity!=='0'&&!e.closest('[hidden],[aria-hidden="true"]');
+    return r.width>0&&r.height>0&&s.visibility==='visible';
   };
   const id=e=>e.id?'#'+e.id:e.tagName.toLowerCase()+(typeof e.className==='string'&&e.className.trim()?'.'+e.className.trim().split(/\s+/).join('.'):'');
   const add=(code,severity,e,observed,threshold)=>issues.push({code,severity,element:id(e),bounds:rect(e),observed,threshold});
   if(root.scrollWidth>root.clientWidth+1)add('document-overflow','error',root,root.scrollWidth-root.clientWidth,1);
   const modal=document.querySelector('dialog:modal');
   const scope=modal||document.querySelector('main')||document.body;
-  const controls=[...(modal||document).querySelectorAll('button,input,select,textarea,summary,a[href],[role="button"],[role="tab"]')].filter(visible);
+  const controls=[...(modal||document).querySelectorAll('button,input,select,textarea,summary,a[href],[role="button"],[role="tab"]')].map(e=>e.matches('input[role="switch"]')?e.closest('label')??e:e).filter(visible);
   for(const e of controls){
     const r=rect(e);
     if(r.width<24||r.height<24)add('small-target','warning',e,Math.min(r.width,r.height),24);
