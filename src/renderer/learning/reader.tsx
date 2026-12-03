@@ -33,11 +33,11 @@ function ActivityForm({activity,kind,succeeded,eligible=true,busy,onSubmit}:Acti
   return <section className="px-study-activity" aria-label={activity.title}>
     {kind!=='practice'&&<div className="px-study-task-heading"><h4>{activity.title}</h4><span className="px-study-meta">{succeeded?'Succeeded':!eligible?'Locked':'Available'}</span></div>}
     {activity.instructions&&<p>{activity.instructions}</p>}
+    {kind!=='practice'&&<p className="px-study-meta">Pass: {activity.passPercent}%{activity.questions.some(q=>q.critical)?' and all essential criteria':''}. No timer. Local, unverified assistance.</p>}
     {!eligible?<Notice>Complete all Core Tasks to unlock the Final Assessment.</Notice>:<>
       {kind!=='practice'&&!expanded&&!result?<Actions><Button variant={kind==='final'?'primary':'secondary'} disabled={busy} onClick={()=>setExpanded(true)}>{kind==='final'?'Start Final Assessment':succeeded?'Practice again':'Start task'}</Button></Actions>:
       <>
-        {kind!=='practice'&&<p className="px-study-meta">Pass: {activity.passPercent}%{activity.questions.some(q=>q.critical)?' and all essential criteria':''}. No timer. Local, unverified assistance.</p>}
-        {result?<div className="px-study-stack" ref={resultRef} tabIndex={-1} aria-label="Attempt result"><AttemptResult attempt={result.attempt} questions={activity.questions}/><Actions><Button disabled={busy} onClick={retry}>Retry</Button></Actions></div>:
+        {result?<div className="px-study-stack" ref={resultRef} tabIndex={-1} aria-label="Attempt result"><AttemptResult attempt={result.attempt} questions={activity.questions}/>{result.evidence.length>0&&<p className="px-study-meta">Recorded evidence: {result.evidence.length} criteria · local, unverified assistance</p>}<Actions><Button disabled={busy} onClick={retry}>Retry</Button></Actions></div>:
         <div className="px-study-stack">{activity.questions.map(q=><div key={q.id} className="px-study-question">{q.critical&&<p className="px-study-meta">Essential criterion</p>}<ChoiceGroup label={q.prompt} choices={q.choices.map(c=>({id:c.id,label:c.text}))} value={answers[q.id]} disabled={busy||pending} onChange={value=>setAnswers(prev=>({...prev,[q.id]:value}))}/></div>)}<Actions><Button variant="primary" disabled={!complete||(busy&&!pending)} busy={pending} onClick={()=>void submit()}>{kind==='practice'?'Check answer':'Submit answers'}</Button></Actions></div>}
       </>}
     </>}
@@ -67,8 +67,8 @@ function StudyDocument({lesson,course,operation,run,failure,onLesson,onBack,regi
   const lessonIndex=ordered.findIndex(l=>l.id===lesson.lessonId);
   const ref:LessonRef={courseId:lesson.courseId,revisionId:lesson.revisionId,lessonId:lesson.lessonId};
   const anchorNodes=useRef(new Map<string,HTMLElement>());
-  const lastSaved=useRef(initialAnchor?.blockId??lesson.anchor?.blockId??'');
-  const pendingAnchor=useRef(lastSaved.current||blocks[0]?.id||'');
+  const lastSaved=useRef('');
+  const pendingAnchor=useRef(initialAnchor?.blockId??lesson.anchor?.blockId??blocks[0]?.id??'');
   const explicitJump=useRef(false);
   const saving=useRef(false);
   const timer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
@@ -141,13 +141,13 @@ function StudyDocument({lesson,course,operation,run,failure,onLesson,onBack,regi
       <div className="px-study-stack"><Select label="Lesson" value={lesson.lessonId} disabled={busy} options={ordered.map(l=>({value:l.id,label:l.title}))} onChange={e=>void changeLesson(e.currentTarget.value)}/>{allOutline.length>0&&<Select label="Reading outline" value={selected} disabled={busy} options={allOutline} onChange={e=>{jump(e.currentTarget.value,true);void flush();}}/>}</div>
     </Panel>}
     <article aria-label="Lesson content" className="px-study-document">{blocks.map(block=><section className="px-study-block" data-block-id={block.id} key={block.id} ref={node=>{if(node)anchorNodes.current.set(block.id,node);else anchorNodes.current.delete(block.id);}} tabIndex={-1}><SemanticBlock block={block} onSubmit={submit} busy={busy}/></section>)}</article>
-    {!focusMode&&<><Panel title="Core Tasks">{core.map(t=><ActivityForm key={t.id} kind="core" activity={t} succeeded={progress.coreSucceeded.includes(t.id)} busy={busy} onSubmit={submit}/>)}</Panel>
+    <div className="px-study-stack" hidden={focusMode}><Panel title="Core Tasks">{core.map(t=><ActivityForm key={t.id} kind="core" activity={t} succeeded={progress.coreSucceeded.includes(t.id)} busy={busy} onSubmit={submit}/>)}</Panel>
     {advanced.length>0&&<Panel title="Advanced Tasks">{advanced.map(t=><ActivityForm key={t.id} kind="advanced" activity={t} succeeded={progress.advancedSucceeded.includes(t.id)} busy={busy} onSubmit={submit}/>)}</Panel>}
     <Panel title="Final Assessment"><ActivityForm kind="final" activity={lesson.finalAssessment} succeeded={progress.finalPassed} eligible={progress.finalEligible} busy={busy} onSubmit={submit}/></Panel>
     <Panel title="Results"><CompletionLabel completed={progress.completed} fullCompletion={progress.fullCompletion}/>{progress.completed?<p>{progress.fullCompletion?'All required and advanced objectives are satisfied.':'Required objectives satisfied. Optional advanced tasks remain.'}</p>:<p>{progress.finalEligible?'Pass the Final Assessment to complete the lesson.':'Complete the Core Tasks before the Final Assessment.'}</p>}
       <Actions><Button disabled={busy} onClick={()=>historyOpen?setHistoryOpen(false):loadHistory()}>{historyOpen?'Hide attempt history':'Attempt history'}</Button></Actions>
       {historyOpen&&<div className="px-study-stack">{!history?<LoadingState>Loading attempts…</LoadingState>:history.length===0?<p>No attempts yet.</p>:history.map(a=><Disclosure key={a.id} label={(a.kind==='final'?'Final Assessment':a.kind==='practice'?'Self-check':a.kind==='core'?'Core Task':'Advanced Task')+' · '+(a.passed?'Passed':'Not passed')+' · '+Math.round(a.percent*10)/10+'% · '+new Date(a.submittedAt).toLocaleString()} defer><AttemptResult attempt={a}/></Disclosure>)}{historyNext!==null&&<Actions><Button disabled={busy} onClick={()=>loadHistory(historyNext)}>Load more attempts</Button></Actions>}</div>}
-    </Panel></>}
+    </Panel></div>
   </Content></>;
 }
 export default function ReaderView({target,initialAnchor,run,operation,failure,onLesson,onBack,registerFlush}:{target:LessonRef;initialAnchor?:Anchor;run:LearningRun;operation:LearningOperation|null;failure?:string;onLesson:(ref:LessonRef)=>void;onBack:()=>void;registerFlush:(flush:(()=>Promise<boolean>)|null)=>void}){

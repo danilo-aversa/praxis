@@ -27,7 +27,7 @@ export function auditLayout() {
   if(root.scrollWidth>root.clientWidth+1)add('document-overflow','error',root,root.scrollWidth-root.clientWidth,1);
   const modal=document.querySelector('dialog:modal');
   const scope=modal||document.querySelector('main')||document.body;
-  const controls=[...(modal||document).querySelectorAll('button,input,select,textarea,summary,a[href],[role="button"],[role="tab"]')].map(e=>e.matches('input[role="switch"]')?e.closest('label')??e:e).filter(visible);
+  const controls=[...(modal||document).querySelectorAll('button,input,select,textarea,summary,a[href],[role="button"],[role="tab"]')].map(e=>e.matches('input[role="switch"],input[type="radio"]')?e.closest('label')??e:e).filter(visible);
   for(const e of controls){
     const r=rect(e);
     if(r.width<24||r.height<24)add('small-target','warning',e,Math.min(r.width,r.height),24);
@@ -133,7 +133,7 @@ export function auditLayout() {
   const short=s=>String(s??'').trim().replace(/\s+/g,' ').slice(0,240);
   const controlLabel=e=>short(e.getAttribute('aria-label')||e.getAttribute('aria-labelledby')?.split(/\s+/).map(key=>document.getElementById(key)?.textContent??'').join(' ')||[...(e.labels??[])].map(label=>label.innerText).join(' ')||e.innerText||e.getAttribute('title'));
   const context={heading:[...scope.querySelectorAll('h1,h2,h3')].filter(visible).slice(0,30).map(e=>short(e.innerText)),theme:root.dataset.theme??null,mode:root.dataset.mode??null,textScale:getComputedStyle(root).getPropertyValue('--text-scale').trim(),resourceSaver:root.dataset.resourceSaver==='true',scroll:{x:scrollX,y:scrollY},modal:!!modal,
-    controls:controls.slice(0,100).map(e=>({label:controlLabel(e),role:e.getAttribute('role')??(e.matches('label:has(input[role="switch"])')?'switch':e.tagName.toLowerCase()),disabled:e.matches(':disabled,[aria-disabled=true]')||!!e.querySelector(':disabled'),bounds:rect(e)})),
+    controls:controls.slice(0,100).map(e=>({label:controlLabel(e),role:e.getAttribute('role')??(e.matches('label:has(input[role="switch"])')?'switch':e.matches('label:has(input[type="radio"])')?'radio':e.tagName.toLowerCase()),disabled:e.matches(':disabled,[aria-disabled=true]')||!!e.querySelector(':disabled'),bounds:rect(e)})),
     copy:[...scope.querySelectorAll('p,h1,h2,h3,h4')].filter(visible).slice(0,50).map(e=>({text:short(e.innerText),bounds:rect(e)}))};
   const report={context,viewport:{width:root.clientWidth,height:root.clientHeight},counts:{controls:controls.length,textBlocks:visibleTextBlocks,outlinedContainers:containers.length,errors:issues.filter(x=>x.severity==='error').length,warnings:issues.filter(x=>x.severity==='warning').length},groups,issues};
   return report;
