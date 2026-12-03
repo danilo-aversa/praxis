@@ -47,7 +47,7 @@ One local-first MCP server exposes shared, scoped application use cases to compa
 
 ## Accepted educational runtime architecture
 
-Three complementary modes: Explorer (proposed working label for declarative interactive concept exploration, formerly Simulation), Laboratory (qualified restricted executable exercises), and Workspace (explicitly trusted real development). Central Runtime Manager supports existing and managed toolchains, exact versions and per-process environments; execution integrates with Storage Manager and Janitor. Monaco Editor and xterm.js are implementation candidates, with LSP/DAP added incrementally. See [ADR-006](../decisions/ADR-006-educational-runtimes.md). Final UI terminology and concrete isolation backend qualification are pending.
+Three complementary modes: Explorer (declarative interactive concept exploration), Laboratory (qualified restricted executable exercises), and Workspace (explicitly trusted real development). Central Runtime Manager supports existing and managed toolchains, exact versions and per-process environments; execution integrates with Storage Manager and Janitor. Monaco Editor and xterm.js are implementation candidates, with LSP/DAP added incrementally. See [ADR-006](../decisions/ADR-006-educational-runtimes.md). Explorer terminology was accepted in PD-07; concrete isolation backend qualification is pending.
 
 ## Accepted local-first, cloud-optional persistence
 
@@ -60,3 +60,7 @@ Official glossary, standardized assessments and skill/class registries are curat
 Portable course packages contain authored content and assets. Learner progress references stable course/lesson/block identifiers and revisions. Updating a course must not silently erase progress or alter historical attempts. Provider credentials and conversations are separate from exported courses.
 
 See [course format](../features/course-format.md) and [learning experience](../features/learning-experience.md).
+
+See [PD-14 integrated subsystem contracts and acceptance](system-integration.md) (accepted) for the cross-feature ownership, identity, state and proposed delivery map.
+
+Performance and resource efficiency are mandatory from Foundation; see [PD-15](performance.md) for proposed budgets, bounded cache, lazy loading, offline mobility and independent regression qualification.

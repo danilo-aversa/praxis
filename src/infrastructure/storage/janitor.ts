@@ -102,15 +102,17 @@ export class Janitor {
     for(const row of this.rows()){if(row.active||row.pinned||row.referenced)continue;try{this.checked(row);}catch(error){if(missing(error))this.db.prepare('DELETE FROM artifacts WHERE id=?').run(row.id);}}
     this.save('lastCleanup',result);return result;
   }
-  inspect():StorageInspection{
+  inspect(check:()=>void=()=>{}):StorageInspection{
     const usage=categories.map(category=>{
+      check();
       const path=this.paths[category],errors:string[]=[];
       let bytes=0,ownedBytes=0;
       const walk=(dir:string)=>{
+        check();
         try{
           canonical(dir);
-          for(const name of readdirSync(dir)){const child=join(dir,name);try{const st=lstatSync(child);if(st.isSymbolicLink())continue;if(st.isDirectory())walk(child);else if(st.isFile())bytes+=st.size;}catch(error){errors.push(String(error));}}
-        }catch(error){errors.push(String(error));}
+          for(const name of readdirSync(dir)){check();const child=join(dir,name);try{const st=lstatSync(child);if(st.isSymbolicLink())continue;if(st.isDirectory())walk(child);else if(st.isFile())bytes+=st.size;}catch(error){check();errors.push(String(error));}}
+        }catch(error){check();errors.push(String(error));}
       };
       walk(path);
       for(const row of this.rows().filter(x=>x.category===category)){try{ownedBytes+=this.checked(row).bytes;}catch(error){if(!missing(error))errors.push(String(error));}}

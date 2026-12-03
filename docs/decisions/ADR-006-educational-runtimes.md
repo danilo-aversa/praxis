@@ -11,11 +11,11 @@ related_to: [ADR-002, ADR-003, ADR-005, FEAT-LEARNING, FEAT-STORAGE-MANAGEMENT]
 
 ## Decision
 
-The maintainer approved Infrastructure Step 06 on 2026-12-03, with a reservation about the proposed name Simulation because it overlaps conceptually with Laboratory. The architecture is accepted; **Explorer** (Concept Explorer) is the proposed replacement working label, pending confirmation of final UI terminology.
+The maintainer approved Infrastructure Step 06 on 2026-12-03, with a reservation about the proposed name Simulation because it overlaps conceptually with Laboratory. The architecture is accepted; the maintainer subsequently accepted **Explorer** as the name in PD-07 on 2026-12-03.
 
 | Mode | Purpose | Execution boundary |
 | --- | --- | --- |
-| Explorer (working label; formerly Simulation) | Understand concepts through interactive models, diagrams and visual experiments | Declarative native components; no arbitrary imported code |
+| Explorer | Understand concepts through interactive models, diagrams and visual experiments | Declarative native components; no arbitrary imported code |
 | Laboratory | Write and execute exercises, inspect results and run assessments | Explicit execution within a qualified restricted environment |
 | Workspace | Develop real software using projects, shell, Git and toolchains | Trusted user-authorized native development environment; not a sandbox |
 

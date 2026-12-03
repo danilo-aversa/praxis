@@ -23,6 +23,8 @@ jobs:
           allow-alpha: true
       - run: npm install --global pnpm@12.26.0
       - run: pnpm install --frozen-lockfile --prod=false
+      - run: node --test tests/qa/design-system.node.mjs
+      - run: node tests/qa/design-system.mjs
       - run: pnpm typecheck
       - run: pnpm test
       - id: build
