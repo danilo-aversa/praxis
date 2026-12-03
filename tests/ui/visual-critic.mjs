@@ -106,7 +106,7 @@ const receiptPath=(root,id)=>join(output(root),'reviews',id.replace('/','--')+'.
 function validateReceipt(manifest,receipt){
   const e=manifest.entries.find(e=>e.id===receipt.screen);
   assert.ok(e&&receipt.revision===manifest.revision&&receipt.imageSha256===e.imageSha256&&receipt.reportSha256===e.reportSha256,'Review is not bound to this exact capture');
-  assert.ok(['human','assisted','local-model'].includes(receipt.reviewer)&&bounded(receipt.reviewerLabel,120),'Invalid reviewer provenance');
+  assert.ok(['human','assisted','local-model'].includes(receipt.reviewer)&&bounded(receipt.reviewerLabel,120)&&!receipt.reviewerLabel.startsWith('REPLACE'),'Invalid reviewer provenance');
   validateReview(receipt.review);
   return receipt;
 }
@@ -132,6 +132,8 @@ export async function prepare(root,{revision,platform}){
   const manifest=await scan(root,revision,platform);
   await mkdir(join(output(root),'reviews'),{recursive:true});
   await writeFile(manifestPath(root),json(manifest));
+  const first=manifest.entries.find(e=>e.id===manifest.recommended[0])??manifest.entries[0];
+  await writeFile(join(output(root),'review-template.json'),json({screen:first.id,revision:manifest.revision,imageSha256:first.imageSha256,reportSha256:first.reportSha256,reviewer:'assisted',reviewerLabel:'REPLACE with actual reviewer',review:{findings:[],intentional:[],uncertainty:[]}}));
   await writeFile(join(output(root),'review-instructions.md'),instructions+'\n\nReview the original PNG and paired JSON.\n\n'+JSON.stringify(reviewSchema,null,2)+'\n');
   await render(root,manifest);
   return manifest;

@@ -39,6 +39,14 @@ export function auditLayout() {
       const clippedY=['clip','hidden'].includes(ps.overflowY)&& (r.y<top-2||r.bottom>bottom+2);
       if(clippedX||clippedY){add('ancestor-clipping','error',e,{ancestor:id(p),axis:clippedX?'x':'y'},2);break;}
     }
+    // Busy-capable shared buttons have a centered label by design, including idle state.
+    if(e.matches('button.px-button:has(>.px-busy-slot)')){
+      const label=e.querySelector(':scope > .px-button-label');
+      if(label&&visible(label)){
+        const l=rect(label),offset=(l.x+l.width/2)-(r.x+r.width/2);
+        if(Math.abs(offset)>2)add('off-center-command-label','warning',e,Math.round(offset*10)/10,2);
+      }
+    }
     if(e.tagName==='BUTTON'&&(e.innerText||'').trim()){const range=document.createRange();range.selectNodeContents(e);const text=range.getBoundingClientRect(),s=getComputedStyle(e);if(r.width>320&&text.width>0&&text.width/r.width<.22)add('oversized-control','warning',e,Math.round(text.width/r.width*100),22);const expected=Math.max(36,text.height+px(s.paddingTop)+px(s.paddingBottom)+px(s.borderTopWidth)+px(s.borderBottomWidth));if(text.height>0&&r.height-expected>12)add('oversized-control-height','warning',e,Math.round(r.height-expected),12);}
   }
   for(let i=0;i<controls.length;i++)for(let j=i+1;j<controls.length;j++){
