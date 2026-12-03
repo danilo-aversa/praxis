@@ -35,7 +35,7 @@ async function selectAnswers(scope,questions,wrong=[]){
     await radio.check();assert.equal(await radio.isChecked(),true);
   }
 }
-async function waitUnbusy(page){await nav(page,'Library').waitFor();await page.waitForFunction(()=>!document.querySelector('nav[aria-label="Main navigation"] button:disabled'));}
+export async function waitUnbusy(page){await nav(page,'Library').waitFor();await page.waitForFunction(()=>!document.querySelector('nav[aria-label="Main navigation"] button:disabled'));}
 export async function runLearningUI(){
   const output=process.env.PRAXIS_QA_LEARNING_OUTPUT??'qa-output/learning';
   let s;const report={schema:1,sourceSha:process.env.QA_PACKAGE_SHA??process.env.GITHUB_SHA??'local-unrecorded',harnessSha:process.env.GITHUB_SHA??'local-unrecorded',platform:process.platform,packaged:!!process.env.PRAXIS_QA_EXECUTABLE,scenarios:[],captures:[],errors:[]};
@@ -47,7 +47,12 @@ export async function runLearningUI(){
     await page.evaluate(()=>scrollTo(0,0));await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
     const layout=await page.evaluate(auditLayout);
     const file=join(output,name);
-    await page.screenshot({path:file+'.png',fullPage:true,animations:'disabled',scale:'css'});
+    if(zoom===1)await page.screenshot({path:file+'.png',fullPage:!name.includes('long'),animations:'disabled',scale:'css'});
+    else{
+      const data=await win.evaluate(async w=>(await w.webContents.capturePage()).toPNG().toString('base64'));
+      const png=Buffer.from(data,'base64');assert.ok(png.readUInt32BE(16)>=width/zoom-2,'native zoom screenshot size');
+      await writeFile(file+'.png',png);
+    }
     await writeFile(file+'.json',JSON.stringify(layout,null,2));report.captures.push({name,errors:layout.counts.errors,warnings:layout.counts.warnings});
     assert.equal(layout.counts.errors,0,name+' layout errors: '+JSON.stringify(layout.issues));
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1),name+' document overflow');
@@ -63,17 +68,20 @@ export async function runLearningUI(){
       await command(s.page,names.course).waitFor();
       await uiImport(s,fixtures.valid,'duplicate','This course revision is already installed.');
       assert.equal((await call('listCourses')).items.length,1);
-      await goLibrary(s.page); // remounting is not required if already here; receipt still valid
+      await nav(s.page,'Home').click();await heading(s.page,'Home').waitFor();await goLibrary(s.page);
       await capture('library-light-1024');
       await openCourse(s.page,names.course);
       assert.equal(await command(s.page,names.first).count(),1);assert.equal(await command(s.page,names.second).count(),1);
       await openLesson(s.page,names.first);await waitUnbusy(s.page);
+      await capture('reader-light-1024');
     });
     await check('native semantic blocks and keyboard self-check',async()=>{
       const page=s.page;
       assert.equal(await page.getByRole('article',{name:'Lesson content'}).locator('[data-block-id]').count(),5);
       await heading(page,'Invariant and strategy').waitFor();assert.match(await block(page,'code').innerText(),/return -1/);
-      assert.match(await block(page,'diagram').innerText(),/Candidate range/);
+      await block(page,'diagram').getByRole('img',{name:/Diagram/}).waitFor();
+      await block(page,'diagram').getByText('Diagram text alternative',{exact:true}).click();
+      await block(page,'diagram').getByText('Candidate range',{exact:true}).last().waitFor();
       assert.equal(await command(page,'Start Final Assessment').count(),0);
       await page.getByText('Complete all Core Tasks to unlock the Final Assessment.',{exact:true}).waitFor();
       assert.equal(await page.getByText('QA feedback:',{exact:false}).count(),0,'feedback disclosed before submission');
