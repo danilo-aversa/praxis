@@ -1,7 +1,7 @@
 # 01 — Project Direction
 
 Updated: 2026-12-03. Status: Foundation cycle 2; initial scaffold and independent fixture suite integrated.
-Milestone: [Foundation #1](https://github.com/danilo-aversa/praxis/issues/1). Offline learning #2 remains next scope.
+Milestone: [Foundation #1](https://github.com/danilo-aversa/praxis/issues/1). Parallel gate: [Product Design #10](https://github.com/danilo-aversa/praxis/issues/10). Offline learning #2 and later features blocked until both are complete.
 
 ## Integrated baseline
 - [PR #7](https://github.com/danilo-aversa/praxis/pull/7) merged: initial Electron/React scaffold, pinned experimental toolchain, typed IPC, directory configuration and restart/FTS5 smoke. Branch CI [47124305462](https://github.com/danilo-aversa/praxis/actions/runs/47124305462) succeeded on Windows/Linux (frozen install, typecheck, unit, build, smoke).
@@ -14,6 +14,9 @@ Milestone: [Foundation #1](https://github.com/danilo-aversa/praxis/issues/1). Of
 - 03 Development: [#9 handoff](https://github.com/danilo-aversa/praxis/issues/9#issuecomment-7381248515). Real storage lifecycle, SQLite, Janitor, recovery, relocation and typed contracts; coordinate CI with QA. Use fresh main.
 - 04 QA: [#5 handoff](https://github.com/danilo-aversa/praxis/issues/5#issuecomment-7381249383). Test current product independently on both OSes; compliance gate, visual/accessibility harness; qualify #9 when implemented. No final screenshot baselines before design agreement.
 - 01 Direction: review and integrate next compatible PRs, check actual main CI and independent QA, manage dependency order. Provide a concise per-role completed/next recap every assignment turn.
+
+## Product Design
+Direction and maintainer will define the complete product behavior and subsystems before feature implementation. [Design index](../core/product-design.md), first discussion PD-01 product model/journey; other topics pending. Specialist Foundation mandates stay in force; 02 discusses aesthetics directly with maintainer. Focused specialist design input as needed; no extra role.
 
 ## Completion gates
 Production storage/Janitor and relocation, shared UI and blocking compliance/visual tests, actual integrated Windows/Linux QA, packaged launch remain outstanding. No public release, paid hosting, Supabase or public MCP relay in this milestone. Exact final UI direction, official content license and Explorer naming remain unresolved.
