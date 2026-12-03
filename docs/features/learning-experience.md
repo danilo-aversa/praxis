@@ -11,7 +11,7 @@ related_to: [FEAT-COURSE-FORMAT]
 
 ## Reader and library
 
-Courses form an ordered curriculum of modules and lessons. The reader prioritizes clear, concise explanations, diagrams, accessible interactive blocks and search. Tutor output that teaches durable concepts should become structured lesson content, not remain trapped in a chat. Existing lessons can receive explicit, versioned additions or corrections. The maintainer requires recurring task-based instructional lessons: mandatory core tasks and final examination, optional advanced tasks/full completion and hidden achievements, with automatic completion rather than manual marking. See [PD-04 Reader](reader.md) for accepted functional rules and remaining implementation details. See [PD-11 Library](library.md) for the draft resource management, search and interoperability design.
+Courses form an ordered curriculum of modules and lessons. The reader prioritizes clear, concise explanations, diagrams, accessible interactive blocks and search. Tutor output that teaches durable concepts should become structured lesson content, not remain trapped in a chat. Existing lessons can receive explicit, versioned additions or corrections. The maintainer requires recurring task-based instructional lessons: mandatory core tasks and final examination, optional advanced tasks/full completion and hidden achievements, with automatic completion rather than manual marking. See [PD-04 Reader](reader.md) for accepted functional rules and remaining implementation details. See [PD-11 Library](library.md) for the accepted resource management, search and interoperability design. See [PD-12 Application shell and UX](application-shell.md) for the draft navigation and cross-feature interaction model.
 
 ## Tutor and practice
 

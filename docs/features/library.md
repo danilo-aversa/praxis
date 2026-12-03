@@ -1,13 +1,13 @@
 ---
 id: PD-11
 title: Library, search and interoperability
-status: draft
+status: accepted
 related_to: [PD-01, PD-02, PD-03, PD-04, PD-05, PD-06, PD-07, PD-08, PD-09, PD-10, ADR-005, ADR-008, ADR-009, FEAT-STORAGE-MANAGEMENT]
 ---
 
 # PD-11 — Library, search and interoperability
 
-Draft for maintainer review, 2026-12-03. Accepted PD-01–10, infrastructure ADRs and storage requirements remain binding. This is the functional model for resource discovery, ownership, portability and recovery, not a new database or file-format implementation. The integrated blueprint gate remains binding.
+Accepted by the maintainer, 2026-12-03. Accepted PD-01–10, infrastructure ADRs and storage requirements remain binding. This is the functional model for resource discovery, ownership, portability and recovery, not a new database or file-format implementation. The integrated blueprint gate remains binding.
 
 ## Purpose and boundaries
 
@@ -80,6 +80,6 @@ Restore: inspect/validate manifest, integrity, compatibility and available space
 - Consistent backup with active SQLite writer safely handled; actual restore to different configured path preserves content, progress, evidence and XP without duplication; missing external files and credentials explicitly require reconnection.
 - QA exercises actual import/export, search, revisions, dependency states, storage ownership, crash recovery, backup restore, accessibility and performance on representative supported platforms.
 
-## Decisions for maintainer review
+## Accepted decisions and deferred detail
 
-Approve or refine unified local resource library, virtual collections/tags, FTS5 search and permission-aware results, managed/external ownership, shared portable package service and conflict rules, independent official catalog distribution, revision-safe asset lifecycle and separate private backup/restore. Exact schema/format extensions, optional semantic retrieval, catalog distribution details, limits, retention/backup scheduling, reference-material format support and final UX remain to qualify in PD-12/13/14. Official content licensing remains pending. No new implementation, tests, provider or specialist assignment authorized by this proposal.
+The maintainer accepted unified local resource library, virtual collections/tags, FTS5 search and permission-aware results, managed/external ownership, shared portable package service and conflict rules, independent official catalog distribution, revision-safe asset lifecycle and separate private backup/restore. Exact schema/format extensions, optional semantic retrieval, catalog distribution details, limits, retention/backup scheduling, reference-material format support and final UX remain to qualify in PD-12/13/14. Official content licensing remains pending. No new implementation, tests, provider or specialist assignment authorized by this proposal.
