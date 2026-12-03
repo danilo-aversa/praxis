@@ -59,10 +59,10 @@ export function Button({ variant = 'secondary', className = '', type = 'button',
     {busy !== undefined && <span className="px-busy-slot" aria-hidden="true">{busy && <span className="px-spinner"/>}</span>}<span className="px-button-label">{children}</span>
   </button>;
 }
-export function Select({ label, children, id, ...props }: SelectHTMLAttributes<HTMLSelectElement> & { label: string }) {
+export function Select({ label, children, options, id, ...props }: SelectHTMLAttributes<HTMLSelectElement> & { label: string; options?: ReadonlyArray<{value:string;label:string}> }) {
   const generated = useId();
   const controlId = id ?? generated;
-  return <label className="px-field" htmlFor={controlId}><span id={generated + "-label"}>{label}</span><select {...props} id={controlId} aria-labelledby={generated + "-label"}>{children}</select></label>;
+  return <label className="px-field" htmlFor={controlId}><span id={generated + "-label"}>{label}</span><select {...props} id={controlId} aria-labelledby={generated + "-label"}>{options?.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}{children}</select></label>;
 }
 export function Switch({label,checked,onChange,disabled}:{label:string;checked:boolean;onChange:(value:boolean)=>void;disabled?:boolean}){
   return <label className="px-switch"><input type="checkbox" role="switch" checked={checked} disabled={disabled} onChange={e=>onChange(e.currentTarget.checked)}/><span className="px-switch-track" aria-hidden="true"/><span>{label}</span></label>;

@@ -26,7 +26,7 @@ export function LocationEditor({config,onChange,operation,run,rootLabel='Choose 
     <Actions><Button disabled={busy&&operation!=='choose'} busy={operation==='choose'} onClick={chooseRoot}>{rootLabel}</Button>{rootActions}</Actions>
     <Disclosure label="Custom category locations">
       <div className="px-storage-editor">
-        <Select label="Storage category" value={category} disabled={busy} onChange={e=>setCategory(e.currentTarget.value as Category)}>{categories.map(c=><option key={c} value={c}>{titleCase(c)}</option>)}</Select>
+        <Select label="Storage category" value={category} disabled={busy} onChange={e=>setCategory(e.currentTarget.value as Category)} options={categories.map(c=>({value:c,label:titleCase(c)}))}/>
         <Actions><Button busy={operation==='override'} disabled={busy&&operation!=='override'} onClick={chooseOverride}>Choose override directory</Button>{config.overrides[category]&&<Button disabled={busy} onClick={removeOverride}>Use data root</Button>}</Actions>
         <p>Each override uses a dedicated Praxis subfolder.</p>
         {Object.keys(config.overrides).length>0&&<PathList paths={categories.filter(c=>config.overrides[c]!==undefined).map(c=>({label:titleCase(c),path:config.overrides[c]!}))}/>}
@@ -108,7 +108,7 @@ export function StorageSettings({storage,onStorage,operation,run,failure,cancelI
       {!receipt&&inspection?.lastCleanup&&<Disclosure label="Last cleanup"><CleanupReceipt receipt={inspection.lastCleanup}/></Disclosure>}
       <Disclosure label="Retention policies">
         {!inspection?<Actions><Button busy={operation==='inspect'} disabled={busy&&operation!=='inspect'} onClick={inspect}>Load retention policies</Button></Actions>:<div className="px-storage-form">
-          <Select label="Disposable category" value={category} disabled={busy} onChange={e=>selectCategory(e.currentTarget.value as DisposableCategory)}>{disposableCategories.map(c=><option key={c} value={c}>{titleCase(c)}</option>)}</Select>
+          <Select label="Disposable category" value={category} disabled={busy} onChange={e=>selectCategory(e.currentTarget.value as DisposableCategory)} options={disposableCategories.map(c=>({value:c,label:titleCase(c)}))}/>
           <div className="px-fields"><TextField label="Maximum age (days)" type="number" min="0" step="any" value={age} disabled={busy} onChange={e=>{setAge(e.currentTarget.value);setPolicySaved(false);}}/><TextField label="Maximum size (MiB)" type="number" min="0" step="any" value={size} disabled={busy} onChange={e=>{setSize(e.currentTarget.value);setPolicySaved(false);}}/></div>
           {policyError&&<Notice kind="error">{policyError}</Notice>}{policySaved&&<Notice kind="success">Retention saved.</Notice>}
           <Actions><Button variant="primary" busy={operation==='retention'} disabled={busy&&operation!=='retention'} onClick={savePolicy}>Save retention</Button></Actions>
