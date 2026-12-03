@@ -137,3 +137,19 @@ export function PathList({ paths }: { paths: Array<{ label: string; path: string
 }
 
 
+
+/** A single semantic question; the browser owns radio keyboard navigation. */
+export function ChoiceGroup({label,choices,value,onChange,disabled=false}:{label:string;choices:ReadonlyArray<{id:string;label:string}>;value?:string;onChange:(id:string)=>void;disabled?:boolean}){
+  const name=useId();
+  return <fieldset className="px-choice-group" disabled={disabled}>
+    <legend>{label}</legend>
+    {choices.map(choice=><label key={choice.id} className="px-choice"><input type="radio" name={name} value={choice.id} checked={value===choice.id} onChange={()=>onChange(choice.id)}/><span>{choice.label}</span></label>)}
+  </fieldset>;
+}
+/** A code example is always literal text, never an executable command. */
+export function CodeExample({language,code}:{language?:string;code:string}){
+  return <figure className="px-code-example">{language&&<figcaption>{language}</figcaption>}<pre tabIndex={0} aria-label={language?language+' code example':'Code example'}><code>{code}</code></pre></figure>;
+}
+export function CompletionLabel({completed,fullCompletion}:{completed:boolean;fullCompletion:boolean}){
+  return <span className={'px-completion'+(completed?' px-completion--done':'')}>{fullCompletion?'Full Completion':completed?'Completed':'In progress'}</span>;
+}

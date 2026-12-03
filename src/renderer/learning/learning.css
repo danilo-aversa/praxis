@@ -1,0 +1,8 @@
+.px-study-diagram{margin:0;min-inline-size:0;display:grid;gap:var(--space-2)}
+.px-study-diagram svg{display:block;width:100%;max-inline-size:640px;height:auto;color:var(--accent)}
+.px-study-diagram .px-study-node{fill:var(--surface);stroke:var(--line)}
+.px-study-diagram .px-study-edge{fill:none;stroke:var(--accent);stroke-width:2}
+.px-study-diagram svg text{fill:var(--text);font-family:var(--font-body);font-size:14px}
+.px-study-diagram figcaption{color:var(--muted);overflow-wrap:anywhere}
+.px-study-diagram ul{padding-inline-start:var(--space-6);margin-block:var(--space-2)}
+.px-study-diagram li{overflow-wrap:anywhere}
