@@ -48,6 +48,8 @@ try {
   const runtime=await app.evaluate(({app})=>({userData:app.getPath('userData'),sessionData:app.getPath('sessionData'),logs:app.getPath('logs'),crashes:app.getPath('crashDumps')}));
   assert.deepEqual(runtime,{userData:state.paths.session,sessionData:state.paths.session,logs:state.paths.logs,crashes:state.paths.crashes});
   const dbPath=join(state.paths.database,'praxis.sqlite');
+  const initialSchema=checkDatabase(dbPath).version;
+  assert.ok(initialSchema>=2,'Foundation backup migration missing');
   const owned=join(state.paths.cache,'praxis-managed');await mkdir(owned,{recursive:true});
   const rows=[];const old=Date.now()-45*86400000;
   async function seed(label,active=0,pinned=0,referenced=0,created=old,category='cache'){
@@ -114,7 +116,7 @@ try {
   await homeReady(page);
   if(appearanceSupported)assert.deepEqual(await call('getAppearance'),prefs);
   assert.equal(relocated.root,moved);assert.equal(await readFile(join(relocated.paths.library,'course.json'),'utf8'),'durable lesson');assert.equal(await readFile(durable,'utf8'),'durable lesson');
-  const relocatedDb=join(relocated.paths.database,'praxis.sqlite');assert.deepEqual(checkDatabase(relocatedDb),{version:2,integrity:'ok',record:'retained',search:'qa-course'});
+  const relocatedDb=join(relocated.paths.database,'praxis.sqlite');assert.deepEqual(checkDatabase(relocatedDb),{version:initialSchema,integrity:'ok',record:'retained',search:'qa-course'});
   assert.equal(checkDatabase(dbPath).record,'retained');assert.equal(await readFile(sentinel,'utf8'),'unrelated');
   await close();await rm(relocatedDb);const missingDb=await launch();assert.ok(missingDb.recoveryError);await missing(relocatedDb);
   assert.deepEqual(errors,[]);
