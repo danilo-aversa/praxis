@@ -177,6 +177,18 @@ try{
     assert.equal(status.root,destination);assert.equal(status.recoveryError,undefined);
     if(status.restartRequired){await s.close();await s.open();status=await call('getStorage');}
     assert.equal(status.restartRequired,false);assert.equal(status.root,destination);
+    // Submit both orders in a single renderer turn, immediately after relocated startup.
+    // No UI-quiescence wait, retry, or ignored busy errors.
+    const overlap=await s.page.evaluate(async ref=>{
+      const a=await Promise.all([window.praxis.getResume(),window.praxis.inspectStorage(),window.praxis.getLesson(ref)]);
+      const b=await Promise.all([window.praxis.inspectStorage(),window.praxis.listAttempts(ref,0,2),window.praxis.getResume()]);
+      return {a,b};
+    },ref);
+    assert.deepEqual(overlap.a[0],overlap.b[2]);assert.equal(overlap.a[0].blockId,ids.anchor);
+    assert.equal(overlap.a[2].progress.fullCompletion,true);
+    for(const inspection of [overlap.a[1],overlap.b[0]])assert.equal(inspection.categories.find(c=>c.category==='library').path,status.paths.library);
+    assert.deepEqual(overlap.b[1].items,history.slice(0,2));
+    console.log('PRAXIS_QA_RELOCATED_OVERLAP_PASS');
     assert.deepEqual(await snapshot(status.paths.library),before);
     assert.deepEqual(await snapshot(source.paths.library),before);
     assert.equal((await current()).fullCompletion,true);assert.deepEqual(await allAttempts(s.page,ref),history);
