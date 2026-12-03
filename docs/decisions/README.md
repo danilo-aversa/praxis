@@ -1,3 +1,7 @@
 # Architecture decisions
 
 Record only consequential decisions when a real tradeoff is resolved. A short Markdown file with context, decision, alternatives and consequences is enough. Draft proposals belong in the relevant feature or architecture document until decided. No separate approval workflow is required.
+
+## Accepted decisions
+
+- [ADR-001 — Desktop platform and deployment model](ADR-001-desktop-platform.md) — accepted 2026-12-03.

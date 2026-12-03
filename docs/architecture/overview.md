@@ -21,9 +21,13 @@ related_to: [FEAT-COURSE-FORMAT, FEAT-LEARNING]
 
 The renderer requests privileged desktop operations through a narrow typed IPC boundary. Secrets stay outside course files and renderer state. Network operations are opt-in. Imported HTML/scripts are not trusted executable UI.
 
-## Preliminary stack
+## Accepted platform baseline
 
-Electron, React, TypeScript, Vite, pnpm, SQLite, Monaco Editor and xterm.js. Vitest and Playwright for tests; GitHub Actions for builds and releases. Choose concrete compatible versions and commit a lockfile during scaffold implementation. SQLite binding, sandbox mechanism and packaging tooling remain implementation decisions.
+Electron desktop; Windows x64 primary, Linux supported from the first compilation milestones, macOS introduced progressively. Local-first core learning without a mandatory account, AI provider or remote backend. See [ADR-001](../decisions/ADR-001-desktop-platform.md).
+
+## Preliminary stack (not yet approved)
+
+React, TypeScript, Vite, pnpm, SQLite, Monaco Editor and xterm.js are candidates. Vitest and Playwright for tests; GitHub Actions for builds and releases. Choose concrete compatible versions and commit a lockfile during scaffold implementation. Language and package architecture, SQLite binding, sandbox mechanism and packaging tooling remain open decisions.
 
 ## Storage separation
 
