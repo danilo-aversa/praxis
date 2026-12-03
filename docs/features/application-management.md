@@ -1,13 +1,13 @@
 ---
 id: PD-13
 title: Application management and lifecycle
-status: draft
+status: accepted
 related_to: [PD-04, PD-05, PD-06, PD-08, PD-09, PD-10, PD-11, PD-12, ADR-001, ADR-005, ADR-006, ADR-007, ADR-008, ADR-009, FEAT-STORAGE-MANAGEMENT]
 ---
 
 # PD-13 — Application management and lifecycle
 
-Draft for maintainer review, 2026-12-03. PD-01–12 are accepted functional prerequisites. This chapter consolidates application-wide management behavior and proposes remaining defaults. It does not replace accepted infrastructure ADRs, Storage Manager/Janitor requirements, or PD-11 backup semantics. No new implementation or operational qualification is established here. Foundation may continue under its existing mandate; the integrated blueprint remains the gate for later product features.
+Accepted by the maintainer, 2026-12-03. PD-01–12 are accepted functional prerequisites. This chapter consolidates application-wide management behavior and proposes remaining defaults. It does not replace accepted infrastructure ADRs, Storage Manager/Janitor requirements, or PD-11 backup semantics. No new implementation or operational qualification is established here. Foundation may continue under its existing mandate; the integrated blueprint remains the gate for later product features.
 
 ## Settings and preferences
 
@@ -82,6 +82,6 @@ Proposed records: versioned ApplicationPreferences, resolved StorageConfiguratio
 - Offline release startup and manual checks behave honestly; preview requires opt-in; failed/incompatible update preserves current data and working install where supported. Unsigned install is never silently executed; uninstall preserves data.
 - Real packaged Windows/Linux tests, storage/maintenance integration, recovery, update and accessibility checks are required before declaring those capabilities qualified. Do not infer full acceptance from database-only backup, UI fixture, unmerged branch or simulated updater output.
 
-## Decisions for maintainer review
+## Accepted decisions and deferred detail
 
-Approve or refine settings grouping, local preferences and initial localization target, startup/shutdown/recovery, centralized storage/maintenance and runtime ownership, optional backup schedule/retention defaults, release update-check defaults, explicit privacy/connection lifecycle and data-preserving uninstall. Existing ADRs are not reopened. Exact numerical policies, locale coverage, notification mechanism, full backup implementation, signing/updater qualification and optional account/community services remain provisional or deferred. No code implemented, runtime installed, release published or new specialist assignment in this design turn. PD-14 integrates all subsystems and defines phased delivery/acceptance.
+The maintainer accepted settings grouping, local preferences and Italian/English initial localization target, startup/shutdown/recovery, centralized storage/maintenance and runtime ownership, optional daily backup and seven successful scheduled copies as initial defaults, release update-check defaults, explicit privacy/connection lifecycle and data-preserving uninstall. Existing ADRs are not reopened. Exact numerical policies, locale coverage, notification mechanism, full backup implementation, signing/updater qualification and optional account/community services remain provisional or deferred. No code implemented, runtime installed, release published or new specialist assignment in this design turn. PD-14 integrates all subsystems and defines phased delivery/acceptance.
