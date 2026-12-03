@@ -87,3 +87,5 @@ Storage configuration and settings use the existing typed DesktopAPI from Develo
 Keep recommended setup confirmation adjacent to directory selection, with overrides disclosed separately; errors appear in the relevant settings section rather than a detached global banner. Relocation confirmation identifies changed override destinations. Retention and cleanup do not promise arbitrary file deletion.
 
 Reserve the document scrollbar gutter so navigation between short and scrollable management views does not shift the persistent shell. Motion diagnostics retain the measured frame trace even when a geometry assertion fails.
+
+Show each configured override once in the category list; the selector uses a content-appropriate measure rather than stretching across the full form. The pending location and its original counterpart are distinct; a registered-disposable byte total is labeled as data, not a file count. Capture modal viewports and reset the document scroll for full-page overviews to avoid misleading sticky-header placement in diagnostic images.

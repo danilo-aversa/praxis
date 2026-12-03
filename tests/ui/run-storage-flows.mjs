@@ -22,8 +22,10 @@ const check=async(name,fn)=>{await fn();results.push(name);console.log('FLOW PAS
 const picker=async value=>{await app.evaluate(({dialog},value)=>{dialog.showOpenDialog=async()=>({canceled:value===null,filePaths:value===null?[]:[value]});},value);};
 const waitEnabled=async name=>page.waitForFunction(name=>[...document.querySelectorAll('button')].some(b=>b.textContent.trim()===name&&!b.disabled&&!b.hasAttribute('aria-busy')),name);
 async function capture(name){
+  const modal=await page.locator('dialog[open]').count()>0;
+  if(!modal)await page.evaluate(()=>scrollTo(0,0));
   const report=await page.evaluate(auditLayout);
-  await page.screenshot({path:join(output,name+'.png'),fullPage:true,animations:'disabled',scale:'css'});
+  await page.screenshot({path:join(output,name+'.png'),fullPage:!modal,animations:'disabled',scale:'css'});
   await writeFile(join(output,name+'.json'),JSON.stringify(report,null,2));
   captures.push({screen:name,...report});
   assert.equal(report.counts.errors,0,name+': '+JSON.stringify(report.issues));
