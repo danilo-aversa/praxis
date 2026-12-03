@@ -1,18 +1,38 @@
 export const categories = ['database','library','sources','workspaces','runtimes','cache','staging','logs','backups','downloads','session','crashes','updates','generated'] as const;
 export type Category = typeof categories[number];
+export const disposableCategories = ['cache','staging','logs','downloads','crashes','updates'] as const;
+export type DisposableCategory = typeof disposableCategories[number];
 export interface StorageConfig { root: string; overrides: Partial<Record<Category,string>> }
 export interface StorageStatus extends StorageConfig {
   configured: boolean;
   defaultRoot: string;
   paths: Record<Category,string>;
   restartRequired: boolean;
+  recoveryError?: string;
+  pendingRelocation?: StorageConfig;
 }
+export interface Retention { maxAgeMs: number; maxBytes: number }
+export interface CategoryUsage { category: Category; path: string; bytes: number; ownedBytes: number; policy?: Retention; errors: string[] }
+export interface CleanupEntry { id: string; category: DisposableCategory; bytes: number; reason: 'age'|'size'|'operation' }
+export interface CleanupPreview { entries: CleanupEntry[]; bytes: number; errors: string[] }
+export interface CleanupResult { removed: number; reclaimedBytes: number; errors: string[]; completedAt: string }
+export interface StorageInspection { categories: CategoryUsage[]; lastCleanup: CleanupResult | null }
 export interface DesktopAPI {
   getStorage(): Promise<StorageStatus>;
   chooseDirectory(): Promise<string | null>;
   configureStorage(config: StorageConfig): Promise<StorageStatus>;
+  inspectStorage(): Promise<StorageInspection>;
+  previewCleanup(): Promise<CleanupPreview>;
+  cleanStorage(): Promise<CleanupResult>;
+  setRetention(category: DisposableCategory, retention: Retention): Promise<StorageInspection>;
+  scheduleRelocation(config: StorageConfig): Promise<StorageStatus>;
+  cancelRelocation(): Promise<StorageStatus>;
+  backupDatabase(): Promise<string>;
 }
 export const channels = {
-  storage: 'praxis:storage:get', choose: 'praxis:storage:choose', configure: 'praxis:storage:configure'
+  storage: 'praxis:storage:get', choose: 'praxis:storage:choose', configure: 'praxis:storage:configure',
+  inspect: 'praxis:storage:inspect', preview: 'praxis:storage:preview', clean: 'praxis:storage:clean',
+  retention: 'praxis:storage:retention', relocate: 'praxis:storage:relocate', cancel: 'praxis:storage:cancel',
+  backup: 'praxis:storage:backup'
 } as const;
 declare global { interface Window { praxis: DesktopAPI } }
