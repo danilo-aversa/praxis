@@ -45,7 +45,8 @@ try {
   });
   assert.equal(embedded.userData,state.paths.session);assert.equal(embedded.match,'praxis');
   console.log(JSON.stringify(embedded));
-  const inspection=await next.evaluate(()=>window.praxis.inspectStorage());
+  const [inspection,initialCourses,initialResume]=await next.evaluate(()=>Promise.all([window.praxis.inspectStorage(),window.praxis.listCourses(),window.praxis.getResume()]));
+  assert.equal(initialCourses.items.length,0);assert.equal(initialResume,null);
   assert.equal(inspection.categories.find(c=>c.category==='database').path,state.paths.database);
   await next.evaluate(()=>window.praxis.setRetention('cache',{maxAgeMs:0,maxBytes:0}));
   // A new request after idle retirement must reopen the same durable database.
@@ -113,10 +114,19 @@ try {
   assert.equal(updated.root,moved);assert.equal(updated.recoveryError,undefined);
   assert.equal(await readFile(join(updated.paths.library,'test.json'),'utf8'),'preserve');
   assert.equal(await readFile(join(state.paths.library,'test.json'),'utf8'),'preserve');
-  assert.equal((await relocated.evaluate(()=>window.praxis.inspectStorage())).categories.find(c=>c.category==='cache').policy.maxBytes,0);
-  assert.equal((await relocated.evaluate(r=>window.praxis.getLesson(r),ref)).progress.fullCompletion,true);
-  assert.equal((await relocated.evaluate(()=>window.praxis.getResume())).blockId,'code');
-  assert.equal((await relocated.evaluate(r=>window.praxis.listAttempts(r),ref)).items.length,5);
+  // Deliberately submit both orders of the original collision in one renderer turn.
+  // Actual IPC/worker: no sleep, retry, renderer quiescence wait or error suppression.
+  const overlap=await relocated.evaluate(async r=>{
+    const a=await Promise.all([window.praxis.getResume(),window.praxis.inspectStorage(),window.praxis.getLesson(r)]);
+    const b=await Promise.all([window.praxis.inspectStorage(),window.praxis.listAttempts(r),window.praxis.getResume()]);
+    return {a,b};
+  },ref);
+  assert.equal(overlap.a[0].blockId,'code');
+  assert.equal(overlap.a[1].categories.find(c=>c.category==='cache').policy.maxBytes,0);
+  assert.equal(overlap.a[2].progress.fullCompletion,true);
+  assert.equal(overlap.b[0].categories.find(c=>c.category==='cache').policy.maxBytes,0);
+  assert.equal(overlap.b[1].items.length,5);assert.equal(overlap.b[2].blockId,'code');
+  console.log('PRAXIS_STORAGE_LEARNING_OVERLAP_PASS');
   console.log('PRAXIS_OFFLINE_LEARNING_SMOKE_PASS');
   await app.close();app=undefined;
   await rm(join(updated.paths.database,'praxis.sqlite'));
