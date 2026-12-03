@@ -62,16 +62,17 @@ try{
    const path=join(s.dir,'authored-export.praxis-course');await pickExport(s.app,path);const receipt=await call('exportCourse',c1.id,c1.revisionId);
    assert.equal(receipt.status,'exported');exported=await readFile(path);assert.equal(receipt.sha256,digest(exported));assert.equal(receipt.bytes,exported.length);
    await assert.rejects(call('exportCourse',c1.id,c1.revisionId));assert.deepEqual(await readFile(path),exported);
+   const originalBlocks=(await call('getLesson',ref)).blocks;await s.close();
    fresh=await startContentSession({output:join(output,'fresh')});const c=callFor(fresh);
    assert.equal((await fresh.importBytes('actual-export',exported)).status,'imported');assert.equal((await fresh.importBytes('duplicate',exported)).status,'duplicate');
-   const actual=await c('getLesson',ref);assertPublicLesson(actual);assert.equal(actual.progress.completed,false);assert.deepEqual(actual.blocks,(await call('getLesson',ref)).blocks);
+   const actual=await c('getLesson',ref);assertPublicLesson(actual);assert.equal(actual.progress.completed,false);assert.deepEqual(actual.blocks,originalBlocks);
    assert.equal((await submit(c,ref,f.lessons[0].tasks[0])).attempt.passed,true);
    assert.equal((await submit(c,ref,f.lessons[0].finalAssessment)).progress.completed,true);
    await fresh.restart();assert.equal((await c('getLesson',ref)).progress.completed,true);
    assert.equal((await c('getCourseCapabilities',c1.id)).origin,'imported');await assert.rejects(c('openRevisionDraft',c1.id,c1.revisionId,false));
    const fork=await c('openRevisionDraft',c1.id,c1.revisionId,true);assert.notEqual(fork.courseId,c1.id);assert.equal(fork.outline.author,c1.author);assert.equal(fork.outline.license,c1.license);
    assert.equal((await c('commitDraft',token(fork))).course.completedCount,0);
-   assert.deepEqual(fresh.errors,[]);assert.deepEqual(fresh.requests,[]);await fresh.dispose();fresh=null;
+   assert.deepEqual(fresh.errors,[]);assert.deepEqual(fresh.requests,[]);await fresh.dispose();fresh=null;await s.restart();
  });
  await check('revision conflict preserves stale draft and historical progress; exact active search invalidation',async()=>{
    const first=await call('openRevisionDraft',c1.id,c1.revisionId),stale=await call('openRevisionDraft',c1.id,c1.revisionId);
@@ -91,8 +92,8 @@ try{
    assert.equal(c3.version,3);assert.equal(c3.completedCount,1,'explicit compatible mapping must retain completion');
    assert.equal((await call('getLesson',{...ref,revisionId:c3.revisionId})).progress.completed,true);
    const path=join(s.dir,'selected-revision.praxis-course');await pickExport(s.app,path);assert.equal((await call('exportCourse',c3.id,c3.revisionId)).status,'exported');
-   fresh=await startContentSession({output:join(output,'fresh-revision')});
-   assert.equal((await fresh.importBytes('selected-revision',await readFile(path))).status,'imported');assert.equal((await callFor(fresh)('getCourse',c3.id)).version,3);assert.equal((await callFor(fresh)('getCourse',c3.id)).completedCount,0);await fresh.dispose();fresh=null;
+   await s.close();fresh=await startContentSession({output:join(output,'fresh-revision')});
+   assert.equal((await fresh.importBytes('selected-revision',await readFile(path))).status,'imported');assert.equal((await callFor(fresh)('getCourse',c3.id)).version,3);assert.equal((await callFor(fresh)('getCourse',c3.id)).completedCount,0);await fresh.dispose();fresh=null;await s.restart();
  });
  await check('topics, concept versions, aliases and prerequisite cycles',async()=>{
    topic=await call('saveTopic',topicInput('Algorithms'));child=await call('saveTopic',topicInput('Search',topic.id));
