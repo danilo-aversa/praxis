@@ -56,7 +56,7 @@ function CleanupReceipt({receipt}:{receipt:CleanupResult}){
   return <div className="px-storage-detail"><Notice kind={receipt.errors.length?'error':'success'}>{receipt.errors.length?'Cleanup completed with errors.':'Cleanup completed.'} {receipt.removed} {receipt.removed===1?'file':'files'} removed · {formatBytes(receipt.reclaimedBytes)} reclaimed.</Notice><Errors errors={receipt.errors} label="Cleanup errors"/></div>;
 }
 
-export function StorageSettings({storage,onStorage,operation,run,failure}:Shared&{storage:StorageStatus;onStorage:(s:StorageStatus)=>void;failure:Failure|null}){
+export function StorageSettings({storage,onStorage,operation,run,failure,cancelInspection}:Shared&{storage:StorageStatus;onStorage:(s:StorageStatus)=>void;failure:Failure|null;cancelInspection?:ReactNode}){
   const [inspection,setInspection]=useState<StorageInspection|null>(null);
   const [draft,setDraft]=useState<StorageConfig|null>(null);
   const [confirmMove,setConfirmMove]=useState(false);
@@ -97,7 +97,7 @@ export function StorageSettings({storage,onStorage,operation,run,failure}:Shared
       <Disclosure label="Category locations"><PathList paths={categories.map(c=>({label:titleCase(c),path:storage.paths[c],overridden:Object.hasOwn(storage.overrides,c)}))}/></Disclosure>
     </Panel>
     <Panel title="Storage usage">
-      <Actions><Button busy={operation==='inspect'} disabled={busy&&operation!=='inspect'} onClick={inspect}>{inspection?'Refresh usage':'Inspect storage'}</Button></Actions>
+      <Actions><Button busy={operation==='inspect'} disabled={busy&&operation!=='inspect'} onClick={inspect}>{inspection?'Refresh usage':'Inspect storage'}</Button>{cancelInspection}</Actions>
       <FailureNotice failure={failure} kinds={['inspect']}/>{inspection&&<Usage inspection={inspection}/>}
     </Panel>
     <Panel title="Maintenance">
