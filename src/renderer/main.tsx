@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { StorageStatus } from '../shared/desktop.ts';
-import { Actions, AppFrame, AppearanceControls, Button, Content, EmptyState, Gallery, Notice, PageHeading, Panel, PathDisplay, PathList, useAppearance } from './ui/index.tsx';
+import { Actions, AppFrame, AppearanceControls, Button, Content, Disclosure, EmptyState, Gallery, Notice, PageHeading, Panel, PathDisplay, PathList, useAppearance } from './ui/index.tsx';
 function App() {
   const appearance = useAppearance();
   const [storage, setStorage] = useState<StorageStatus>();
@@ -34,7 +34,7 @@ function App() {
       <Panel title={root === storage.defaultRoot ? "Recommended location" : "Selected location"}><PathDisplay>{root}</PathDisplay>
       {error && <Notice kind="error">{error}</Notice>}<Actions><Button disabled={busy} onClick={choose}>Choose directory</Button><Button disabled={busy || !root} variant="primary" onClick={configure}>Use this directory</Button></Actions>{busy && <Notice>Working…</Notice>}</Panel>
     </Content></> : area === 'home' ? <><PageHeading title="Home"/><Content><EmptyState>{null}</EmptyState></Content></> :
-    <><PageHeading title="Settings" motif="grid"/><Content><Panel title="Appearance"><AppearanceControls appearance={appearance}/><p>Session only.</p></Panel><Panel title="Data location"><PathDisplay>{storage.root}</PathDisplay><PathList paths={Object.entries(storage.paths).map(([label,path])=>({label,path,overridden:Object.hasOwn(storage.overrides,label)}))}/></Panel></Content></>}
+    <><PageHeading title="Settings" motif="grid"/><Content><Panel title="Appearance"><AppearanceControls appearance={appearance}/><p>Session only.</p></Panel><Panel title="Data location"><PathDisplay>{storage.root}</PathDisplay><Disclosure label="Category locations"><PathList paths={Object.entries(storage.paths).map(([label,path])=>({label:label.charAt(0).toUpperCase()+label.slice(1),path,overridden:Object.hasOwn(storage.overrides,label)}))}/></Disclosure></Panel></Content></>}
   </AppFrame>;
 }
 const container = document.getElementById('root')!;

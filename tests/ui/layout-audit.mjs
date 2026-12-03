@@ -12,7 +12,7 @@ export function auditLayout() {
   const add=(code,severity,e,observed,threshold)=>issues.push({code,severity,element:id(e),bounds:rect(e),observed,threshold});
   if(root.scrollWidth>root.clientWidth+1)add('document-overflow','error',root,root.scrollWidth-root.clientWidth,1);
   const scope=document.querySelector('main')||document.body;
-  const controls=[...scope.querySelectorAll('button,input,select,textarea,a[href],[role="button"],[role="tab"]')].filter(visible);
+  const controls=[...document.querySelectorAll('button,input,select,textarea,summary,a[href],[role="button"],[role="tab"]')].filter(visible);
   for(const e of controls){
     const r=rect(e);
     if(r.width<24||r.height<24)add('small-target','warning',e,Math.min(r.width,r.height),24);
@@ -22,6 +22,7 @@ export function auditLayout() {
   for(let i=0;i<controls.length;i++)for(let j=i+1;j<controls.length;j++){
     const a=controls[i],b=controls[j];
     if(a.parentElement!==b.parentElement||a.contains(b)||b.contains(a))continue;
+    if(a.closest('nav')&&b.closest('nav')&&a.closest('nav')===b.closest('nav'))continue; // adjoining Activity Bar targets are intentional
     const x=rect(a),y=rect(b);
     const ox=Math.min(x.right,y.right)-Math.max(x.x,y.x),oy=Math.min(x.bottom,y.bottom)-Math.max(x.y,y.y);
     if(ox>2&&oy>2)add('overlapping-controls','error',a,{other:id(b),intersection:[ox,oy]},2);
@@ -71,6 +72,7 @@ export function auditLayout() {
     }
     if(t.length>=20){const k=t.toLowerCase();if(textSeen.has(k))add('repeated-copy','warning',e,{other:textSeen.get(k),characters:t.length},1);else textSeen.set(k,id(e));}
   }
-  const report={viewport:{width:root.clientWidth,height:root.clientHeight},counts:{controls:controls.length,outlinedContainers:containers.length,errors:issues.filter(x=>x.severity==='error').length,warnings:issues.filter(x=>x.severity==='warning').length},issues};
+  const visibleTextBlocks=[...scope.querySelectorAll('p,h1,h2,h3,h4,label,dt,dd')].filter(visible).length;
+  const report={viewport:{width:root.clientWidth,height:root.clientHeight},counts:{controls:controls.length,textBlocks:visibleTextBlocks,outlinedContainers:containers.length,errors:issues.filter(x=>x.severity==='error').length,warnings:issues.filter(x=>x.severity==='warning').length},issues};
   return report;
 }
