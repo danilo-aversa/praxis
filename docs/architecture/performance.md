@@ -1,13 +1,13 @@
 ---
 id: PD-15
 title: Performance and resource efficiency
-status: draft
+status: accepted
 related_to: [PD-03, PD-04, PD-05, PD-07, PD-08, PD-09, PD-10, PD-11, PD-12, PD-13, PD-14, ADR-002, ADR-005, ADR-006, FEAT-STORAGE-MANAGEMENT]
 ---
 
 # PD-15 — Performance and resource efficiency
 
-Maintainer requirement, 2026-12-03: Praxis must be fast, responsive and practical on modest laptops while traveling, including intermittent/no connectivity and battery operation. This qualitative requirement is binding across Foundation and every vertical slice. The proposed numerical budgets, hardware profiles and balancing/measurement policy below await maintainer review and real qualification. No performance benchmark, low-end hardware certification or optimization implementation has been performed by this document. Keep accepted Electron modular-monolith architecture; measure and optimize before considering disruptive alternatives.
+Maintainer requirement, 2026-12-03: Praxis must be fast, responsive and practical on modest laptops while traveling, including intermittent/no connectivity and battery operation. This qualitative requirement is binding across Foundation and every vertical slice. The maintainer accepted the proposed numerical budgets, hardware profiles and measurement policy on 2026-12-03. They remain initial objectives subject to actual qualification and transparent adjustment. No performance benchmark, low-end hardware certification or optimization implementation has been performed by this document. Keep accepted Electron modular-monolith architecture; measure and optimize before considering disruptive alternatives.
 
 ## Scope and priorities
 
@@ -78,6 +78,6 @@ CI first establishes actual repeatable baselines and reports comparable measurem
 - Actual idle CPU and app memory measured with transparent metric; compare after inactive tool disposal. On battery or manual saver unnecessary work reduced without correctness compromise.
 - Real low-end laptop or documented constrained profile tested; physical hardware and battery results separately labeled. No guarantee of 4 GiB support or FPS until verified.
 
-## Decisions for maintainer review
+## Accepted decisions and deferred detail
 
-Approve or refine the numerical objectives, 8 GiB reference / 4 GiB low-end compatibility target, bounded multi-tier cache, lazy startup/rendering, worker and query strategy, optional resource saver, offline readiness and regression policy. The qualitative speed/mobility requirement is already accepted as binding. Concrete measurements, thresholds, selected cache implementation, supported OS signals and hardware qualification remain open. No source code, new benchmark or actual performance test has been executed in this design turn. Issue #10 stays open until this new chapter is approved; Foundation #1 remains independent.
+The maintainer accepted the initial numerical objectives, 8 GiB reference / 4 GiB low-end compatibility target, bounded multi-tier cache, lazy startup/rendering, worker and query strategy, optional resource saver, offline readiness and regression policy. The complete PD-01–15 blueprint is accepted. Concrete measurements, calibrated thresholds, selected cache implementation, supported OS signals and hardware qualification remain implementation work. No benchmark or actual performance test was executed in this design turn. Foundation #1 remains the implementation prerequisite for #2.

@@ -1,6 +1,6 @@
 # Product design — integrated subsystem blueprint
 
-Status: planning opened 2026-12-03 by maintainer request. The accepted infrastructure ADRs remain binding. The product blueprint must be agreed before implementation beyond Foundation. [Issue #10](https://github.com/danilo-aversa/praxis/issues/10) tracks this work; Foundation #1 continues in parallel. This index defines the design work, not approved feature details.
+Status: PD-01–15 accepted by the maintainer on 2026-12-03. The integrated functional blueprint is complete and the design gate [#10](https://github.com/danilo-aversa/praxis/issues/10) is satisfied. Accepted ADRs remain binding. Foundation #1 must be completed before #2 and later feature implementation. Implementation details and actual qualification evolve within the approved design.
 
 ## Design order
 
@@ -19,9 +19,8 @@ Status: planning opened 2026-12-03 by maintainer request. The accepted infrastru
 | PD-11 | [Library, search and interoperability](../features/library.md) (accepted) | Local library, indexing, asset lifecycle, package interoperability, shared official catalogs, backups, conflict and version handling |
 | PD-12 | [Application shell and UX](../features/application-shell.md) (accepted) | Information architecture, views, navigation, global controls, design system, accessible states, user-approved aesthetic language |
 | PD-13 | [Settings and lifecycle](../features/application-management.md) (accepted) | Storage/Janitor, privacy, configuration, updates, recovery, offline behavior, optional account/community boundaries |
-| PD-14 | [Integration and acceptance](../architecture/system-integration.md) (accepted) | Entity/relationship map, cross-subsystem contracts, lifecycle/state models, representative end-to-end flows, failure cases, QA criteria, phased release scope |
-
-| PD-15 | [Performance and resource efficiency](../architecture/performance.md) (draft budgets; binding maintainer requirement) | Low-end laptop, startup, caches, memory, rendering, battery, offline readiness, regression qualification |
+| PD-14 | [Integration and acceptance](../architecture/system-integration.md) (accepted) | Entity/relationship map, cross-subsystem contracts, lifecycle/state models, representative end-to-end flows, failure cases, QA criteria, phased release scope | 
+| PD-15 | [Performance and resource efficiency](../architecture/performance.md) (accepted; initial budgets subject to qualification) | Low-end laptop, startup, caches, memory, rendering, battery, offline readiness, regression qualification |
 
 Order is provisional and may be refined as dependencies become clear. PD-12 aesthetic direction may proceed with CHAT 02 in parallel; the information architecture must be reconciled with product decisions. PD-13 incorporates existing ADRs and storage requirements rather than redoing them.
 
@@ -33,4 +32,4 @@ For each substantive subsystem capture purpose and explicit non-goals; user jour
 
 Direction leads the design discussion with the maintainer, coordinates focused UI/UX, technical and QA input where necessary, and maintains the current design checkpoint. Only four role chats. Foundation implementation and its tests remain authorized; #2 and later product feature coding wait until the integrated blueprint has been reviewed and accepted by the maintainer. Proof-of-concept investigation may inform design if needed, but is not a feature implementation commitment. After design acceptance, prioritize incremental working release slices and keep specifications aligned with changes. No requirement to build all designed functionality in one release.
 
-PD-01 through PD-14 accepted; PD-15 added by maintainer, binding qualitative requirement with proposed measurable budgets under review. Foundation and final Product Design #10 acceptance (including PD-15) remain separate gates. Do not assume the rest of the table is a finalized design. Existing [vision](../vision.md), [course format](../features/course-format.md), [learning experience](../features/learning-experience.md), [architecture](../architecture/overview.md) and [UI baseline](ui-ux.md) are starting inputs.
+All fifteen chapters are accepted. Proceed functional-first with the approved vertical slices after Foundation qualification. No further general design chapter is required. Settle remaining implementation parameters when relevant and record material changes in canonical specs; official content licensing remains a separate publication prerequisite. Existing [vision](../vision.md), [course format](../features/course-format.md), [learning experience](../features/learning-experience.md), [architecture](../architecture/overview.md) and [UI baseline](ui-ux.md) are starting inputs.
