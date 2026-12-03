@@ -12,6 +12,14 @@ const data=workerData as {file:string;databaseReady:string;config:StorageConfig;
 let db:DatabaseSync|undefined,janitor:Janitor|undefined;
 let paths:ReturnType<typeof pathsFor>|undefined;
 let running=false;
+function openConfigured(){
+  loadConfig(data.file);
+  paths=pathsFor(data.config);
+  if(existsSync(data.databaseReady)&&!existsSync(join(paths.database,databaseName)))throw new Error('Previously initialized SQLite database is missing. Restore it before restarting Praxis.');
+  db=openDatabase(paths.database);
+  janitor=new Janitor(db,paths);
+}
+
 port.on('message',async (message:{id:number;kind:string;args:unknown[];cancel:SharedArrayBuffer})=>{
   const {id,kind,args}=message;
   if(running){port.postMessage({id,error:'Storage service busy.'});return;}
@@ -25,15 +33,17 @@ port.on('message',async (message:{id:number;kind:string;args:unknown[];cancel:Sh
       if(existsSync(data.databaseReady)&&!existsSync(join(old.database,databaseName)))throw new Error('Previously initialized SQLite database is missing. Restore it before restarting Praxis.');
       if(data.relocation){result=applyRelocation(data.file,data.config,undefined,check);}
       else{
-        paths=old;db=openDatabase(paths.database);
+        openConfigured();
         if(!existsSync(data.databaseReady))atomicJSON(data.databaseReady,{initialized:true});
-        for(const error of recoverBackupJobs(db,paths.backups))console.warn('Backup recovery:',error);
-        janitor=new Janitor(db,paths);janitor.recoverAbandoned();result=data.config;
+        for(const error of recoverBackupJobs(db!,paths!.backups))console.warn('Backup recovery:',error);
+        janitor!.recoverAbandoned();result=data.config;
       }
     }else if(kind==='close'){db?.close();db=undefined;result=true;}
     else{
-      if(!janitor||!db||!paths)throw new Error('Storage service is unavailable.');
       check();
+      // Startup recovery runs once per application launch, never on a routine wake.
+      if(!db&&!data.relocation)openConfigured();
+      if(!janitor||!db||!paths)throw new Error('Storage service is unavailable.');
       switch(kind){
         case 'inspect':result=janitor.inspect(check);break;
         case 'preview':result=janitor.preview();break;
