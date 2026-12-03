@@ -11,7 +11,7 @@ const output=process.env.PRAXIS_QA_CONTENT_OUTPUT??'qa-output/content';
 const report={schema:1,sourceSha:process.env.QA_PACKAGE_SHA??process.env.GITHUB_SHA??'local',harnessSha:process.env.GITHUB_SHA??'local',platform:process.platform,packaged:!!process.env.PRAXIS_QA_EXECUTABLE,scenarios:[],errors:[]};
 let s,fresh;
 const check=async(name,fn)=>{await fn();report.scenarios.push(name);console.log('CONTENT PASS '+name);};
-const f=authoredFixture();let d,c1,c2,ref,history,exported,topic,child,concept,other,col,relation,link,resource;
+const f=authoredFixture();let d,c1,c2,c3,ref,history,exported,topic,child,concept,other,col,relation,link,resource;
 const submit=async(call,ref,activity)=>call('submitActivity',{...ref,submissionId:randomUUID(),activityId:activity.id,answers:Object.fromEntries(activity.questions.map(q=>[q.id,'a']))});
 const digest=b=>createHash('sha256').update(b).digest('hex');
 try{
@@ -88,7 +88,7 @@ try{
    const changedRef={...ref,revisionId:c2.revisionId};
    await submit(call,changedRef,f.lessons[0].tasks[0]);await submit(call,changedRef,f.lessons[0].finalAssessment);
    const rev=await call('openRevisionDraft',c2.id,c2.revisionId),doc=await call('getDraftLesson',rev.id,ref.lessonId);doc.title='Retitled compatible lesson';doc.blocks.reverse();
-   const saved=await call('saveDraftLesson',token(rev),doc),c3=(await call('commitDraft',token(saved))).course;
+   const saved=await call('saveDraftLesson',token(rev),doc);c3=(await call('commitDraft',token(saved))).course;
    assert.equal(c3.version,3);assert.equal(c3.completedCount,1,'explicit compatible mapping must retain completion');
    assert.equal((await call('getLesson',{...ref,revisionId:c3.revisionId})).progress.completed,true);
    const path=join(s.dir,'selected-revision.praxis-course');await pickExport(s.app,path);assert.equal((await call('exportCourse',c3.id,c3.revisionId)).status,'exported');
@@ -129,6 +129,28 @@ try{
    assert.equal((await call('listCollectionItems',col.id)).items.find(x=>x.resource.kind==='concept').available,false);
    assert.deepEqual((await searchAll(call,{query:keywords.alias})).items,[]);
    assert.deepEqual(await allAttempts(s.page,ref),history);
+ });
+ await check('interrupted index recovery and unavailable authoritative archive are explicit',async()=>{
+   const p=join(s.state.paths.database,'praxis.sqlite'),scope='course:'+c1.id;
+   const files=await snapshot(s.state.paths.library),before=await allAttempts(s.page,ref);await s.close();
+   const db=new DatabaseSync(p);let fileId;
+   try{
+     fileId=String(db.prepare('SELECT file_id FROM learning_revisions WHERE course_id=? AND revision_id=?').get(c1.id,c3.revisionId).file_id);
+     // A durable dirty scope is the supported recovery state. Leave stale rows present;
+     // the reader of the derived index must not expose stale data as complete.
+     db.prepare('INSERT OR IGNORE INTO content_index_pending VALUES(?)').run(scope);
+   }finally{db.close();}
+   const path=join(s.state.paths.library,'praxis-courses',fileId+'.praxis-course'),moved=path+'.qa-displaced';
+   await rename(path,moved);
+   try{
+     await s.restart();const hit=await call('searchContent',{query:keywords.changed,kind:'lesson'});
+     assert.equal(hit.complete,false);assert.ok(!hit.items.some(x=>x.locator.courseId===c1.id),'pending stale course exposed');
+     const rebuild=await call('rebuildSearch');assert.ok(rebuild.errors.length>0);
+     assert.deepEqual(await allAttempts(s.page,ref),before);
+   }finally{await s.close();await rename(moved,path);}
+   await s.restart();assert.deepEqual((await call('rebuildSearch')).errors,[]);
+   const recovered=await searchAll(call,{query:keywords.changed,kind:'lesson'});assert.equal(recovered.complete,true);assert.ok(recovered.items.some(x=>x.locator.courseId===c1.id&&x.locator.revisionId===c3.revisionId));
+   assert.deepEqual(await snapshot(s.state.paths.library),files);assert.deepEqual(await allAttempts(s.page,ref),before);
  });
  assert.deepEqual(s.errors,[]);assert.deepEqual(s.requests,[]);
  console.log('PRAXIS_CONTENT_SERVICE_PASS '+JSON.stringify({platform:process.platform,packaged:report.packaged,scenarios:report.scenarios.length}));

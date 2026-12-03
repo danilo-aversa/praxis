@@ -64,6 +64,10 @@ jobs:
         if: always()
         run: |
           if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a -s "-screen 0 1920x1080x24" pnpm exec node tests/qa/content-ui-acceptance.mjs; else pnpm exec node tests/qa/content-ui-acceptance.mjs; fi
+      - name: PD-15 Content workload
+        if: always()
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a -s "-screen 0 1920x1080x24" pnpm exec node tests/qa/content-performance.mjs; else pnpm exec node tests/qa/content-performance.mjs; fi
       - name: Upload QA reports and diagnostic captures
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
