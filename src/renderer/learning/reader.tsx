@@ -147,7 +147,7 @@ function StudyDocument({lesson,course,operation,run,failure,onLesson,onBack,onKn
     </Panel></div>
   </Content></>;
 }
-export default function ReaderView({target,initialAnchor,curriculum,run,operation,failure,onLesson,onBack,onKnowledge,registerFlush}:{target:LessonRef;initialAnchor?:Anchor;curriculum?:CourseDetails;run:LearningRun;operation:LearningOperation|null;failure?:string;onLesson:(ref:LessonRef,course:CourseDetails)=>void;onBack:()=>void;registerFlush:(flush:(()=>Promise<boolean>)|null)=>void}){
+export default function ReaderView({target,initialAnchor,curriculum,run,operation,failure,onLesson,onBack,onKnowledge,registerFlush}:{target:LessonRef;initialAnchor?:Anchor;curriculum?:CourseDetails;run:LearningRun;operation:LearningOperation|null;failure?:string;onLesson:(ref:LessonRef,course:CourseDetails)=>void;onBack:()=>void;onKnowledge:()=>void;registerFlush:(flush:(()=>Promise<boolean>)|null)=>void}){
   const [data,setData]=useState<{lesson:Lesson;course:CourseDetails;savedBlockId:string}>();
   const load=()=>void run('learning-open',async()=>{
     setData(undefined);
