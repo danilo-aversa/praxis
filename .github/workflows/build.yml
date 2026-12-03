@@ -1,0 +1,74 @@
+name: Foundation packages
+on:
+  workflow_dispatch:
+  push:
+    branches: ['dev/foundation-packaging']
+permissions:
+  contents: read
+concurrency:
+  group: foundation-package-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, ubuntu-26.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '27.0.0-alpha.0.2.0'
+          allow-alpha: true
+      - run: npm install --global pnpm@12.26.0
+      - run: pnpm install --frozen-lockfile --prod=false
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm package
+      - name: Install Windows NSIS package to selected test directory
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem release -Filter '*setup-x64.exe' | Select-Object -First 1
+          if (-not $setup) { throw 'NSIS installer missing' }
+          $target = Join-Path $env:RUNNER_TEMP 'Praxis-Test-Install'
+          $p = Start-Process -FilePath $setup.FullName -ArgumentList @('/S',"/D=$target") -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "NSIS exit $($p.ExitCode)" }
+          $exe = Join-Path $target 'Praxis.exe'
+          if (!(Test-Path $exe)) { throw 'Installed executable missing' }
+          "PRAXIS_EXECUTABLE=$exe" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+      - name: Run installed Windows app and profile
+        if: runner.os == 'Windows'
+        run: |
+          pnpm smoke
+          pnpm profile
+      - name: Run Linux AppImage offline smoke and profile
+        if: runner.os == 'Linux'
+        run: |
+          file=$(find release -maxdepth 1 -name '*.AppImage' -print -quit)
+          test -n "$file"
+          chmod +x "$file"
+          export PRAXIS_EXECUTABLE="$(realpath "$file")"
+          export APPIMAGE_EXTRACT_AND_RUN=1
+          xvfb-run -a pnpm smoke
+          xvfb-run -a pnpm profile
+      - name: Generate package checksums
+        run: |
+          node scripts/package-checksums.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: praxis-${{ matrix.os }}-x64
+          path: |
+            release/*setup-x64.exe
+            release/*.AppImage
+            release/SHA256SUMS.txt
+            release/profile.json
+          if-no-files-found: error
+          retention-days: 7
