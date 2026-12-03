@@ -1,13 +1,13 @@
 ---
 id: PD-12
 title: Application shell and information architecture
-status: draft
+status: accepted
 related_to: [PD-01, PD-02, PD-03, PD-04, PD-05, PD-06, PD-07, PD-08, PD-09, PD-10, PD-11, ADR-002, ADR-005, ADR-006]
 ---
 
 # PD-12 — Application shell and UX
 
-Draft for maintainer review, 2026-12-03. PD-01–11 are accepted. This chapter specifies navigation and cross-feature interaction rather than visual tokens, component APIs or pixel layouts. CHAT 02 owns those decisions in the UI baseline and shared library. Respect maintainer-approved Technical Atlas direction documented in UI PR #6 (branch ui/foundation-baseline, candidate ab4afa40 as reported by UI checkpoint): compact vertical Activity Bar, contextual horizontal navigation, five theme families (Spectrum default, Blueprint, Botanical, Graphite, Aurora), separate Light/Dark/System mode (System initial mode provisional), squared geometry, Space Grotesk/IBM Plex Sans/JetBrains Mono, Grid/Dot Matrix/Circuit motifs and purposeful accessible motion. The PR is open at this review; these decisions are not evidence of integrated acceptance. Do not copy its unmerged implementation or edit its owned UI documents here. The integrated product-design gate remains binding.
+Accepted by the maintainer, 2026-12-03. PD-01–11 are accepted. This chapter specifies navigation and cross-feature interaction rather than visual tokens, component APIs or pixel layouts. CHAT 02 owns those decisions in the UI baseline and shared library. Respect maintainer-approved Technical Atlas direction documented in UI PR #6 (branch ui/foundation-baseline, candidate ab4afa40 as reported by UI checkpoint): compact vertical Activity Bar, contextual horizontal navigation, five theme families (Spectrum default, Blueprint, Botanical, Graphite, Aurora), separate Light/Dark/System mode (System initial mode provisional), squared geometry, Space Grotesk/IBM Plex Sans/JetBrains Mono, Grid/Dot Matrix/Circuit motifs and purposeful accessible motion. The PR is open at this review; these decisions are not evidence of integrated acceptance. Do not copy its unmerged implementation or edit its owned UI documents here. The integrated product-design gate remains binding.
 
 ## Purpose
 
@@ -74,6 +74,6 @@ Acceptance examples:
 - All available destinations keyboard navigable, accessible names/focus/contrast, no document overflow at supported widths, stable shell/selection geometry and reduced-motion behavior across supported themes. Actual Windows/Linux UI, compliance, layout/motion and visual regression integrated per design-system.md.
 - No development Component Studio or fixture data exposed in production. No placeholder links; actual operation success verified via services.
 
-## Decisions for maintainer review
+## Accepted decisions and deferred detail
 
-Approve or refine six operational destinations, Profile/Settings global access, Search action, contextual authoring/assessment/review/AI placement, action-oriented Home, canonical views, persistent deep-link/return context, shared interaction states and progressive exposure of working features. Technical Atlas aesthetic direction already accepted in UI role; exact layout/labels/navigation control APIs and implementations remain coordinated with CHAT 02. No code implemented or tested here. PD-13 covers application management and PD-14 integrated acceptance.
+The maintainer accepted six operational destinations, Profile/Settings global access, Search action, contextual authoring/assessment/review/AI placement, action-oriented Home, canonical views, persistent deep-link/return context, shared interaction states and progressive exposure of working features. Technical Atlas aesthetic direction already accepted in UI role; exact layout/labels/navigation control APIs and implementations remain coordinated with CHAT 02. No code implemented or tested here. PD-13 covers application management and PD-14 integrated acceptance.

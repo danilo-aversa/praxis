@@ -39,6 +39,6 @@ Do not purchase certificates, hosting or other services without a separate maint
 
 Test actual packaged application launch, custom installation and data directories, clean installation, portable behavior, upgrade with existing SQLite records and customized paths, preview opt-in, interrupted downloads, update failures, invalid metadata/hashes, bounded staging cleanup and uninstall preserving user data on Windows and Linux as applicable. Test signing and publisher verification before enabling automatic update installation.
 
-No installer, package, update mechanism, release or signature has been produced by this decision. No paid service has been purchased. Public distribution is pending license approval in Step 09.
+No installer, package, update mechanism, release or signature has been produced by this decision. No paid service has been purchased. The software license was subsequently approved in ADR-009 (GPL-3.0-only); public distribution still requires actual packaging/qualification and applicable content rights.
 
 See [Step 08 proposal](https://github.com/danilo-aversa/praxis/issues/1#issuecomment-7380503288), [ADR-004](ADR-004-hosted-ci.md), [ADR-005](ADR-005-local-first-cloud-optional-persistence.md), [electron-builder](https://www.electron.build/), [GitHub Releases](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases), and [SignPath Foundation](https://signpath.org/terms).
