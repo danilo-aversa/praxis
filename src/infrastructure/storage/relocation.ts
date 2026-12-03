@@ -10,19 +10,20 @@ type Entry={name:string;kind:'file'|'dir';size:number;hash?:string};
 type Plan={id:string;from:StorageConfig;to:StorageConfig;started:boolean;ready:Category[]};
 const uuid=/^[0-9a-f-]{36}$/;
 const same=(a:StorageConfig,b:StorageConfig)=>JSON.stringify(pathsFor(a))===JSON.stringify(pathsFor(b));
-function digest(path:string):string{
+function digest(path:string,check:()=>void=()=>{}):string{
   const hash=createHash('sha256'),fd=openSync(path,'r'),buf=Buffer.alloc(1024*1024);
-  try{for(;;){const n=readSync(fd,buf,0,buf.length,null);if(!n)break;hash.update(buf.subarray(0,n));}}finally{closeSync(fd);}
+  try{for(;;){check();const n=readSync(fd,buf,0,buf.length,null);if(!n)break;hash.update(buf.subarray(0,n));}}finally{closeSync(fd);}
   return hash.digest('hex');
 }
-function manifest(root:string):Entry[]{
+function manifest(root:string,check:()=>void=()=>{}):Entry[]{
   canonical(root);const result:Entry[]=[];
   function walk(dir:string){
     for(const name of readdirSync(dir).sort()){
+      check();
       const path=join(dir,name),s=lstatSync(path),rel=relative(root,path);
       if(s.isSymbolicLink())throw new Error('Relocation refuses symbolic links and junctions: '+path);
       if(s.isDirectory()){canonical(path);result.push({name:rel,kind:'dir',size:0});walk(path);}
-      else if(s.isFile()){result.push({name:rel,kind:'file',size:s.size,hash:digest(path)});}
+      else if(s.isFile()){result.push({name:rel,kind:'file',size:s.size,hash:digest(path,check)});}
       else throw new Error('Relocation refuses special files: '+path);
     }
   }
@@ -61,7 +62,7 @@ function available(path:string):{device:number;bytes:number}{
   canonical(parent);const s=statfsSync(parent);return {device:statSync(parent).dev,bytes:s.bavail*s.bsize};
 }
 // Called before Electron opens session files, while the single-instance lock is held.
-export function applyRelocation(file:string,current:StorageConfig,afterCopy?:(category:Category)=>void):StorageConfig{
+export function applyRelocation(file:string,current:StorageConfig,afterCopy?:(category:Category)=>void,check:()=>void=()=>{}):StorageConfig{
   const plan=readPlan(file);if(!plan)return current;
   if(same(current,plan.to)){unlinkSync(journal(file));return current;}
   if(!same(current,plan.from))throw new Error('Relocation source no longer matches configuration.');
@@ -70,9 +71,9 @@ export function applyRelocation(file:string,current:StorageConfig,afterCopy?:(ca
   checkpointDatabase(from.database);
   const snapshots=new Map<Category,Entry[]>(),volumes=new Map<number,{required:number;available:number}>();
   for(const c of changes){
-    const snapshot=manifest(from[c]);snapshots.set(c,snapshot);
+    const snapshot=manifest(from[c],check);snapshots.set(c,snapshot);
     if(existsSync(to[c])){
-      if(!plan.ready.includes(c)||!equal(snapshot,manifest(to[c])))throw new Error('Destination is not a verified relocation copy: '+to[c]);
+      if(!plan.ready.includes(c)||!equal(snapshot,manifest(to[c],check)))throw new Error('Destination is not a verified relocation copy: '+to[c]);
       continue;
     }
     const volume=available(to[c]), prior=volumes.get(volume.device)??{required:0,available:volume.bytes};
@@ -93,24 +94,25 @@ export function applyRelocation(file:string,current:StorageConfig,afterCopy?:(ca
     catch(error){if((error as NodeJS.ErrnoException).code!=='ENOENT')throw error;}
     // Resume only from matching copies. Unknown files or mismatches stop recovery; nothing is deleted.
     const expected=new Map(snapshot.map(e=>[e.name,e]));
-    for(const entry of manifest(staging)){if(JSON.stringify(entry)!==JSON.stringify(expected.get(entry.name)))throw new Error('Unverified partial relocation data: '+staging);}
+    for(const entry of manifest(staging,check)){if(JSON.stringify(entry)!==JSON.stringify(expected.get(entry.name)))throw new Error('Unverified partial relocation data: '+staging);}
     for(const entry of snapshot){
+      check();
       const dest=join(staging,entry.name);canonical(dirname(dest));
       if(entry.kind==='dir'){if(!existsSync(dest))mkdirSync(dest);}
       else if(!existsSync(dest)){
         copyFileSync(join(from[c],entry.name),temporary,constants.COPYFILE_EXCL);
-        if(digest(temporary)!==entry.hash)throw new Error('Relocation file verification failed.');
+        if(digest(temporary,check)!==entry.hash)throw new Error('Relocation file verification failed.');
         renameSync(temporary,dest);
       }
     }
-    if(!equal(snapshot,manifest(staging)))throw new Error('Relocation copy verification failed.');
+    if(!equal(snapshot,manifest(staging,check)))throw new Error('Relocation copy verification failed.');
     if(!plan.ready.includes(c)){plan.ready.push(c);atomicJSON(journal(file),plan);}
     renameSync(staging,to[c]);afterCopy?.(c);
   }
   for(const c of changes){
     const expected=snapshots.get(c)!;
-    if(!equal(expected,manifest(to[c]))||!equal(expected,manifest(from[c])))throw new Error('Final relocation verification failed; source or destination changed.');
+    if(!equal(expected,manifest(to[c],check))||!equal(expected,manifest(from[c],check)))throw new Error('Final relocation verification failed; source or destination changed.');
   }
-  atomicJSON(file,plan.to);
+  check();atomicJSON(file,plan.to);
   unlinkSync(journal(file));return plan.to;
 }
