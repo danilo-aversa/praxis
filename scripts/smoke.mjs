@@ -5,13 +5,21 @@ import { join } from 'node:path';
 import assert from 'node:assert/strict';
 const dir=await mkdtemp(join(tmpdir(),'praxis-smoke-'));
 const env={...process.env,PRAXIS_BOOTSTRAP_DIR:join(dir,'bootstrap')};
+if(process.env.PRAXIS_REQUIRE_PACKAGED==='1')assert.ok(process.env.PRAXIS_EXECUTABLE,'Packaged executable is required');
 const launch=()=>electron.launch({...(process.env.PRAXIS_EXECUTABLE?{executablePath:process.env.PRAXIS_EXECUTABLE,args:[]}:{args:['.']}),env,timeout:60000});
 let app;
 try {
   app=await launch();
   const page=await app.firstWindow();
   await page.context().setOffline(true);
-  await page.getByRole('heading',{name:'Praxis',exact:true}).waitFor();
+  assert.equal(await app.evaluate(({app})=>app.isPackaged),!!process.env.PRAXIS_EXECUTABLE);
+  await page.getByRole('heading',{name:'Choose your data directory',exact:true}).waitFor();
+  const fonts=await page.evaluate(async()=>{
+    const probes=[['Space Grotesk','Praxis'],['IBM Plex Sans','Praxis'],['JetBrains Mono','const'],['Noto Sans JP','日本語']];
+    return Promise.all(probes.map(async([family,text])=>({family,loaded:(await document.fonts.load('400 15px "'+family+'"',text)).length})));
+  });
+  for(const font of fonts)assert.ok(font.loaded>0,'Local font did not load offline: '+font.family);
+  console.log('PRAXIS_OFFLINE_FONTS_PASS '+JSON.stringify(fonts));
   assert.equal((await page.evaluate(()=>window.praxis.getStorage())).configured,false);
   await page.evaluate(()=>window.praxis.setAppearance({theme:'Aurora',mode:'dark',textScale:1.25,resourceSaver:true}));
   const root=join(dir,'custom');
@@ -24,6 +32,7 @@ try {
   const state=await next.evaluate(()=>window.praxis.getStorage());
   assert.equal(state.root,root);assert.equal(state.configured,true);assert.equal(state.restartRequired,false);
   assert.deepEqual(await next.evaluate(()=>window.praxis.getAppearance()),{theme:'Aurora',mode:'dark',textScale:1.25,resourceSaver:true});
+  await next.getByRole('heading',{name:/^(Your library is empty|Home)$/}).first().waitFor();
   const embedded=await app.evaluate(async({app})=>{
     const { DatabaseSync }=process.getBuiltinModule('node:sqlite');
     const db=new DatabaseSync(':memory:');
