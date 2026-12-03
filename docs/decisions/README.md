@@ -11,3 +11,5 @@ Record only consequential decisions when a real tradeoff is resolved. A short Ma
 - [ADR-003 — Experimental-first development toolchain](ADR-003-experimental-toolchain.md) — accepted 2026-12-03; initial candidates pending operational validation.
 
 - [ADR-004 — Hosted CI and build infrastructure](ADR-004-hosted-ci.md) — accepted 2026-12-03; workflow qualification pending.
+
+- [ADR-005 — Local-first, cloud-optional persistence](ADR-005-local-first-cloud-optional-persistence.md) — accepted 2026-12-03; local storage qualification and future remote integration pending.

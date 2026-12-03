@@ -21,6 +21,10 @@ The AI can propose a curriculum, explain a concept, generate validated blocks, o
 
 Track individual skills (languages, tools and concepts) and professional classes (e.g. Developer, Architect, Tester). XP and mastery are distinct: mastery is estimated from quiz attempts, executable tests and independent problem-solving, including the extent of assistance. Reading alone does not establish mastery. Show evidence and uncertainty rather than inventing precise competence scores.
 
+## Official knowledge and community progression
+
+The curated Praxis Knowledge Base provides versioned glossary definitions, standardized questions and skill/class identifiers. Official content remains distinct from AI-generated explanations and personal annotations, and is usable offline after distribution. Personal progression is separate from future ranked progression based on comparable official assessments and server-authoritative scoring. Community participation is optional. See [ADR-005](../decisions/ADR-005-local-first-cloud-optional-persistence.md) for data ownership and distribution policy.
+
 ## First slice
 
 Offline reader, simple feedback and persisted quiz attempts. No AI, advanced progression, terminal or Git dependency is required to prove the core model.

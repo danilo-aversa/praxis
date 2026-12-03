@@ -31,14 +31,18 @@ Strict TypeScript, React/TSX, centralized CSS, ESM by default and a single-packa
 
 ## Accepted experimental-first toolchain
 
-Node 27 Alpha, Electron 46 Alpha and TypeScript 7 are the approved starting candidates, with exact versions and reproducibility policy recorded in [ADR-003](../decisions/ADR-003-experimental-toolchain.md). The remaining build/test candidates are listed there. Compatibility remains unverified until real installation, build, launch and test results are available. SQLite binding, practice isolation and packaging tooling remain open decisions. Monaco Editor and xterm.js are deferred feature dependencies.
+Node 27 Alpha, Electron 46 Alpha and TypeScript 7 are the approved starting candidates, with exact versions and reproducibility policy recorded in [ADR-003](../decisions/ADR-003-experimental-toolchain.md). The remaining build/test candidates are listed there. Compatibility remains unverified until real installation, build, launch and test results are available. Practice isolation and packaging tooling remain open decisions. The local SQLite candidate is defined in ADR-005. Monaco Editor and xterm.js are deferred feature dependencies.
 
 ## Accepted build and CI infrastructure
 
 Use standard GitHub-hosted Windows and Linux x64 runners for the primary experimental toolchain, with no persistent local runner. Node 26 LTS is diagnostic only. CI verifies the actual Electron application; development packaging is a separate workflow with short-lived artifacts. See [ADR-004](../decisions/ADR-004-hosted-ci.md). Workflow implementation and operational qualification are pending.
 
-## Storage separation
+## Accepted local-first, cloud-optional persistence
 
-Portable course packages contain authored content and assets. Learner progress is local and references course/lesson/block identifiers and versions. Updating a course must not silently erase progress or alter historical attempts. Provider credentials and conversations are separate from exported courses.
+Filesystem course documents and assets remain authoritative for authored content; local SQLite holds learner records and rebuildable library/search indexes. The first persistence candidate is node:sqlite, pending qualification inside packaged Electron. Credentials use OS-backed protected storage. See [ADR-005](../decisions/ADR-005-local-first-cloud-optional-persistence.md).
+
+Official glossary, standardized assessments and skill/class registries are curated, versioned content with offline copies. Future Supabase/PostgreSQL services may distribute official content and support optional community accounts and server-authoritative ranked results. Personal progression remains local by default, separate from competitive scores. No remote integration is required for core learning or for the initial implementation.
+
+Portable course packages contain authored content and assets. Learner progress references stable course/lesson/block identifiers and revisions. Updating a course must not silently erase progress or alter historical attempts. Provider credentials and conversations are separate from exported courses.
 
 See [course format](../features/course-format.md) and [learning experience](../features/learning-experience.md).
