@@ -1,0 +1,91 @@
+import type { DatabaseSync } from 'node:sqlite';
+import type { SearchLocator,SearchHit,SearchResult,ConceptInput } from '../../shared/content.ts';
+import { LearningService,tx } from '../learning/service.ts';
+import type { Manifest } from '../learning/schema.ts';
+import { CourseZip } from '../learning/zip.ts';
+import { readLesson } from '../learning/schema.ts';
+import { insist,obj,text,lang,pagination,normalized } from './validation.ts';
+
+export class SearchService{
+  constructor(private readonly db:DatabaseSync,private readonly learning:LearningService){}
+  private clear(scope:string){this.db.prepare('DELETE FROM content_fts WHERE scope=?').run(scope);this.db.prepare('DELETE FROM content_exact WHERE scope=?').run(scope);}
+  private add(scope:string,locator:SearchLocator,language:string,title:string,identifiers:string[],body:string,terms:string[]){
+    const loc=JSON.stringify(locator);
+    this.db.prepare('INSERT INTO content_fts(scope,locator,language,title,identifiers,body) VALUES(?,?,?,?,?,?)').run(scope,loc,language,title,identifiers.join(' '),body);
+    const insert=this.db.prepare('INSERT OR IGNORE INTO content_exact VALUES(?,?,?)');
+    for(const term of new Set(terms.map(normalized).filter(Boolean)))insert.run(term,loc,scope);
+  }
+  private index(scope:string,check:()=>void){
+    tx(this.db,()=>{
+      this.clear(scope);
+      const sep=scope.indexOf(':'),kind=scope.slice(0,sep),cid=scope.slice(sep+1);
+      if(kind==='concept'){
+        const row=this.db.prepare('SELECT payload FROM kb_concepts WHERE id=?').get(cid);
+        if(row){const c=JSON.parse(String(row.payload)) as ConceptInput;this.add(scope,{kind:'concept',conceptId:cid},c.language,c.label,[cid,...c.aliases],c.definition+'\n'+c.explanation,[cid,c.label,...c.aliases]);}
+      }else if(kind==='course'){
+        const installed=this.db.prepare('SELECT active_revision FROM learning_courses WHERE id=?').get(cid);
+        if(installed){
+          const revisionId=String(installed.active_revision),r=this.learning.revision(cid,revisionId),m=JSON.parse(r.manifest) as Manifest;
+          const archive=this.learning.verifiedArchive(cid,revisionId,check),zip=new CourseZip(archive.path);
+          try{
+            this.add(scope,{kind:'course',courseId:cid,revisionId},m.language,m.title,[cid,revisionId],m.summary,[cid,m.title]);
+            for(const module of m.modules)for(const entry of module.lessons){
+              check();const l=readLesson(zip,entry),base={kind:'lesson' as const,courseId:cid,revisionId,lessonId:l.id};
+              this.add(scope,{...base,blockId:null},m.language,l.title,[l.id],module.title+' '+l.objectives.map(o=>o.text).join(' '),[l.id,l.title]);
+              for(const block of l.blocks){
+                check();if(block.type==='quiz')continue;
+                const body=block.type==='code'?block.code:block.type==='diagram'?block.description+' '+block.nodes.map(n=>n.label).join(' ')+' '+block.edges.map(e=>e.label??'').join(' '):block.text;
+                const technical=block.type==='code'?(body.match(/[A-Za-z_$][\w$]*(?:(?:\.|::)[A-Za-z_$][\w$]*)+/g)??[]).slice(0,256):[];
+                this.add(scope,{...base,blockId:block.id},m.language,block.type==='heading'?block.text:l.title,[block.id,...technical],body,[block.id,...technical,...(block.type==='heading'?[block.text]:[])]);
+              }
+            }
+          }finally{zip.close();}
+        }
+      }else throw Error('Invalid index scope');
+      this.db.prepare('DELETE FROM content_index_pending WHERE scope=?').run(scope);
+    });
+  }
+  flush(limit=4,check:()=>void=()=>{}){
+    const errors:string[]=[];let indexed=0;
+    for(const row of this.db.prepare('SELECT scope FROM content_index_pending ORDER BY scope LIMIT ?').all(limit)){
+      check();try{this.index(String(row.scope),check);indexed++;}catch(e){errors.push(String(row.scope)+': '+String(e));}
+    }
+    return {indexed,errors};
+  }
+  rebuild(check:()=>void=()=>{}){
+    // Mark all authoritative scopes pending before clearing, never advertise stale rows.
+    tx(this.db,()=>{
+      this.db.exec("INSERT OR IGNORE INTO content_index_pending SELECT 'course:'||id FROM learning_courses; INSERT OR IGNORE INTO content_index_pending SELECT 'concept:'||id FROM kb_concepts; DELETE FROM content_fts; DELETE FROM content_exact;");
+    });
+    let indexed=0;const errors:string[]=[];let last='';
+    while(true){
+      check();const rows=this.db.prepare('SELECT scope FROM content_index_pending WHERE scope>? ORDER BY scope LIMIT 32').all(last);if(!rows.length)break;
+      for(const row of rows){check();last=String(row.scope);try{this.index(last,check);indexed++;}catch(e){if(String(e).includes('cancelled'))throw e;errors.push(last+': '+String(e));}}
+    }
+    return {indexed,errors:errors.slice(0,100)};
+  }
+  search(input:unknown):SearchResult{
+    const a=obj(input,['query'],['kind','language','offset','limit']),q=text(a.query,256,true).trim(),[offset,limit]=pagination(a.offset,a.limit);
+    insist(a.kind===undefined||a.kind==='course'||a.kind==='lesson'||a.kind==='concept','Invalid search kind');const language=a.language===undefined?null:lang(a.language);
+    const complete=()=>!this.db.prepare('SELECT 1 FROM content_index_pending LIMIT 1').get();
+    if(!q)return {items:[],nextOffset:null,complete:complete()};
+    // At most four dirty scopes per interactive query. Explicit rebuild handles large migrations.
+    this.flush(4);
+    const exact=normalized(q),terms=q.match(/[\p{L}\p{N}_]+/gu)?.slice(0,12)??[];
+    const match=terms.map(t=>'"'+t.replaceAll('"','""')+'"').join(' AND ');
+    const filters="NOT EXISTS(SELECT 1 FROM content_index_pending p WHERE p.scope=f.scope) AND (? IS NULL OR json_extract(f.locator,'$.kind')=?) AND (? IS NULL OR f.language=?)";
+    const kind=a.kind===undefined?null:String(a.kind);
+    const args=[kind,kind,language,language];
+    const rows=this.db.prepare(`
+      WITH exact AS (SELECT f.locator,f.title,f.language,substr(f.body,1,240) AS snippet,1 AS exact,0.0 AS rank FROM content_exact e JOIN content_fts f ON f.locator=e.locator WHERE e.term=? AND ${filters}),
+      matched AS (SELECT f.locator,f.title,f.language,snippet(content_fts,5,'','',' … ',24) AS snippet,0 AS exact,bm25(content_fts,0,0,0,5,3,1) AS rank FROM content_fts f WHERE content_fts MATCH ? AND ${filters} AND NOT EXISTS(SELECT 1 FROM content_exact e WHERE e.term=? AND e.locator=f.locator))
+      SELECT * FROM (SELECT * FROM exact UNION ALL SELECT * FROM matched) ORDER BY exact DESC,rank,locator LIMIT ? OFFSET ?
+    `).all(exact,...args,match||'"__praxis_no_tokens__"',...args,exact,limit+1,offset);
+    const items:SearchHit[]=rows.slice(0,limit).map(r=>{
+      const locator=JSON.parse(String(r.locator)) as SearchLocator;let available=true;
+      if(locator.kind!=='concept'){try{available=this.learning.getCourse(locator.courseId,locator.revisionId).available;}catch{available=false;}}
+      return {locator,title:String(r.title),snippet:String(r.snippet??''),language:String(r.language),exact:!!r.exact,available};
+    });
+    return {items,nextOffset:rows.length>limit?offset+limit:null,complete:complete()};
+  }
+}
