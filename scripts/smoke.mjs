@@ -20,7 +20,7 @@ try {
   const state=await next.evaluate(()=>window.praxis.getStorage());
   assert.equal(state.root,root);assert.equal(state.configured,true);assert.equal(state.restartRequired,false);
   const embedded=await app.evaluate(async({app})=>{
-    const { DatabaseSync }=await import('node:sqlite');
+    const { DatabaseSync }=process.getBuiltinModule('node:sqlite');
     const db=new DatabaseSync(':memory:');
     try{db.exec("CREATE VIRTUAL TABLE sample USING fts5(value); INSERT INTO sample VALUES ('praxis');");
       return {versions:process.versions,userData:app.getPath('userData'),match:db.prepare("SELECT value FROM sample WHERE sample MATCH 'praxis'").get()?.value};
