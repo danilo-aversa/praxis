@@ -11,6 +11,7 @@ describe('Technical Atlas theme tokens',()=>{
     const block=css.slice(css.indexOf('{',start)+1,css.indexOf('}',start));
     const tokens=Object.fromEntries([...block.matchAll(/--([\w-]+):(#[\da-fA-F]{6})/g)].map(m=>[m[1],m[2]]));
     for(const fg of ['text','muted','accent','danger','success'])for(const bg of ['canvas','surface'])expect(contrast(tokens[fg],tokens[bg]),fg+'/'+bg).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(tokens.accent,tokens.tint)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(tokens['on-accent'],tokens.accent)).toBeGreaterThanOrEqual(4.5);
     for(const bg of ['canvas','surface'])expect(contrast(tokens.line,tokens[bg])).toBeGreaterThanOrEqual(3);
   });

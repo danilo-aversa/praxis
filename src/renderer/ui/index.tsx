@@ -40,7 +40,7 @@ export function AppFrame({ area, onNavigate, children }: { area?: 'home' | 'sett
     </nav>}<main className="px-main">{children}</main></div></div>;
 }
 export function PageHeading({ title, eyebrow, description, motif = 'dots' }: { title: string; eyebrow?: string; description?: string; motif?: 'dots' | 'grid' | 'circuit' }) {
-  return <header className="px-page-heading"><div className={'px-motif px-motif--' + motif} aria-hidden="true"/>{eyebrow && <p className="px-eyebrow">{eyebrow}</p>}<h2>{title}</h2>{description && <p>{description}</p>}</header>;
+  return <header className="px-page-heading"><div className={'px-motif px-motif--' + motif} aria-hidden="true">{motif === 'circuit' && <svg viewBox="0 0 180 120" preserveAspectRatio="xMidYMid slice" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M0 22H42L58 38H112L135 15H180M0 58H30L57 85H106L137 54H180M0 102H48L63 117H148L163 102H180"/>{[[42,22],[112,38],[57,85],[106,85],[148,117]].map(([x,y])=><circle key={x+','+y} cx={x} cy={y} r="4" fill="currentColor"/>)}</svg>}</div>{eyebrow && <p className="px-eyebrow">{eyebrow}</p>}<h2>{title}</h2>{description && <p>{description}</p>}</header>;
 }
 export function Panel({ title, children }: { title?: string; children: ReactNode }) {
   return <section className="px-panel">{title && <h3>{title}</h3>}{children}</section>;
@@ -55,3 +55,5 @@ export function Content({ children }: { children: ReactNode }) { return <div cla
 export function PathList({ paths }: { paths: Array<{ label: string; path: string; overridden?: boolean }> }) {
   return <dl className="px-path-list">{paths.map(item => <div key={item.label}><dt>{item.label}{item.overridden && <span> · Override</span>}</dt><dd><PathDisplay>{item.path}</PathDisplay></dd></div>)}</dl>;
 }
+
+export { Gallery } from './gallery.tsx';

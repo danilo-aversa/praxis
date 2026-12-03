@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { StorageStatus } from '../shared/desktop.ts';
-import { Actions, AppFrame, AppearanceControls, Button, Content, EmptyState, Notice, PageHeading, Panel, PathDisplay, PathList, useAppearance } from './ui/index.tsx';
+import { Actions, AppFrame, AppearanceControls, Button, Content, EmptyState, Gallery, Notice, PageHeading, Panel, PathDisplay, PathList, useAppearance } from './ui/index.tsx';
 function App() {
   const appearance = useAppearance();
   const [storage, setStorage] = useState<StorageStatus>();
@@ -40,5 +40,5 @@ function App() {
 const container = document.getElementById('root')!;
 const renderer = createRoot(container);
 if (import.meta.env.DEV && location.hash === '#gallery') {
-  void import('./ui/gallery.tsx').then(({Gallery}) => renderer.render(<Gallery/>));
+  renderer.render(<Gallery/>);
 } else { renderer.render(<App/>); }
