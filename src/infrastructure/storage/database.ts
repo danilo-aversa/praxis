@@ -19,7 +19,7 @@ export function openDatabase(directory:string):DatabaseSync {
   try{
     db.exec('PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000;');
     const version=Number(db.prepare('PRAGMA user_version').get()?.user_version);
-    if(version>3)throw new Error('Database was created by a newer Praxis version.');
+    if(version>4)throw new Error('Database was created by a newer Praxis version.');
     if(version===0){
       db.exec('BEGIN IMMEDIATE');
       try{
@@ -60,6 +60,32 @@ export function openDatabase(directory:string):DatabaseSync {
             FOREIGN KEY(course_id,revision_id) REFERENCES learning_revisions(course_id,revision_id));
           CREATE TABLE learning_resume(singleton INTEGER PRIMARY KEY CHECK(singleton=1), course_id TEXT NOT NULL, revision_id TEXT NOT NULL, lesson_id TEXT NOT NULL);
           PRAGMA user_version=3;
+        `);
+        db.exec('COMMIT');
+      }catch(error){db.exec('ROLLBACK');throw error;}
+    }
+    if(version<4){
+      db.exec('BEGIN IMMEDIATE');
+      try{
+        db.exec(`
+          CREATE TABLE content_owned(course_id TEXT PRIMARY KEY, fork_source TEXT);
+          CREATE TABLE content_drafts(id TEXT PRIMARY KEY, course_id TEXT NOT NULL, base_revision TEXT, version INTEGER NOT NULL, hash TEXT NOT NULL, updated TEXT NOT NULL, outline TEXT NOT NULL, fork_source TEXT);
+          CREATE TABLE content_draft_lessons(draft_id TEXT NOT NULL REFERENCES content_drafts(id) ON DELETE CASCADE, lesson_id TEXT NOT NULL, payload TEXT NOT NULL, PRIMARY KEY(draft_id,lesson_id));
+          CREATE TABLE kb_topics(id TEXT PRIMARY KEY, version INTEGER NOT NULL, updated TEXT NOT NULL, label TEXT NOT NULL, description TEXT NOT NULL, parent_id TEXT REFERENCES kb_topics(id));
+          CREATE TABLE kb_concepts(id TEXT PRIMARY KEY, version INTEGER NOT NULL, updated TEXT NOT NULL, payload TEXT NOT NULL);
+          CREATE TABLE kb_memberships(concept_id TEXT NOT NULL REFERENCES kb_concepts(id) ON DELETE CASCADE, topic_id TEXT NOT NULL REFERENCES kb_topics(id), PRIMARY KEY(concept_id,topic_id));
+          CREATE TABLE kb_relations(id TEXT PRIMARY KEY, from_id TEXT NOT NULL, to_id TEXT NOT NULL, kind TEXT NOT NULL, rationale TEXT NOT NULL, UNIQUE(from_id,to_id,kind));
+          CREATE INDEX kb_relations_from ON kb_relations(from_id,kind);
+          CREATE INDEX kb_relations_to ON kb_relations(to_id);
+          CREATE TABLE kb_links(id TEXT PRIMARY KEY, concept_id TEXT NOT NULL, course_id TEXT NOT NULL, revision_id TEXT NOT NULL, lesson_id TEXT NOT NULL, objective_id TEXT NOT NULL, UNIQUE(concept_id,course_id,revision_id,lesson_id,objective_id));
+          CREATE TABLE content_collections(id TEXT PRIMARY KEY, name TEXT NOT NULL, version INTEGER NOT NULL);
+          CREATE TABLE content_memberships(collection_id TEXT NOT NULL, resource TEXT NOT NULL, PRIMARY KEY(collection_id,resource));
+          CREATE VIRTUAL TABLE content_fts USING fts5(scope UNINDEXED, locator UNINDEXED, language UNINDEXED, title, identifiers, body, tokenize='unicode61 remove_diacritics 2');
+          CREATE TABLE content_exact(term TEXT NOT NULL, locator TEXT NOT NULL, scope TEXT NOT NULL, PRIMARY KEY(term,locator));
+          CREATE INDEX content_exact_scope ON content_exact(scope);
+          CREATE TABLE content_index_pending(scope TEXT PRIMARY KEY);
+          INSERT INTO content_index_pending SELECT 'course:'||id FROM learning_courses;
+          PRAGMA user_version=4;
         `);
         db.exec('COMMIT');
       }catch(error){db.exec('ROLLBACK');throw error;}
