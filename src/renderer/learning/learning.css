@@ -40,3 +40,6 @@
 .px-study-block:has(.px-code-example),.px-study-block:has(.px-study-diagram){content-visibility:auto;contain-intrinsic-block-size:auto 180px}
 
 .px-study-stack[hidden]{display:none}
+
+/* Keep study controls spatially stable while the view enters. */
+.px-content--stationary{animation:none}

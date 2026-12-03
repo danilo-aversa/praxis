@@ -126,7 +126,7 @@ export function Notice({ kind = 'info', children }: { kind?: 'info' | 'error' | 
 export function PathDisplay({ children }: { children: string }) { return <code className="px-path">{children}</code>; }
 export function Actions({ children }: { children: ReactNode }) { return <div className="px-actions" data-layout-group="">{children}</div>; }
 export function EmptyState({ children, title = 'Your library is empty' }: { children?: ReactNode; title?: string }) { return <section className="px-empty"><Icon name="folder"/><h2>{title}</h2>{children}</section>; }
-export function Content({ children, focused = false }: { children: ReactNode; focused?: boolean }) { return <div data-layout-anchor="main" className={focused ? "px-content px-content--focused" : "px-content"}>{children}</div>; }
+export function Content({ children, focused = false, stationary = false }: { children: ReactNode; focused?: boolean; stationary?: boolean }) { return <div data-layout-anchor="main" className={(focused ? "px-content px-content--focused" : "px-content")+(stationary?" px-content--stationary":"")}>{children}</div>; }
 export function Disclosure({ label, children, defer = false }: { label: string; children: ReactNode; defer?: boolean }) {
   // Avoid mounting expensive optional content on every route entry. After
   // its first opening, keep the subtree mounted to preserve interaction state.

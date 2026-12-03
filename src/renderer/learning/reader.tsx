@@ -54,7 +54,7 @@ function SemanticBlock({block,onSubmit,busy}:{block:Block;onSubmit:Submit;busy:b
     default:{const unknown:never=block;return <Notice kind="error">Unsupported lesson block: {String((unknown as Block).type)}</Notice>;}
   }
 }
-function StudyDocument({lesson,course,operation,run,failure,onLesson,onBack,registerFlush,initialAnchor}:{lesson:Lesson;course:CourseDetails;operation:LearningOperation|null;run:LearningRun;failure?:string;onLesson:(ref:LessonRef)=>void;onBack:()=>void;registerFlush:(flush:(()=>Promise<boolean>)|null)=>void;initialAnchor?:Anchor}){
+function StudyDocument({lesson,course,operation,run,failure,onLesson,onBack,registerFlush,initialAnchor,savedBlockId}:{lesson:Lesson;course:CourseDetails;operation:LearningOperation|null;run:LearningRun;failure?:string;onLesson:(ref:LessonRef,course:CourseDetails)=>void;onBack:()=>void;registerFlush:(flush:(()=>Promise<boolean>)|null)=>void;initialAnchor?:Anchor;savedBlockId:string}){
   const [progress,setProgress]=useState(lesson.progress);
   const [history,setHistory]=useState<Attempt[]>();
   const [historyNext,setHistoryNext]=useState<number|null>(null);
@@ -67,13 +67,12 @@ function StudyDocument({lesson,course,operation,run,failure,onLesson,onBack,regi
   const lessonIndex=ordered.findIndex(l=>l.id===lesson.lessonId);
   const ref:LessonRef={courseId:lesson.courseId,revisionId:lesson.revisionId,lessonId:lesson.lessonId};
   const anchorNodes=useRef(new Map<string,HTMLElement>());
-  const lastSaved=useRef('');
+  const lastSaved=useRef(savedBlockId);
   const pendingAnchor=useRef(initialAnchor?.blockId??lesson.anchor?.blockId??blocks[0]?.id??'');
   const explicitJump=useRef(false);
   const saving=useRef(false);
   const timer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
   const mounted=useRef(true);
-  const initialSaveAttempted=useRef(false);
   const busyRef=useRef(busy);
   busyRef.current=busy;
   const flush=useCallback(async()=>{
@@ -114,8 +113,6 @@ function StudyDocument({lesson,course,operation,run,failure,onLesson,onBack,regi
     window.addEventListener('scroll',scroll,{passive:true});
     return()=>{window.removeEventListener('scroll',scroll);clearTimeout(timer.current);};
   },[flush,blocks]);
-  // Explicit navigation to the first block creates a resumable state even before scrolling.
-  useEffect(()=>{if(!lastSaved.current&&!busy&&!initialSaveAttempted.current){initialSaveAttempted.current=true;void flush();}},[busy,flush]);
   const submit:Submit=async(activityId,answers,submissionId)=>{
     clearTimeout(timer.current);
     return run('learning-write',async()=>{
@@ -129,11 +126,11 @@ function StudyDocument({lesson,course,operation,run,failure,onLesson,onBack,regi
   const loadHistory=(offset=0)=>void run('learning-read',async()=>{
     const page=await window.praxis.listAttempts(ref,offset,20);setHistory(prev=>offset===0?page.items:[...(prev??[]),...page.items]);setHistoryNext(page.nextOffset);setHistoryOpen(true);
   });
-  const changeLesson=async(id:string)=>{if(id===lesson.lessonId)return;if(await flush())onLesson({...ref,lessonId:id});};
+  const changeLesson=async(id:string)=>{if(id===lesson.lessonId)return;if(await flush())onLesson({...ref,lessonId:id},course);};
   const core=lesson.tasks.filter(t=>t.kind==='core'),advanced=lesson.tasks.filter(t=>t.kind==='advanced');
   const allOutline=blocks.map((b,i)=>({value:b.id,label:(i+1)+'. '+(b.type==='heading'?b.text:b.type==='code'?'Code · '+b.language:b.type==='diagram'?'Diagram · '+b.description:b.type==='quiz'?'Self-check · '+b.question.prompt:b.text).slice(0,120)}));
   const selected=allOutline.some(o=>o.value===outline)?outline:allOutline[0]?.value??'';
-  return <><PageHeading title={lesson.title} eyebrow={course.title} motif="dots"/><Content focused>
+  return <><PageHeading title={lesson.title} eyebrow={course.title} motif="dots"/><Content focused stationary>
     <Actions><Button disabled={busy} onClick={()=>void (async()=>{if(await flush())onBack();})()}>Back to library</Button><Button disabled={busy||lessonIndex<=0} onClick={()=>void changeLesson(ordered[lessonIndex-1].id)}>Previous lesson</Button><Button disabled={busy||lessonIndex<0||lessonIndex>=ordered.length-1} onClick={()=>void changeLesson(ordered[lessonIndex+1].id)}>Next lesson</Button><Button variant="quiet" aria-pressed={focusMode} onClick={()=>setFocusMode(v=>!v)}>{focusMode?'Show study controls':'Focus reading'}</Button></Actions>
     {failure&&<div className="px-study-stack"><Notice kind="error">{failure}</Notice></div>}
     {!focusMode&&<Panel title="Overview"><div className="px-study-task-heading"><CompletionLabel completed={progress.completed} fullCompletion={progress.fullCompletion}/><span className="px-study-meta">Lesson {lessonIndex+1} of {ordered.length}</span></div><ul className="px-objectives">{lesson.objectives.map(o=><li key={o.id}>{o.text}</li>)}</ul>
@@ -150,15 +147,18 @@ function StudyDocument({lesson,course,operation,run,failure,onLesson,onBack,regi
     </Panel></div>
   </Content></>;
 }
-export default function ReaderView({target,initialAnchor,run,operation,failure,onLesson,onBack,registerFlush}:{target:LessonRef;initialAnchor?:Anchor;run:LearningRun;operation:LearningOperation|null;failure?:string;onLesson:(ref:LessonRef)=>void;onBack:()=>void;registerFlush:(flush:(()=>Promise<boolean>)|null)=>void}){
-  const [data,setData]=useState<{lesson:Lesson;course:CourseDetails}>();
-  const load=()=>void run('learning-read',async()=>{
+export default function ReaderView({target,initialAnchor,curriculum,run,operation,failure,onLesson,onBack,registerFlush}:{target:LessonRef;initialAnchor?:Anchor;curriculum?:CourseDetails;run:LearningRun;operation:LearningOperation|null;failure?:string;onLesson:(ref:LessonRef,course:CourseDetails)=>void;onBack:()=>void;registerFlush:(flush:(()=>Promise<boolean>)|null)=>void}){
+  const [data,setData]=useState<{lesson:Lesson;course:CourseDetails;savedBlockId:string}>();
+  const load=()=>void run('learning-open',async()=>{
     setData(undefined);
     const lesson=await window.praxis.getLesson(target);
-    const course=await window.praxis.getCourse(target.courseId,target.revisionId);
-    setData({lesson,course});
+    const course=curriculum?.id===target.courseId&&curriculum.revisionId===target.revisionId?curriculum:await window.praxis.getCourse(target.courseId,target.revisionId);
+    // One foreground operation: the view becomes actionable after the real resume receipt.
+    const blockId=initialAnchor?.blockId??lesson.anchor?.blockId??lesson.blocks[0]?.id;
+    const savedBlockId=blockId?(await window.praxis.saveAnchor(target,blockId)).blockId:'';
+    setData({lesson,course,savedBlockId});
   });
   useEffect(()=>{load();},[]);
-  if(!data)return <><PageHeading title="Reader"/><Content>{failure?<><Notice kind="error">{failure}</Notice><Actions><Button onClick={load}>Retry</Button><Button onClick={onBack}>Back to library</Button></Actions></>:<LoadingState>Loading lesson…</LoadingState>}</Content></>;
+  if(!data)return <><PageHeading title="Reader"/><Content stationary>{failure?<><Notice kind="error">{failure}</Notice><Actions><Button onClick={load}>Retry</Button><Button onClick={onBack}>Back to library</Button></Actions></>:<LoadingState>Loading lesson…</LoadingState>}</Content></>;
   return <StudyDocument {...data} initialAnchor={initialAnchor} run={run} operation={operation} failure={failure} onLesson={onLesson} onBack={onBack} registerFlush={registerFlush}/>;
 }
