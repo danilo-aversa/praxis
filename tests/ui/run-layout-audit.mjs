@@ -39,6 +39,9 @@ try {
   await page.getByRole('button',{name:'Settings',exact:true}).click();
   await page.getByRole('combobox',{name:'Theme',exact:true}).waitFor();
   await capture('settings');
+  await page.getByText('Category locations',{exact:true}).click();
+  await page.getByText('Database',{exact:true}).waitFor();
+  await capture('settings-expanded');
   // Isolated fixture page; never alter production DOM or screenshot baselines.
   const fixtureWindow=app.waitForEvent('window');
   await app.evaluate(async ({BrowserWindow})=>{const w=new BrowserWindow({show:false,webPreferences:{contextIsolation:true,nodeIntegration:false,sandbox:true}});await w.loadURL('data:text/html,<html><body></body></html>');});

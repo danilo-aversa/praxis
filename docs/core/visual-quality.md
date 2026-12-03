@@ -10,7 +10,7 @@ UI/UX owns visual language and remediation; QA owns independent execution and th
 
 ## Running
 
-After `pnpm build`, execute `node tests/ui/run-layout-audit.mjs` (Linux with `xvfb-run -a`). This uses real Electron setup/home/settings and disposable storage. Writes PNG and JSON per screen/width/mode to `qa-output/layout/`; output is diagnostic, not baseline. Includes an intentionally defective isolated HTML fixture and a clean fixture to verify detector behavior. Exit nonzero on actual hard errors or fixture failure. No runtime injection into production. UI/UX supplies the browser function `auditLayout`; QA can call `page.evaluate(auditLayout)` in existing screenshot harness and attach the structured results without a parallel workflow. Expand coverage when new screens become functional; no synthetic fixtures used as proof of production quality.
+After `pnpm build`, execute `node tests/ui/run-layout-audit.mjs` (Linux with `xvfb-run -a`). This uses real Electron setup/home/settings (collapsed and expanded category paths) and disposable storage. Writes PNG and JSON per screen/width/mode to `qa-output/layout/`; output is diagnostic, not baseline. Includes an intentionally defective isolated HTML fixture and a clean fixture to verify detector behavior. Exit nonzero on actual hard errors or fixture failure. No runtime injection into production. UI/UX supplies the browser function `auditLayout`; QA can call `page.evaluate(auditLayout)` in existing screenshot harness and attach the structured results without a parallel workflow. Expand coverage when new screens become functional; no synthetic fixtures used as proof of production quality.
 
 ## Review limitations
 

@@ -54,6 +54,9 @@ export function PathDisplay({ children }: { children: string }) { return <code c
 export function Actions({ children }: { children: ReactNode }) { return <div className="px-actions" data-layout-group="">{children}</div>; }
 export function EmptyState({ children }: { children: ReactNode }) { return <section className="px-empty"><Icon name="folder"/><h2>Your library is empty</h2>{children}</section>; }
 export function Content({ children, focused = false }: { children: ReactNode; focused?: boolean }) { return <div className={focused ? "px-content px-content--focused" : "px-content"}>{children}</div>; }
+export function Disclosure({ label, children }: { label: string; children: ReactNode }) {
+  return <details className="px-disclosure"><summary>{label}</summary><div className="px-disclosure-body">{children}</div></details>;
+}
 export function PathList({ paths }: { paths: Array<{ label: string; path: string; overridden?: boolean }> }) {
   return <dl className="px-path-list">{paths.map(item => <div key={item.label}><dt>{item.label}{item.overridden && <span> · Override</span>}</dt><dd><PathDisplay>{item.path}</PathDisplay></dd></div>)}</dl>;
 }
