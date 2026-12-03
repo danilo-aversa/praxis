@@ -15,3 +15,7 @@ After `pnpm build`, execute `node tests/ui/run-layout-audit.mjs` (Linux with `xv
 ## Review limitations
 
 Geometry does not know which content is important, detect all overlap across separate layout contexts, establish visual hierarchy, judge prose meaning, or recognize all purposeful whitespace. Heuristics require tuning against actual screenshots and genuine user tasks. Review warnings individually, not by mechanically minimizing their count. A warning-free audit is not visual acceptance.
+
+## Multimodal critique contract
+
+For each candidate screenshot, the reviewer (human or available multimodal model) receives the image, screen name, target task, viewport, theme, accessible controls and layout audit findings. Review at actual scale. Return only concrete findings: screen/element, what is visible, why it affects the task, severity (blocking usability / visual improvement), and smallest proposed fix. Explicitly identify intentional whitespace or justified guidance; do not report them as defects. Examine focus order and behavior separately when a still image cannot establish them. Re-render after each substantive change. A model's opinion is a review aid, never an automatic merge verdict; use local or explicitly authorized processing only. Current runner emits the screenshots and geometry JSON; an unattended multimodal integration is not implemented. ChatGPT can review downloaded Actions captures without requiring an API in Praxis itself.
