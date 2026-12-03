@@ -33,7 +33,7 @@ export function Icon({ name }: { name: 'home' | 'settings' | 'folder' }) {
   </svg>;
 }
 export function AppFrame({ area, onNavigate, children }: { area?: 'home' | 'settings'; onNavigate?: (area: 'home' | 'settings') => void; children: ReactNode }) {
-  return <div className="px-frame"><header className="px-header"><span className="px-mark" aria-hidden="true">P</span><h1>Praxis</h1><span className="px-header-meta">Understand. Experiment. Build.</span></header>
+  return <div className="px-frame"><header className="px-header"><span className="px-mark" aria-hidden="true">P</span><h1>Praxis</h1></header>
     <div className="px-workspace">{area && onNavigate && <nav aria-label="Main navigation" className="px-activity">
       <Button variant="quiet" title="Home" aria-label="Home" aria-current={area === 'home' ? 'page' : undefined} onClick={() => onNavigate('home')}><Icon name="home"/></Button>
       <Button variant="quiet" title="Settings" aria-label="Settings" aria-current={area === 'settings' ? 'page' : undefined} onClick={() => onNavigate('settings')}><Icon name="settings"/></Button>
@@ -43,15 +43,15 @@ export function PageHeading({ title, eyebrow, description, motif = 'dots' }: { t
   return <header className="px-page-heading"><div className={'px-motif px-motif--' + motif} aria-hidden="true">{motif === 'circuit' && <svg viewBox="0 0 180 120" preserveAspectRatio="xMidYMid slice" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M0 22H42L58 38H112L135 15H180M0 58H30L57 85H106L137 54H180M0 102H48L63 117H148L163 102H180"/>{[[42,22],[112,38],[57,85],[106,85],[148,117]].map(([x,y])=><circle key={x+','+y} cx={x} cy={y} r="4" fill="currentColor"/>)}</svg>}</div>{eyebrow && <p className="px-eyebrow">{eyebrow}</p>}<h2>{title}</h2>{description && <p>{description}</p>}</header>;
 }
 export function Panel({ title, children }: { title?: string; children: ReactNode }) {
-  return <section className="px-panel">{title && <h3>{title}</h3>}{children}</section>;
+  return <section className="px-panel" data-layout-group="">{title && <h3>{title}</h3>}{children}</section>;
 }
 export function Notice({ kind = 'info', children }: { kind?: 'info' | 'error' | 'success'; children: ReactNode }) {
   return <div className={'px-notice px-notice--' + kind} role={kind === 'error' ? 'alert' : 'status'}>{children}</div>;
 }
 export function PathDisplay({ children }: { children: string }) { return <code className="px-path">{children}</code>; }
-export function Actions({ children }: { children: ReactNode }) { return <div className="px-actions">{children}</div>; }
+export function Actions({ children }: { children: ReactNode }) { return <div className="px-actions" data-layout-group="">{children}</div>; }
 export function EmptyState({ children }: { children: ReactNode }) { return <section className="px-empty"><Icon name="folder"/><h2>Your library is empty</h2>{children}</section>; }
-export function Content({ children }: { children: ReactNode }) { return <div className="px-content">{children}</div>; }
+export function Content({ children, focused = false }: { children: ReactNode; focused?: boolean }) { return <div className={focused ? "px-content px-content--focused" : "px-content"}>{children}</div>; }
 export function PathList({ paths }: { paths: Array<{ label: string; path: string; overridden?: boolean }> }) {
   return <dl className="px-path-list">{paths.map(item => <div key={item.label}><dt>{item.label}{item.overridden && <span> · Override</span>}</dt><dd><PathDisplay>{item.path}</PathDisplay></dd></div>)}</dl>;
 }

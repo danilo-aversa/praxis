@@ -30,11 +30,11 @@ function App() {
   return <AppFrame area={ready ? area : undefined} onNavigate={setArea}>
     {!storage ? <Content>{error ? <><Notice kind="error">{error}</Notice><Actions><Button onClick={load} disabled={busy}>Retry</Button></Actions></> : <Notice>Loading storage…</Notice>}</Content> :
     storage.restartRequired ? <Content><Notice kind="success">Storage saved. Close and reopen Praxis to use the selected location.</Notice></Content> :
-    !storage.configured ? <><PageHeading eyebrow="FIRST RUN / STORAGE" title="Choose your data directory" description="Your courses, projects and learning data stay on this computer." motif="circuit"/><Content>
-      <Panel title="Data location"><PathDisplay>{root}</PathDisplay><p>Choose a directory, or use the suggested location. Praxis validates the location when you confirm.</p>
+    !storage.configured ? <><PageHeading title="Choose your data directory" description="Courses and projects are stored on this computer." motif="circuit"/><Content focused>
+      <Panel title={root === storage.defaultRoot ? "Recommended location" : "Selected location"}><PathDisplay>{root}</PathDisplay>
       {error && <Notice kind="error">{error}</Notice>}<Actions><Button disabled={busy} onClick={choose}>Choose directory</Button><Button disabled={busy || !root} variant="primary" onClick={configure}>Use this directory</Button></Actions>{busy && <Notice>Working…</Notice>}</Panel>
-    </Content></> : area === 'home' ? <><PageHeading title="Home" eyebrow="LOCAL WORKSPACE" description="Your personal computer science learning environment."/><Content><EmptyState><p>Your learning library is stored locally.</p></EmptyState></Content></> :
-    <><PageHeading title="Settings" eyebrow="WORKSPACE / CONFIGURATION" motif="grid"/><Content><Panel title="Appearance"><AppearanceControls appearance={appearance}/><p>Theme changes apply immediately for this session.</p></Panel><Panel title="Data location"><PathDisplay>{storage.root}</PathDisplay><PathList paths={Object.entries(storage.paths).map(([label,path])=>({label,path,overridden:Object.hasOwn(storage.overrides,label)}))}/></Panel></Content></>}
+    </Content></> : area === 'home' ? <><PageHeading title="Home"/><Content><EmptyState>{null}</EmptyState></Content></> :
+    <><PageHeading title="Settings" motif="grid"/><Content><Panel title="Appearance"><AppearanceControls appearance={appearance}/><p>Session only.</p></Panel><Panel title="Data location"><PathDisplay>{storage.root}</PathDisplay><PathList paths={Object.entries(storage.paths).map(([label,path])=>({label,path,overridden:Object.hasOwn(storage.overrides,label)}))}/></Panel></Content></>}
   </AppFrame>;
 }
 const container = document.getElementById('root')!;
