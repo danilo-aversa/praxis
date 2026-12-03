@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { closeSync,copyFileSync,existsSync,fsyncSync,lstatSync,mkdirSync,openSync,readFileSync,renameSync,unlinkSync,constants } from 'node:fs';
+import { closeSync,copyFileSync,existsSync,fsyncSync,fstatSync,readSync,lstatSync,mkdirSync,openSync,readFileSync,renameSync,unlinkSync,constants } from 'node:fs';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import type { Anchor,Attempt,CourseDetails,CourseSummary,Evidence,ImportResult,Lesson,LessonProgress,LessonRef,Page,Submission,SubmissionResult } from '../../shared/learning.ts';
@@ -154,7 +154,7 @@ export class LearningService{
       const s=lstatSync(source);insist(s.isFile()&&!s.isSymbolicLink()&&s.size<=zipLimits.archive,'Unsupported source file or archive size');
       // Bounded source snapshot, owned staging file; never extract archive paths onto disk.
       const fd=openSync(source,'r');let bytes:Buffer;
-      try{const before=lstatSync(source);insist(before.size<=zipLimits.archive,'Archive too large');bytes=readFileSync(fd);insist(bytes.length<=zipLimits.archive,'Archive too large');}finally{closeSync(fd);}
+      try{const before=fstatSync(fd);insist(before.isFile()&&before.size<=zipLimits.archive,'Archive too large');bytes=Buffer.alloc(before.size);let done=0;while(done<bytes.length){check();const n=readSync(fd,bytes,done,bytes.length-done,done);insist(n>0,'Source truncated during import');done+=n;}insist(fstatSync(fd).size===before.size,'Source changed during import');}finally{closeSync(fd);}
       check();
       return await this.janitor.withStaging(async staged=>{
         // Existing staging path is positively registered by Janitor; write via its owned path.

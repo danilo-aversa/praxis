@@ -1,7 +1,17 @@
 import { contextBridge, ipcRenderer } from 'electron';
+import { learningChannels } from '../shared/learning.ts';
 import { channels } from '../shared/desktop.ts';
 import type { DesktopAPI } from '../shared/desktop.ts';
 const api:DesktopAPI={
+  importCourse:()=>ipcRenderer.invoke(learningChannels.import),
+  listCourses:(offset,limit)=>ipcRenderer.invoke(learningChannels.list,offset,limit),
+  getCourse:(course,revision)=>ipcRenderer.invoke(learningChannels.course,course,revision),
+  getLesson:ref=>ipcRenderer.invoke(learningChannels.lesson,ref),
+  saveAnchor:(ref,block)=>ipcRenderer.invoke(learningChannels.anchor,ref,block),
+  getResume:()=>ipcRenderer.invoke(learningChannels.resume),
+  submitActivity:input=>ipcRenderer.invoke(learningChannels.submit,input),
+  listAttempts:(ref,offset,limit)=>ipcRenderer.invoke(learningChannels.attempts,ref,offset,limit),
+  activateRevision:(course,revision)=>ipcRenderer.invoke(learningChannels.activate,course,revision),
   getAppearance:()=>ipcRenderer.invoke(channels.appearance),
   setAppearance:patch=>ipcRenderer.invoke(channels.setAppearance,patch),
   getStorageOperation:()=>ipcRenderer.invoke(channels.operation),
