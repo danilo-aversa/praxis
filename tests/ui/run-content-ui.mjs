@@ -1,0 +1,108 @@
+import assert from 'node:assert/strict';
+import { mkdir,writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { startLearningSession,ipc } from '../qa/learning-session.mjs';
+import { courseFixture,ids,names } from '../qa/learning-fixture.mjs';
+import { auditLayout } from './layout-audit.mjs';
+const output='qa-output/content-ui';
+await mkdir(output,{recursive:true});
+let session,page;
+const report={scenarios:[],screens:[],errors:[]};
+const main=()=>page.getByRole('main');
+const nav=name=>page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name,exact:true});
+const button=(name,root=main())=>root.getByRole('button',{name,exact:true});
+const field=(name,root=main())=>root.getByLabel(name,{exact:true});
+const heading=name=>main().getByRole('heading',{name,exact:true});
+const call=(method,...args)=>ipc(page,method,...args);
+const check=async(name,fn)=>{await fn();report.scenarios.push(name);console.log('CONTENT UX PASS '+name);};
+const capture=async(name,width=1024,scale=1)=>{
+  const w=await session.app.browserWindow(page);
+  await w.evaluate((win,n)=>win.setContentSize(n,760),width);
+  await page.setViewportSize({width,height:760});
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.evaluate(()=>document.fonts.ready.then(()=>undefined));
+  await page.waitForFunction(width=>innerWidth===width,width);
+  await page.evaluate(()=>scrollTo(0,0));
+  const a=await page.evaluate(auditLayout);
+  report.screens.push({name,scale,...a});
+  await page.screenshot({path:join(output,name+'.png'),animations:'disabled',scale:'css'});
+  await writeFile(join(output,name+'.json'),JSON.stringify(a,null,2));
+  assert.equal(a.counts.errors,0,name+' '+JSON.stringify(a.issues));
+};
+const openLibrary=async()=>{await nav('Library').click();await heading('Library').waitFor();await button('Import course').waitFor();};
+const openCourse=async()=>{await button(names.course).click();await heading(names.course).waitFor();};
+const openConcept=async(label)=>{await nav('Knowledge Base').click();await heading('Knowledge Base').waitFor();await button(label).click();await heading(label).waitFor();};
+const disclose=async(label,root=main())=>{const el=root.locator('summary').filter({hasText:new RegExp('^'+label+'$')});await el.click();};
+try{
+ session=await startLearningSession({output});page=session.page;
+ const fixture=courseFixture();
+ const imported=await session.importBytes('ui-reference',fixture.archive);assert.equal(imported.status,'imported');
+ const topic=await call('saveTopic',{label:'Algorithms',description:'Original QA topic',parentId:null});
+ const a=await call('saveConcept',{label:'Search invariant',aliases:['lookup-condition'],definition:'A preserved search condition.',explanation:'An invariant is preserved during each step.',topicIds:[topic.id],language:'en'});
+ const b=await call('saveConcept',{label:'Loop boundary',aliases:[],definition:'A boundary of iteration.',explanation:'Original example.',topicIds:[],language:'en'});
+ const ref={courseId:ids.course,revisionId:ids.r1,lessonId:ids.first};
+ await check('read-only import, explicit fork, invalid draft validation and discard',async()=>{
+   await openLibrary();await openCourse();await button('Course actions').click();await button('Fork course').waitFor();
+   assert.equal(await button('Edit course').count(),0);
+   await button('Fork course').click();await page.getByRole('dialog').getByRole('button',{name:'Fork course',exact:true}).click();
+   await field('Course title').waitFor();await field('Course title').fill('UI fork recovery');
+   await field('Module title').fill('');
+   await button('Validate draft').click();await page.getByText('Draft is incomplete or invalid',{exact:true}).waitFor();
+   const draft=(await call('listDrafts')).items.find(d=>d.title==='UI fork recovery');assert.ok(draft);
+   assert.notEqual(draft.courseId,ids.course);
+   await button('Discard draft').click();await page.getByRole('dialog').getByRole('button',{name:'Discard draft',exact:true}).click();
+   await heading('Library').waitFor();assert.equal((await call('listDrafts')).items.length,0);
+   assert.equal((await call('listCourses')).items[0].id,ids.course);
+ });
+ await check('virtual collection creation and real favorite membership',async()=>{
+   await disclose('Collections & favorites');
+   await field('New collection name').fill('Study references');await button('Create collection').click();
+   const collection=(await call('listCollections')).items.find(c=>c.name==='Study references');assert.ok(collection);
+   await openCourse();await button('Organize course').click();await button('Add to favorites').click();await page.getByText('Added to favorites.',{exact:true}).waitFor();
+   await disclose('Collections');await button('Choose collection').click();
+   await field('Collection').selectOption(collection.id);await button('Add to collection').click();await page.getByText('Added to collection.',{exact:true}).waitFor();
+   assert.equal((await call('listFavorites')).items[0].resource.courseId,ids.course);
+   assert.equal((await call('listCollectionItems',collection.id)).items[0].resource.courseId,ids.course);
+   await button('Back to library').click();await disclose('Collections & favorites');await button('Favorites').click();
+   await main().locator('.px-panel').filter({has:heading('Collections & favorites')}).getByRole('button',{name:names.course,exact:true}).waitFor();
+   await main().locator('.px-panel').filter({has:heading('Collections & favorites')}).getByRole('button',{name:'Remove',exact:true}).click();
+   assert.equal((await call('listFavorites')).items.length,0);
+   assert.equal((await call('listCollectionItems',collection.id)).items.length,1);
+ });
+ await check('cross-topic relation and objective link from native controls',async()=>{
+   await openConcept(a.label);await disclose('Add relation');await field('Find related concept').fill(b.label);await button('Find concept').click();
+   await field('Related concept').selectOption(b.id);await field('Relation type').selectOption('requires');
+   await field('Rationale').fill('Check the loop boundary before proving the invariant.');await button('Add relation').click();
+   await page.getByText('Check the loop boundary before proving the invariant.',{exact:true}).waitFor();
+   assert.equal((await call('listRelations',a.id)).items[0].toId,b.id);
+   await disclose('Link a lesson or objective');await button('Choose from library').click();await field('Course').selectOption(ids.course);
+   await field('Lesson').selectOption(ids.first);const lesson=await call('getLesson',ref);await field('Objective').selectOption(lesson.objectives[0].id);
+   await button('Add learning link').click();await page.waitForFunction(async id=>(await window.praxis.listConceptLinks(id)).items.length===1,a.id);
+   assert.equal((await call('listConceptLinks',a.id)).items[0].objectiveId,lesson.objectives[0].id);
+   await capture('knowledge-relations');
+ });
+ await check('Reader reference consultation retains durable anchor',async()=>{
+   await openLibrary();await openCourse();await button(names.first).click();await page.getByRole('article',{name:'Lesson content'}).waitFor();
+   await field('Reading outline').selectOption(ids.anchor);
+   await page.waitForFunction(async id=>(await window.praxis.getResume())?.blockId===id,ids.anchor);
+   await button('Consult knowledge').click();await heading('Knowledge Base').waitFor();
+   await button(a.label).click();await heading(a.label).waitFor();
+   await button('Return to study or editor').click();await page.getByRole('article',{name:'Lesson content'}).waitFor();
+   assert.equal(await field('Reading outline').inputValue(),ids.anchor);
+   assert.equal((await call('getResume')).blockId,ids.anchor);
+ });
+ await check('native 200 percent form geometry and unsaved draft recovery',async()=>{
+   await openLibrary();await button('New course').click();await field('Course title').fill('Recoverable UI draft');await field('Author').fill('UI QA');await field('License').fill('CC0-1.0');await button('Create draft').click();await field('Summary').fill('Recovery through actual draft service.');
+   await button('Add module').click();await field('Module title').fill('Durable module');await button('Add lesson').click();await field('Lesson title').fill('Durable lesson');
+   await nav('Settings').click();await field('Text scale').selectOption('2');
+   await page.waitForFunction(async()=>(await window.praxis.getAppearance()).textScale===2);
+   await openLibrary();await button('Browse drafts').click();await button('Recoverable UI draft').click();await field('Lesson 1 title').waitFor();assert.equal(await field('Lesson 1 title').inputValue(),'Durable lesson');
+   await button('Edit lesson').click();await field('Lesson title').waitFor();await capture('editor-text-scale-200',640,2);
+   await button('Add objective').click();await field('Objective 1').fill('Persist a typed learning objective.');
+   await button('Course outline').click();const d=(await call('listDrafts')).items.find(d=>d.title==='Recoverable UI draft');assert.ok(d);
+   const detail=await call('getDraft',d.id);const doc=await call('getDraftLesson',d.id,detail.outline.modules[0].lessons[0].id);assert.equal(doc.objectives[0].text,'Persist a typed learning objective.');
+ });
+ assert.deepEqual(session.errors,[]);assert.deepEqual(session.requests,[]);
+ console.log('PRAXIS_CONTENT_UX '+JSON.stringify({scenarios:report.scenarios.length,screens:report.screens.length,errors:report.screens.reduce((n,a)=>n+a.counts.errors,0),warnings:report.screens.reduce((n,a)=>n+a.counts.warnings,0)}));
+}catch(e){report.errors.push(String(e));throw e;}
+finally{await writeFile(join(output,'summary.json'),JSON.stringify(report,null,2));if(session)await session.dispose();}
