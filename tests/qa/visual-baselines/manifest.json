@@ -1,57 +1,135 @@
 {
   "schema": 1,
-  "sourceSha": "f5c5b0068c4f080f7deb788474ab2e150f532ba142dd43603e56ca1da6c45aa6",
-  "sourceRun": 47192155288,
-  "reviewRun": 47196111668,
-  "repeatRun": 47196541007,
-  "repeatSourceRun": 47195682110,
+  "sourceSha": "71603502a82bd55d65d404abbd9e03d678c31fa97e3f5f8519c36288f5fbcba6",
+  "sourceRun": 47210102179,
+  "reviewRun": 47210291476,
+  "repeatSourceRun": 47209738311,
   "reviewedBy": "CHAT 04 — independent QA",
   "reviewedOn": "2026-12-03",
-  "reviewNote": "Actual images manually examined in both OS profiles: readable Home shell/empty state, focus-visible modal actions and hierarchy, wrapped 200% controls without clipping. Separate OS-specific reference files; repeat execution was byte-identical. UI owner notified in issue #4, comment 7391327821. Future differences require explicit review; no automatic update.",
+  "reviewNote": "Manually inspected all twelve actual new/replaced PNGs from both platforms, compared Home to prior Foundation references. Home: intentional third nav destination and clear Open library action, contrast and alignment maintained. Library: import, course identity and progress readable. Reader: heading and body aligned, prose width constrained, native code locally scrollable (Linux line extends beyond visible code viewport intentionally), diagram and text alternative, radio labels, task/result hierarchy and locked final notice legible. Long Reader and native 150% zoom retain aligned title, controls and no horizontal page overflow. All twelve captured bytes identical to independent previous UI-corrected run; existing four Studio PNGs preserved exactly. UI owner approved Home and requested Reader alignment correction in #21; confirmed visually. No automatic baseline update; future changes remain blocking.",
   "profiles": {
     "windows-2025": [
       {
         "path": "layout/home-light-1024.png",
-        "sha256": "f49c6a1eb06425c0d21d77d2319cade39ef7dec4c6c43517c27ac4ec48322d18",
-        "size": 12105
+        "sha256": "d5c7e4a8b1d4ce29d3a69c1f49ebcd607b8b4a5daa25617b06e523925f0748b7",
+        "size": 13863,
+        "sourceRun": 47210102179,
+        "repeatSourceRun": 47209738311
       },
       {
         "path": "layout/home-dark-1024.png",
-        "sha256": "fee147f4faaebbe39dc34285685b17a9a5d4614f9db7f482c9ac7309b7647497",
-        "size": 12067
+        "sha256": "0be4bc10b48d5ba2b3844daa84b866b369d68754b1eda154edf410f5c58196a0",
+        "size": 13861,
+        "sourceRun": 47210102179,
+        "repeatSourceRun": 47209738311
+      },
+      {
+        "path": "learning/library-light-1024.png",
+        "sha256": "c5a730b7841cdcd53b3ab4d49c5406c6727805d9a4eadc2b474ffc59dc083e06",
+        "size": 23946,
+        "sourceRun": 47210102179,
+        "repeatSourceRun": 47209738311
+      },
+      {
+        "path": "learning/reader-light-1024.png",
+        "sha256": "d00841a64ec3e7c8aae357ee1780343b1fd334e02b1224c387809f77d4807be4",
+        "size": 135185,
+        "sourceRun": 47210102179,
+        "repeatSourceRun": 47209738311
+      },
+      {
+        "path": "learning/reader-long-light-1024.png",
+        "sha256": "f3ab5b478ddace8719afe0d7de72012d94eb73aad181f157ce50d714fe848a05",
+        "size": 53380,
+        "sourceRun": 47210102179,
+        "repeatSourceRun": 47209738311
+      },
+      {
+        "path": "learning/reader-long-zoom150.png",
+        "sha256": "945a268ec4e77b25fbd1f2a7e6ff6ccfaeab82e2ad3860b7f67a9e8272fe944e",
+        "size": 56931,
+        "sourceRun": 47210102179,
+        "repeatSourceRun": 47209738311
       },
       {
         "path": "studio/dialog-dark-640.png",
         "sha256": "5cb5586f5e0a20aa937b722d3a03efb83b8cd7a832b64feb59672d72ae7c0bff",
-        "size": 38190
+        "size": 38190,
+        "sourceRun": 47192155288,
+        "reviewRun": 47196111668
       },
       {
         "path": "studio/text-scale-200-dark-640.png",
         "sha256": "ae7915201f47b8d74d53f7250187b3fabe5228b0263d878f009738bd5320150e",
-        "size": 125324
+        "size": 125324,
+        "sourceRun": 47192155288,
+        "reviewRun": 47196111668
       }
     ],
     "ubuntu-26.04": [
       {
         "path": "layout/home-light-1024.png",
-        "sha256": "f5f836a92216ce071f73d5a7316fd5dc2aa14393c1be2d605b4e113ec4c07d75",
-        "size": 12692
+        "sha256": "0f7e726ec7f8053e54d27d7519aa9aef7d848b742b47c572ecd3cc9a805c41e6",
+        "size": 14710,
+        "sourceRun": 47210102179,
+        "repeatSourceRun": 47209738311
       },
       {
         "path": "layout/home-dark-1024.png",
-        "sha256": "6c446fb0f2dea3b1ecf539ca06854806d0200ac97f37d92986a3c0fc3777e685",
-        "size": 12757
+        "sha256": "3da1d3b90044e0b5048877120f017d57f547e7bb2268873f55a0d5eb2cef393e",
+        "size": 14739,
+        "sourceRun": 47210102179,
+        "repeatSourceRun": 47209738311
+      },
+      {
+        "path": "learning/library-light-1024.png",
+        "sha256": "0345e826c520b8646066b922b9c89faa4b5064beb2a2e8ca0e33e59b8f222949",
+        "size": 26142,
+        "sourceRun": 47210102179,
+        "repeatSourceRun": 47209738311
+      },
+      {
+        "path": "learning/reader-light-1024.png",
+        "sha256": "bfabf7d8252125bd188a5bd3fa7ea4ee46c0f1d8090ebc8a0d565b8fbf3c1cce",
+        "size": 155671,
+        "sourceRun": 47210102179,
+        "repeatSourceRun": 47209738311
+      },
+      {
+        "path": "learning/reader-long-light-1024.png",
+        "sha256": "e53b7af47b2ea1c4451925d35cab97778f9999bddc87a947ae0b7e673735f024",
+        "size": 60816,
+        "sourceRun": 47210102179,
+        "repeatSourceRun": 47209738311
+      },
+      {
+        "path": "learning/reader-long-zoom150.png",
+        "sha256": "42a4ea969f1e30fce5da2c4988f9a469435dd298cd4f02c38ce04b55d3b109ab",
+        "size": 63182,
+        "sourceRun": 47210102179,
+        "repeatSourceRun": 47209738311
       },
       {
         "path": "studio/dialog-dark-640.png",
         "sha256": "f5dae3d63c4686288ec046c6fe31afd61ef6eda6df9e9c5477eeef9085485a2d",
-        "size": 40937
+        "size": 40937,
+        "sourceRun": 47192155288,
+        "reviewRun": 47196111668
       },
       {
         "path": "studio/text-scale-200-dark-640.png",
         "sha256": "d21773fbf0f80bcd83812711a862162549946f0a4f7afefd1e01c685d76dce22",
-        "size": 144838
+        "size": 144838,
+        "sourceRun": 47192155288,
+        "reviewRun": 47196111668
       }
     ]
+  },
+  "foundationStudioProvenance": {
+    "sourceSha": "f5c5b0068c4f080f7deb788474ab2e150f532ba142dd43603e56ca1da6c45aa6",
+    "sourceRun": 47192155288,
+    "reviewRun": 47196111668,
+    "repeatRun": 47196541007,
+    "repeatSourceRun": 47195682110
   }
 }
