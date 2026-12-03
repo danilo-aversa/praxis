@@ -6,4 +6,4 @@ Use an issue to describe an outcome, scope and acceptance criteria. Reference re
 
 The development commands and toolchain lockfile will be documented when the application scaffold lands. No build is available yet.
 
-The project is intended to be open source; the maintainer has not yet finalized the license. Do not assume that public visibility grants redistribution rights. Do not submit third-party code or course material without compatible rights.
+Software contributions are licensed under [GPL-3.0-only](LICENSE). Submit only code and material you have the right to contribute; preserve third-party notices and compatible license terms. Educational materials have separate content-level licensing; do not assume that the software license automatically applies to courses. The official content license is pending confirmation.

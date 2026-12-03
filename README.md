@@ -8,7 +8,7 @@ AI is an optional teaching and authoring engine, not the owner of the learner's 
 
 ## Project status
 
-Foundation stage. No installable application is available yet. The software license is pending maintainer confirmation (Apache-2.0 proposed); public repository visibility alone does not grant an open-source license.
+Foundation stage. No installable application is available yet. The software is licensed under [GNU GPL version 3 (GPL-3.0-only)](LICENSE). Official educational content will have a separate explicit license; user courses and third-party material retain their applicable rights.
 
 ## Direction
 

@@ -11,13 +11,15 @@ Milestones express product outcomes, not schedules. The implementation backlog l
 
 | Milestone | Outcome |
 | --- | --- |
-| Foundation | Confirm license, choose toolchain, establish runnable scaffold and CI |
+| Foundation | Implement accepted toolchain, runnable scaffold, configurable Storage Manager, Janitor and CI; qualify on Windows/Linux |
 | Offline learning slice | Import a sample course, navigate, render structured blocks, answer a quiz and persist progress |
 | AI-assisted learning | Provider adapters, validated content creation and contextual tutoring |
 | Coding workspace | Educational editor, explicit isolated execution, terminal and automated exercise feedback |
 | Learning analytics | Evidence-based mastery, role classes, skill progression and targeted review |
 | Git workflows | Local repositories, guided commits and branches, optional GitHub collaboration |
 | Course ecosystem | Human authoring, export, versioning and community distribution |
+
+The software license and infrastructure decisions are recorded in [decision records](decisions/README.md). The implementation backlog remains in Issues.
 
 ## First acceptance milestone
 
