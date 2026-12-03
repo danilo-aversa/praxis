@@ -28,19 +28,8 @@ jobs:
       - name: Verify primary runtime
         run: node -e "if(process.version!=='v27.0.0-alpha.0.2.0')process.exit(1)"
       - run: pnpm --version
-      - name: Bootstrap lockfile only until first qualification
-        shell: bash
-        run: |
-          if [ ! -f pnpm-lock.yaml ]; then
-            pnpm install --lockfile-only --no-frozen-lockfile
-            echo 'BOOTSTRAP LOCKFILE (not committed; candidate only)'
-            cat pnpm-lock.yaml
-          fi
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: lock-${{ matrix.os }}
-          path: pnpm-lock.yaml
-          retention-days: 7
+      - name: Require committed lockfile
+        run: git ls-files --error-unmatch pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm test
@@ -49,5 +38,3 @@ jobs:
         run: pnpm smoke
       - if: runner.os == 'Linux'
         run: xvfb-run -a pnpm smoke
-      - name: Require committed lockfile for integration
-        run: git ls-files --error-unmatch pnpm-lock.yaml
