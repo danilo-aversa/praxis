@@ -1,6 +1,6 @@
 # UI/UX baseline
 
-Status: foundation design direction proposed by UI/UX for [#4](https://github.com/danilo-aversa/praxis/issues/4). Renderer implementation and visual qualification depend on the scaffold and storage contracts. The visual identity is provisional; this is not evidence of working software.
+Status: maintainer has selected the broad visual direction (2026-12-03); detailed visual identity and component tokens remain under discussion. Track [#4](https://github.com/danilo-aversa/praxis/issues/4) and the [mandatory shared library](design-system.md). This is not evidence of working software.
 
 ## Product principles
 
@@ -13,7 +13,15 @@ Status: foundation design direction proposed by UI/UX for [#4](https://github.co
 
 First launch enters storage setup before substantial data is written. On completion open a minimal local workspace. Use the same application frame for normal navigation: compact left navigation (Home / Storage settings), a page heading and a primary content region. Home contains a concise local-library empty state; import, study, Laboratory and Workspace actions appear when implemented, not as inert navigation. The OS window frame is sufficient initially; no custom title bar. Settings is always reachable after setup. No account or onboarding carousel.
 
-Use a restrained neutral light surface, high-contrast ink, one indigo action accent, and semantic error/success/warning colors with text. Provisional starting tokens: canvas #F5F6F8, surface #FFFFFF, text #172033, secondary text #475569, action #4338CA, focus #4338CA, control border #64748B, divider #DCE1E8. Error #B42318, success #166534; never use color as the only cue. Validate contrast in rendered controls. Use the platform system font, 15px body, 13px secondary, 24–28px page heading, 1.5 body line height, a 4px spacing unit (8/12/16/24/32px), 8px control radius, 12px panel radius and at least 36px command height. Avoid decorative gradients, gratuitous cards and animation. Theme tokens must be centralized, not repeated in feature components; dark mode is not required in Foundation.
+## Visual identity — maintainer direction
+
+- Combine Digital Laboratory (professional technical tools, disciplined geometry, dense when appropriate) and Interactive Atlas (visual, exploratory, interactive learning). One coherent product language, not separate skins per area. Avoid a consumer-app aesthetic and excessive rounded cards.
+- Five interchangeable, extensible theme families: Spectrum (indigo/violet), Blueprint (blue), Botanical (green), Graphite (neutral with warm accent), Aurora (teal). Exact token values, default theme and light/dark coverage remain to be agreed. A theme changes semantic token values, not the component API, layout or meaning of diagrams. Keep status/data visualization tokens distinct from brand accents; verify contrast in each supported variant.
+- Prefer geometric, squared forms with restrained corner rounding; pills only where semantically justified. Exact radius scale and typography remain open. Preserve visual hierarchy by spacing, typography, surface levels and alignment rather than redundant card outlines.
+- Motion direction: fluid to rich, expressive and visually polished, especially for transitions and educational visualizations. Motion communicates spatial relationships, interaction feedback and learning concepts; no gratuitous delay, repeated distraction or loss of keyboard focus. Respect reduced motion; provide controls for instructional animation when relevant. Exact durations, curves and motion patterns remain open.
+- Candidate next iteration: compare a structured technical shell with adaptable, visual content against a more immersive instrument-panel composition. Use consistent tokens across Home, Reader, Laboratory, Workspace and settings; no forced theme switch between activities. Evaluate typography and exact geometry with representative screens before implementing the final library.
+
+The initial single-indigo light palette and soft radius values are superseded as a design proposal; the prior static contrast check does not qualify any new theme. Do not lock those earlier tokens into the production library. Implement the accepted direction in `src/renderer/ui/` only after detailed agreement, using the living gallery and QA gate in [design-system.md](design-system.md).
 
 At wide desktop sizes use a roughly 220px navigation rail and flexible content; at narrow widths collapse to a compact, labeled navigation row and stack fields/actions. No document-wide horizontal scroll at 640 CSS px; long paths wrap, and individual content such as code can scroll locally. Respect text zoom, reduced motion and keyboard use. Do not introduce icon-only controls without accessible names and tooltips.
 
