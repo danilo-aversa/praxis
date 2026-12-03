@@ -1,11 +1,11 @@
 # 02 — UI/UX
 
-Updated: 2026-12-03. Status: active; foundation design handoff, renderer pending scaffold.
+Updated: 2026-12-03. Status: active; visual identity discussion with maintainer.
 Active milestone: [Foundation #1](https://github.com/danilo-aversa/praxis/issues/1). Owned task: [UI #4](https://github.com/danilo-aversa/praxis/issues/4).
-Mandate: [UI/UX](../core/workflow.md#02--uiux). Storage requirements: [storage](../features/storage-management.md).
+Mandate: [UI/UX](../core/workflow.md#02--uiux). Mandatory [shared library](../core/design-system.md).
 
-[PR #6](https://github.com/danilo-aversa/praxis/pull/6) proposes the canonical foundation UI baseline (shell, setup/recovery, storage settings, relocation/cleanup, provisional visual tokens, accessibility and QA scenarios). Branch `ui/foundation-baseline`, base `db1bf841`, candidate `5dd3d9ef`; open, not merged. Static contrast calculations: 12/12 selected pairs meet intended thresholds (text >= 4.5:1; control boundary >= 3:1). No application/renderer tests run.
+[PR #6](https://github.com/danilo-aversa/praxis/pull/6), branch `ui/foundation-baseline`, candidate `659f2f82`, open/not merged. Functional baseline retained. Maintainer chose Digital Laboratory + Interactive Atlas, five extensible interchangeable theme families, primarily squared forms, fluid-to-rich motion. Prior single-indigo/rounded palette proposal superseded. Detailed composition, typography, exact tokens, default theme/modes remain under discussion; no new contrast qualification or screenshot approval yet.
 
-Dependencies: [Development handoff](https://github.com/danilo-aversa/praxis/issues/4#issuecomment-7380956207): `dev/foundation-scaffold`, `src/renderer/index.html`, `main.tsx`, typed `window.praxis` in `src/shared/desktop.ts`. Initial storage bridge announced, not yet committed at observation. Development owns shared types and privileged behavior. QA scenarios recorded in #4 and PR #6.
+Dependencies: scaffold #7 and QA fixtures #8 merged. Development storage lifecycle [#12](https://github.com/danilo-aversa/praxis/pull/12) and QA compliance [#11](https://github.com/danilo-aversa/praxis/pull/11) open at observation. UI will use real typed bridge and public `src/renderer/ui` library; provisional scaffold controls need replacement. No UI/UX production implementation or tests in this design cycle.
 
-Next: read actual scaffold and typed interface when committed; implement first-run/local shell against the real bridge on a focused UI branch, test with available harness, then wire remaining storage settings as contracts land. Direction reviews PR #6 independently. No production UI or integrated runtime qualification yet.
+Next: agree detailed aesthetic language with maintainer; update canonical UI specification, implement shared tokens/components/living gallery and foundation renderer against current contracts, test and hand off to QA. Do not treat visual direction as final token approval.
