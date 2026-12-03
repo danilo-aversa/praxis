@@ -117,6 +117,24 @@ describe('relocation',()=>{
     expect(readConfig(f.file)).toEqual(f.config);expect(readFileSync(join(outside,'keep'),'utf8')).toBe('safe');
   });
 });
+describe('cooperative cancellation',()=>{
+  it('cancels relocation before committing the new root and resumes intact',()=>{
+    const f=fixture();writeFileSync(join(f.paths.library,'keep'),'durable');
+    const target={root:join(f.dir,'new'),overrides:{}};
+    scheduleRelocation(f.file,f.config,target);
+    let calls=0;
+    expect(()=>applyRelocation(f.file,f.config,undefined,()=>{if(++calls===3)throw new Error('cancelled');})).toThrow('cancelled');
+    expect(readConfig(f.file)).toEqual(f.config);
+    expect(readFileSync(join(f.paths.library,'keep'),'utf8')).toBe('durable');
+    expect(applyRelocation(f.file,f.config)).toEqual(target);
+  });
+  it('does not swallow cancellation during recursive inspection',()=>{
+    const f=fixture(),j=new Janitor(open(f.paths.database),f.paths);
+    writeFileSync(join(f.paths.library,'keep'),'durable');
+    expect(()=>j.inspect(()=>{throw new Error('cancelled');})).toThrow('cancelled');
+    expect(readFileSync(join(f.paths.library,'keep'),'utf8')).toBe('durable');
+  });
+});
 describe('setup session recovery',()=>{
   it('removes previously recorded abandoned setup session without touching unrelated data',()=>{
     const f=fixture(),pointer=join(f.dir,'setup.json'),old=createSetupSession(pointer);

@@ -66,11 +66,11 @@ export class Janitor {
     finally{this.finish(item.id);const row=this.artifact(item.id);if(row)this.remove(row);}
   }
   preview(now=Date.now()):CleanupPreview{
-    const entries:CleanupEntry[]=[],errors:string[]=[];
+    const entries:CleanupEntry[]=[],errors:string[]=[],rows=this.rows();
     for(const category of disposableCategories){
       const policy=this.policy(category);
       const owned:{row:Artifact;bytes:number}[]=[];
-      for(const row of this.rows().filter(x=>x.category===category)){
+      for(const row of rows.filter(x=>x.category===category)){
         try{owned.push({row,bytes:this.checked(row).bytes});}catch(error){if(!missing(error))errors.push(String(error));}
       }
       let total=owned.reduce((sum,x)=>sum+x.bytes,0);
@@ -102,18 +102,21 @@ export class Janitor {
     for(const row of this.rows()){if(row.active||row.pinned||row.referenced)continue;try{this.checked(row);}catch(error){if(missing(error))this.db.prepare('DELETE FROM artifacts WHERE id=?').run(row.id);}}
     this.save('lastCleanup',result);return result;
   }
-  inspect():StorageInspection{
+  inspect(check:()=>void=()=>{}):StorageInspection{
+    const rows=this.rows();
     const usage=categories.map(category=>{
+      check();
       const path=this.paths[category],errors:string[]=[];
       let bytes=0,ownedBytes=0;
       const walk=(dir:string)=>{
+        check();
         try{
           canonical(dir);
-          for(const name of readdirSync(dir)){const child=join(dir,name);try{const st=lstatSync(child);if(st.isSymbolicLink())continue;if(st.isDirectory())walk(child);else if(st.isFile())bytes+=st.size;}catch(error){errors.push(String(error));}}
-        }catch(error){errors.push(String(error));}
+          for(const name of readdirSync(dir)){check();const child=join(dir,name);try{const st=lstatSync(child);if(st.isSymbolicLink())continue;if(st.isDirectory())walk(child);else if(st.isFile())bytes+=st.size;}catch(error){check();errors.push(String(error));}}
+        }catch(error){check();errors.push(String(error));}
       };
       walk(path);
-      for(const row of this.rows().filter(x=>x.category===category)){try{ownedBytes+=this.checked(row).bytes;}catch(error){if(!missing(error))errors.push(String(error));}}
+      for(const row of rows.filter(x=>x.category===category)){check();try{ownedBytes+=this.checked(row).bytes;}catch(error){if(!missing(error))errors.push(String(error));}}
       return {category,path,bytes,ownedBytes,errors,policy:disposableCategories.includes(category as DisposableCategory)?this.policy(category as DisposableCategory):undefined};
     });
     return {categories:usage,lastCleanup:this.setting('lastCleanup') as CleanupResult|null};
