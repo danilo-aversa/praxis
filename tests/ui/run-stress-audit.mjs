@@ -124,8 +124,10 @@ try {
   await dialog.waitFor();
   const body=dialog.locator('.px-dialog-body');
   assert.ok(await body.evaluate(e=>e.scrollHeight>e.clientHeight),'long modal is not scrollable');
-  await body.focus();await page.keyboard.press('End');
-  assert.ok(await body.evaluate(e=>e.scrollTop>0),'modal content cannot scroll with keyboard');
+  await body.focus();
+  assert.equal(await body.evaluate(e=>document.activeElement===e),true,'modal scroll region not focusable');
+  await page.keyboard.press('End');
+  await page.waitForFunction(()=>document.querySelector('dialog[open] .px-dialog-body')?.scrollTop>0,undefined,{timeout:4000});
   const cancel=dialog.getByRole('button',{name:'Cancel',exact:true});
   const confirm=dialog.getByRole('button',{name:'Confirm',exact:true});
   await reachable(cancel);await reachable(confirm);
