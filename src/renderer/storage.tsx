@@ -27,7 +27,6 @@ export function LocationEditor({config,onChange,operation,run,rootLabel='Choose 
     <Disclosure label="Custom category locations">
       <div className="px-storage-editor">
         <Select label="Storage category" value={category} disabled={busy} onChange={e=>setCategory(e.currentTarget.value as Category)}>{categories.map(c=><option key={c} value={c}>{titleCase(c)}</option>)}</Select>
-        {config.overrides[category]&&<PathDisplay>{config.overrides[category]}</PathDisplay>}
         <Actions><Button busy={operation==='override'} disabled={busy&&operation!=='override'} onClick={chooseOverride}>Choose override directory</Button>{config.overrides[category]&&<Button disabled={busy} onClick={removeOverride}>Use data root</Button>}</Actions>
         <p>Each override uses a dedicated Praxis subfolder.</p>
         {Object.keys(config.overrides).length>0&&<PathList paths={categories.filter(c=>config.overrides[c]!==undefined).map(c=>({label:titleCase(c),path:config.overrides[c]!}))}/>}
@@ -46,7 +45,7 @@ function Usage({inspection}:{inspection:StorageInspection}){
   const bytes=inspection.categories.reduce((sum,c)=>sum+c.bytes,0);
   const owned=inspection.categories.reduce((sum,c)=>sum+c.ownedBytes,0);
   return <div className="px-storage-detail">
-    <dl className="px-storage-summary"><div><dt>Measured storage</dt><dd>{incomplete?(bytes>0?'≥ '+formatBytes(bytes):'Unknown'):formatBytes(bytes)}</dd></div><div><dt>Registered disposable files</dt><dd>{incomplete?(owned>0?'≥ '+formatBytes(owned):'Unknown'):formatBytes(owned)}</dd></div></dl>
+    <dl className="px-storage-summary"><div><dt>Measured storage</dt><dd>{incomplete?(bytes>0?'≥ '+formatBytes(bytes):'Unknown'):formatBytes(bytes)}</dd></div><div><dt>Registered disposable data</dt><dd>{incomplete?(owned>0?'≥ '+formatBytes(owned):'Unknown'):formatBytes(owned)}</dd></div></dl>
     {incomplete&&<Notice kind="error">Some locations could not be fully measured.</Notice>}
     <Disclosure label="Usage by category"><dl className="px-usage">{inspection.categories.map(c=><div key={c.category}><dt>{titleCase(c.category)}</dt><dd>{c.errors.length?(c.bytes>0?'≥ '+formatBytes(c.bytes):'Unknown'):formatBytes(c.bytes)}{c.errors.length>0&&<small>Incomplete</small>}</dd></div>)}</dl></Disclosure>
     <Errors errors={inspection.categories.flatMap(c=>c.errors.map(e=>titleCase(c.category)+': '+e))} label="Inspection errors"/>
@@ -93,7 +92,7 @@ export function StorageSettings({storage,onStorage,operation,run,failure}:Shared
     <Panel title="Data location">
       <PathDisplay>{storage.root}</PathDisplay>
       <Actions><Button disabled={busy||draft!==null} onClick={()=>setDraft(effectiveConfig(storage))}>Change data location</Button></Actions>
-      {draft&&<div className="px-storage-editor"><LocationEditor config={draft} onChange={setDraft} operation={operation} run={run}/><Actions><Button disabled={busy} onClick={()=>setDraft(null)}>Cancel changes</Button><Button variant="primary" disabled={busy||sameConfig(draft,storage)} onClick={()=>setConfirmMove(true)}>Schedule relocation</Button></Actions></div>}
+      {draft&&<div className="px-storage-editor"><p>Destination</p><LocationEditor config={draft} onChange={setDraft} operation={operation} run={run}/><Actions><Button disabled={busy} onClick={()=>setDraft(null)}>Cancel changes</Button><Button variant="primary" disabled={busy||sameConfig(draft,storage)} onClick={()=>setConfirmMove(true)}>Schedule relocation</Button></Actions></div>}
       <FailureNotice failure={failure} kinds={['choose','override','relocate']}/>
       <Disclosure label="Category locations"><PathList paths={categories.map(c=>({label:titleCase(c),path:storage.paths[c],overridden:Object.hasOwn(storage.overrides,c)}))}/></Disclosure>
     </Panel>

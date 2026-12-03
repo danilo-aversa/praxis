@@ -38,3 +38,5 @@ html{scroll-padding-top:calc(var(--header-size) + var(--space-2))}
 
 /* Preserve shell width across routes with and without vertical scrolling. */
 html{scrollbar-gutter:stable}
+
+.px-storage-editor .px-field{justify-self:start;max-inline-size:min(320px,100%)}
