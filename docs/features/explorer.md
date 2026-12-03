@@ -1,13 +1,13 @@
 ---
 id: PD-07
 title: Explorer — interactive concept models
-status: draft
+status: accepted
 related_to: [PD-01, PD-02, PD-03, PD-04, PD-05, PD-06, ADR-006]
 ---
 
 # PD-07 — Explorer
 
-Draft for maintainer review, 2026-12-03. Explorer (Concept Explorer) is the working name for the accepted declarative execution mode in ADR-006; final name remains subject to maintainer approval. This chapter is a functional proposal, not implementation authorization.
+Accepted by the maintainer, 2026-12-03. Explorer is the approved name of the declarative mode in ADR-006. This chapter establishes the functional model, not implementation authorization.
 
 ## Purpose and boundaries
 
@@ -69,6 +69,6 @@ Explorer models are reusable resources linked to concepts, skills, courses and t
 - A qualifying scenario can satisfy an authored task and record appropriate evidence exactly once; free exploration, replay and failed/interrupted runs do not generate duplicate rewards.
 - Entire supported model and deterministic evaluation work offline without AI or external runtime. QA tests native transition/evaluation logic and actual renderer/interaction/accessibility per shared design system.
 
-## Decisions for maintainer review
+## Accepted decisions and deferred detail
 
-Approve or refine Explorer name, reusable native model families, embedded and independent use, constrained authoring/AI configuration, deterministic step and comparison behavior, free exploration versus qualifying assessment, explicit simplified-model boundaries and progressive catalog delivery. Exact supported type IDs, payloads, limits, initial model set, session retention and visual details remain to specify/qualify; no model engine or new runtime has been implemented. PD-08 covers real executable practice.
+The maintainer accepted Explorer, reusable native model families, embedded and independent use, constrained authoring/AI configuration, deterministic step and comparison behavior, free exploration versus qualifying assessment, explicit simplified-model boundaries and progressive catalog delivery. Exact supported type IDs, payloads, limits, initial model set, session retention and visual details remain to specify/qualify; no model engine or new runtime has been implemented. PD-08 covers real executable practice.

@@ -19,7 +19,7 @@ The AI can propose a curriculum, explain a concept, generate validated blocks, o
 
 ## Interactive exploration, laboratories and workspaces
 
-Use complementary modes: Explorer (proposed working label, formerly Simulation) for declarative interactive concept models; Laboratory for explicit, restricted code exercises; Workspace for trusted real projects, terminal and Git. The Runtime Manager supports pinned versions of external or managed tools and respects configurable storage and lifecycle policies. See [ADR-006](../decisions/ADR-006-educational-runtimes.md). No imported or AI-generated content executes automatically. See [PD-07 Explorer](explorer.md) for the detailed interactive-model proposal.
+Use complementary modes: Explorer for declarative interactive concept models; Laboratory for explicit, restricted code exercises; Workspace for trusted real projects, terminal and Git. The Runtime Manager supports pinned versions of external or managed tools and respects configurable storage and lifecycle policies. See [ADR-006](../decisions/ADR-006-educational-runtimes.md). No imported or AI-generated content executes automatically. See [PD-07 Explorer](explorer.md) for the accepted interactive-model design. See [PD-08 Laboratory](laboratory.md) for the draft executable learning activities model.
 
 See [PD-05 Assessment and mastery](assessment.md) for the accepted assessment model.
 

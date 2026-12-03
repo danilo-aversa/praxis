@@ -12,8 +12,8 @@ Status: planning opened 2026-12-03 by maintainer request. The accepted infrastru
 | PD-04 | [Reader and learning experience](../features/reader.md) (accepted) | Task-based lessons, automatic completion, final assessment, optional full completion/hidden achievements, navigation, notes, tutor and review |
 | PD-05 | [Assessment and mastery](../features/assessment.md) (accepted) | Question bank, quizzes, assessments, attempts, rubrics, assistance, evidence, scoring, mastery, adaptive review |
 | PD-06 | [Progression and professional classes](../features/progression.md) (accepted) | Skill model and dependencies, class aggregation, XP/levels, achievements, learning paths, optional ranked progression |
-| PD-07 | [Explorer](../features/explorer.md) (draft) | Declarative interaction, supported models, inputs/outputs, state, deterministic behavior, block/lab boundaries |
-| PD-08 | Laboratory | Exercise/lab format, execution isolation, runtime provisioning, test feedback, hints, attempts, resets and results |
+| PD-07 | [Explorer](../features/explorer.md) (accepted) | Declarative interaction, supported models, inputs/outputs, state, deterministic behavior, block/lab boundaries |
+| PD-08 | [Laboratory](../features/laboratory.md) (draft) | Exercise/lab format, execution isolation, runtime provisioning, test feedback, hints, attempts, resets and results |
 | PD-09 | Workspace and Git | Projects/files/editor/terminal, trusted execution, language tooling, Git education, optional GitHub, project-to-learning evidence |
 | PD-10 | AI and MCP | Authoring and tutoring flows, tool/resource contracts, provider boundaries, draft/review/commit, provenance, cancellation, fallback |
 | PD-11 | Library, search and interoperability | Local library, indexing, asset lifecycle, package interoperability, shared official catalogs, backups, conflict and version handling |
@@ -31,4 +31,4 @@ For each substantive subsystem capture purpose and explicit non-goals; user jour
 
 Direction leads the design discussion with the maintainer, coordinates focused UI/UX, technical and QA input where necessary, and maintains the current design checkpoint. Only four role chats. Foundation implementation and its tests remain authorized; #2 and later product feature coding wait until the integrated blueprint has been reviewed and accepted by the maintainer. Proof-of-concept investigation may inform design if needed, but is not a feature implementation commitment. After design acceptance, prioritize incremental working release slices and keep specifications aligned with changes. No requirement to build all designed functionality in one release.
 
-PD-01 through PD-06 accepted; PD-07 draft under maintainer review. Do not assume the rest of the table is a finalized design. Existing [vision](../vision.md), [course format](../features/course-format.md), [learning experience](../features/learning-experience.md), [architecture](../architecture/overview.md) and [UI baseline](ui-ux.md) are starting inputs.
+PD-01 through PD-07 accepted; PD-08 draft under maintainer review. Do not assume the rest of the table is a finalized design. Existing [vision](../vision.md), [course format](../features/course-format.md), [learning experience](../features/learning-experience.md), [architecture](../architecture/overview.md) and [UI baseline](ui-ux.md) are starting inputs.
