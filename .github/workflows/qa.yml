@@ -1,0 +1,68 @@
+name: Independent QA package validation
+on:
+  push:
+    branches: ['qa/validation-packages']
+  workflow_dispatch:
+    inputs:
+      package_run_id:
+        description: Completed packaging workflow run ID (optional)
+        required: false
+        type: string
+      package_sha:
+        description: Exact package source commit SHA (required with run ID)
+        required: false
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: independent-qa-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  package-acceptance:
+    permissions:
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, ubuntu-26.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      QA_PACKAGE_RUN_ID: '47168378057'
+      QA_PACKAGE_SHA: '1a21ec3a10e2219ca5bd3ea67a969ac3d2732996042f2a049ed6b49a8420d55f'
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '27.0.0-alpha.0.2.0'
+          allow-alpha: true
+      - name: Validate artifact provenance
+        run: |
+          [[ "$QA_PACKAGE_RUN_ID" =~ ^[0-9]+$ ]]
+          [[ "$QA_PACKAGE_SHA" =~ ^[a-f0-9]{40,64}$ ]]
+          actual=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$QA_PACKAGE_RUN_ID" --jq '.head_sha')
+          test "$actual" = "$QA_PACKAGE_SHA"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$QA_PACKAGE_RUN_ID" --jq '.name')" = 'Foundation packages'
+      - run: npm install --global pnpm@12.26.0
+      - run: pnpm install --frozen-lockfile --prod=false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: praxis-${{ matrix.os }}-x64
+          path: qa-package
+          run-id: '47168378057'
+          github-token: ${{ github.token }}
+      - name: Independent packaged acceptance
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a -s "-screen 0 1920x1080x24" pnpm exec node tests/qa/package-acceptance.mjs qa-package; else pnpm exec node tests/qa/package-acceptance.mjs qa-package; fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: qa-package-${{ matrix.os }}
+          path: qa-output/
+          retention-days: 7
+          if-no-files-found: warn
