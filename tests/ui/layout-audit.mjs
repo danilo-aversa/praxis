@@ -11,22 +11,30 @@ export function auditLayout() {
   const id=e=>e.id?'#'+e.id:e.tagName.toLowerCase()+(typeof e.className==='string'&&e.className.trim()?'.'+e.className.trim().split(/\s+/).join('.'):'');
   const add=(code,severity,e,observed,threshold)=>issues.push({code,severity,element:id(e),bounds:rect(e),observed,threshold});
   if(root.scrollWidth>root.clientWidth+1)add('document-overflow','error',root,root.scrollWidth-root.clientWidth,1);
-  const scope=document.querySelector('main')||document.body;
-  const controls=[...document.querySelectorAll('button,input,select,textarea,summary,a[href],[role="button"],[role="tab"]')].filter(visible);
+  const modal=document.querySelector('dialog:modal');
+  const scope=modal||document.querySelector('main')||document.body;
+  const controls=[...(modal||document).querySelectorAll('button,input,select,textarea,summary,a[href],[role="button"],[role="tab"]')].filter(visible);
   for(const e of controls){
     const r=rect(e);
     if(r.width<24||r.height<24)add('small-target','warning',e,Math.min(r.width,r.height),24);
     if(e.scrollWidth>e.clientWidth+2&&e.tagName==='BUTTON')add('clipped-control','error',e,e.scrollWidth-e.clientWidth,2);
+    for(let p=e.parentElement;p&&p!==document.body;p=p.parentElement){
+      const ps=getComputedStyle(p),pr=rect(p);
+      const left=pr.x+p.clientLeft,top=pr.y+p.clientTop,right=left+p.clientWidth,bottom=top+p.clientHeight;
+      const clippedX=['clip','hidden'].includes(ps.overflowX)&& (r.x<left-2||r.right>right+2);
+      const clippedY=['clip','hidden'].includes(ps.overflowY)&& (r.y<top-2||r.bottom>bottom+2);
+      if(clippedX||clippedY){add('ancestor-clipping','error',e,{ancestor:id(p),axis:clippedX?'x':'y'},2);break;}
+    }
     if(e.tagName==='BUTTON'&&(e.innerText||'').trim()&&r.width>320){const range=document.createRange();range.selectNodeContents(e);const textWidth=range.getBoundingClientRect().width;if(textWidth>0&&textWidth/r.width<.22)add('oversized-control','warning',e,Math.round(textWidth/r.width*100),22);}
   }
   for(let i=0;i<controls.length;i++)for(let j=i+1;j<controls.length;j++){
     const a=controls[i],b=controls[j];
-    if(a.parentElement!==b.parentElement||a.contains(b)||b.contains(a))continue;
+    if(a.contains(b)||b.contains(a))continue;
     const sameNav=Boolean(a.closest('nav')&&a.closest('nav')===b.closest('nav')); // contiguous nav targets are intentional; overlap is not
     const x=rect(a),y=rect(b);
     const ox=Math.min(x.right,y.right)-Math.max(x.x,y.x),oy=Math.min(x.bottom,y.bottom)-Math.max(x.y,y.y);
     if(ox>2&&oy>2)add('overlapping-controls','error',a,{other:id(b),intersection:[ox,oy]},2);
-    else if(!sameNav&&((ox>8&&oy<=0&&oy>-4)||(oy>8&&ox<=0&&ox>-4)))add('crowded-controls','warning',a,{other:id(b),gap:Math.max(-ox,-oy)},4);
+    else if(a.parentElement===b.parentElement&&!sameNav&&((ox>8&&oy<=0&&oy>-4)||(oy>8&&ox<=0&&ox>-4)))add('crowded-controls','warning',a,{other:id(b),gap:Math.max(-ox,-oy)},4);
   }
   const outlined=e=>{const s=getComputedStyle(e);return ['Top','Right','Bottom','Left'].every(side=>px(s['border'+side+'Width'])>=1&&s['border'+side+'Style']!=='none'&&s['border'+side+'Color']!=='transparent'&&s['border'+side+'Color']!=='rgba(0, 0, 0, 0)');};
   const containers=[...scope.querySelectorAll('section,article,fieldset,div')].filter(e=>visible(e)&&e.children.length&&outlined(e));
@@ -34,6 +42,7 @@ export function auditLayout() {
     const ancestors=containers.filter(a=>a!==e&&a.contains(e));
     if(ancestors.length>=1)add('nested-outlines','warning',e,{depth:ancestors.length+1,outer:id(ancestors.at(-1))},1);
   }
+  const groups=[];
   for(const e of scope.querySelectorAll('[data-layout-group]')){
     if(!visible(e))continue;
     const children=[...e.children].filter(visible).filter(c=>getComputedStyle(c).position!=='absolute');
@@ -55,9 +64,23 @@ export function auditLayout() {
       if(gap>64)add('excessive-group-gap','warning',children[i],gap,64);
     }
     const left=Math.min(...boxes.map(v=>v.x)),right=Math.max(...boxes.map(v=>v.right)),top=Math.min(...boxes.map(v=>v.y)),bottom=Math.max(...boxes.map(v=>v.bottom));
+    // Union area, not enclosing rectangle: an empty gap is not occupied space.
+    const clipped=boxes.map(v=>({x:Math.max(v.x,r.x),right:Math.min(v.right,r.right),y:Math.max(v.y,r.y),bottom:Math.min(v.bottom,r.bottom)})).filter(v=>v.right>v.x&&v.bottom>v.y);
+    const xs=[...new Set(clipped.flatMap(v=>[v.x,v.right]))].sort((a,b)=>a-b);
+    let area=0;
+    for(let i=1;i<xs.length;i++){
+      const lo=xs[i-1],hi=xs[i];
+      const spans=clipped.filter(v=>v.x<hi&&v.right>lo).map(v=>[v.y,v.bottom]).sort((a,b)=>a[0]-b[0]);
+      let length=0,end=-Infinity;
+      for(const [a,b] of spans){if(b>end){length+=b-Math.max(a,end);end=b;}}
+      area+=(hi-lo)*length;
+    }
+    const occupancy=area/(r.width*r.height);
+    groups.push({element:id(e),bounds:r,children:children.length,occupiedFraction:Number(occupancy.toFixed(3)),controlCount:controls.filter(c=>e.contains(c)).length});
+    if(children.length>=6&&occupancy>.92&&px(s.gap)<4)add('dense-group','warning',e,{occupiedFraction:Number(occupancy.toFixed(3)),gap:px(s.gap)},.92);
     if(outlined(e)&&Math.min(left-r.x,r.right-right,top-r.y,r.bottom-bottom)<6)add('tight-outlined-container','warning',e,Math.min(left-r.x,r.right-right,top-r.y,r.bottom-bottom),6);
     // Only explicit bounded groups: do not penalize empty states or broad application canvases.
-    if(r.height>=200&&r.width>=300&&((right-left)*(bottom-top))/(r.width*r.height)<.3)add('sparse-group','warning',e,Number((((right-left)*(bottom-top))/(r.width*r.height)).toFixed(2)),.3);
+    if(r.height>=200&&r.width>=300&&occupancy<.3)add('sparse-group','warning',e,Number(occupancy.toFixed(2)),.3);
   }
   const anchors=new Map();
   for(const e of scope.querySelectorAll('[data-layout-anchor]')){
@@ -72,15 +95,17 @@ export function auditLayout() {
     if(!visible(e))continue;
     const t=(e.innerText||'').trim().replace(/\s+/g,' ');
     if(!t)continue;
+    const style=getComputedStyle(e);
+    if((['clip','hidden'].includes(style.overflowX)&&e.scrollWidth>e.clientWidth+2)||(['clip','hidden'].includes(style.overflowY)&&e.scrollHeight>e.clientHeight+2))add('clipped-text','warning',e,{scrollWidth:e.scrollWidth,clientWidth:e.clientWidth,scrollHeight:e.scrollHeight,clientHeight:e.clientHeight},2);
     if(e.tagName==='P'&&/\b(?:click|press|use)\s+(?:the|this)\s+(?:[\w-]+\s+){0,4}button\b|\b(?:clicca|premi|usa)\s+(?:il|questo)\s+(?:pulsante|tasto)\b/i.test(t))add('instructional-copy','warning',e,{characters:t.length},'review necessity');
     if(t.length>=100&&e.tagName==='P'){
       const font=px(getComputedStyle(e).fontSize);
       const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
-      if(ctx&&font>0){const style=getComputedStyle(e);ctx.font=style.fontSize+' '+style.fontFamily;const sample='The quick brown fox jumps over the lazy dog. 0123456789';const avg=ctx.measureText(sample).width/sample.length;const estimate=rect(e).width/avg;if(estimate>85)add('wide-prose','warning',e,Math.round(estimate),85);}
+      if(ctx&&font>0){ctx.font=style.fontSize+' '+style.fontFamily;const sample='The quick brown fox jumps over the lazy dog. 0123456789';const avg=ctx.measureText(sample).width/sample.length;const estimate=rect(e).width/avg;if(estimate>85)add('wide-prose','warning',e,Math.round(estimate),85);}
     }
     if(t.length>=20){const k=t.toLowerCase();if(textSeen.has(k))add('repeated-copy','warning',e,{other:textSeen.get(k),characters:t.length},1);else textSeen.set(k,id(e));}
   }
   const visibleTextBlocks=[...scope.querySelectorAll('p,h1,h2,h3,h4,label,dt,dd')].filter(visible).length;
-  const report={viewport:{width:root.clientWidth,height:root.clientHeight},counts:{controls:controls.length,textBlocks:visibleTextBlocks,outlinedContainers:containers.length,errors:issues.filter(x=>x.severity==='error').length,warnings:issues.filter(x=>x.severity==='warning').length},issues};
+  const report={viewport:{width:root.clientWidth,height:root.clientHeight},counts:{controls:controls.length,textBlocks:visibleTextBlocks,outlinedContainers:containers.length,errors:issues.filter(x=>x.severity==='error').length,warnings:issues.filter(x=>x.severity==='warning').length},groups,issues};
   return report;
 }
