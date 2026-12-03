@@ -41,7 +41,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-26.04]
+        os: [windows-2025, ubuntu-26.04]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     defaults:
@@ -92,15 +92,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-26.04]
+        os: [windows-2025, ubuntu-26.04]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     defaults:
       run:
         shell: bash
     env:
-      QA_PACKAGE_RUN_ID: '47195757405'
-      QA_PACKAGE_SHA: 'e8a1303414aa8d536396d6de7897f181946f2d9fe1f1ca9ff0e17ac4741974d4'
+      QA_PACKAGE_RUN_ID: '47198005252'
+      QA_PACKAGE_SHA: 'b1b55ba18473364e24ed08bed90ace744a3f5372ae280e30743987f0bb642903'
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
@@ -115,6 +115,8 @@ jobs:
           [[ "$QA_PACKAGE_SHA" =~ ^[a-f0-9]{40,64}$ ]]
           actual=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$QA_PACKAGE_RUN_ID" --jq '.head_sha')
           test "$actual" = "$QA_PACKAGE_SHA"
+          # Validation-only dependency: wait for the already-running exact package build.
+          gh run watch "$QA_PACKAGE_RUN_ID" --exit-status --interval 5
           test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$QA_PACKAGE_RUN_ID" --jq '.conclusion')" = success
           test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$QA_PACKAGE_RUN_ID" --jq '.name')" = 'Foundation packages'
       - run: npm install --global pnpm@12.26.0
@@ -123,10 +125,9 @@ jobs:
         with:
           name: praxis-${{ matrix.os }}-x64
           path: qa-package
-          run-id: '47195757405'
+          run-id: '47198005252'
           github-token: ${{ github.token }}
       - name: Independent packaged acceptance
-        if: false
         run: |
           if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a -s "-screen 0 1920x1080x24" pnpm exec node tests/qa/package-acceptance.mjs qa-package; else pnpm exec node tests/qa/package-acceptance.mjs qa-package; fi
       - name: Linux network-namespace isolated operational flow
@@ -138,7 +139,7 @@ jobs:
           test -f "$file"
           chmod +x "$file"
           parent=$(readlink /proc/self/ns/net)
-          sudo -n unshare --net -- sh -c 'ip link set lo up; exec "$@"' sh runuser -u "$(id -un)" -- env PATH="$PATH" HOME="$HOME" PWD="$PWD" PRAXIS_QA_EXECUTABLE="$file" APPIMAGE_EXTRACT_AND_RUN=1 PRAXIS_QA_FLOW_OUTPUT=qa-output/flows-os-offline PRAXIS_QA_NET_PARENT="$parent" DEBUG=pw:browser xvfb-run -a -s "-screen 0 1920x1080x24" pnpm exec node tests/ui/run-storage-flows.mjs
+          sudo -n unshare --net -- sh -c 'ip link set lo up; exec "$@"' sh runuser -u "$(id -un)" -- env PATH="$PATH" HOME="$HOME" PWD="$PWD" PRAXIS_QA_EXECUTABLE="$file" APPIMAGE_EXTRACT_AND_RUN=1 PRAXIS_QA_FLOW_OUTPUT=qa-output/flows-os-offline PRAXIS_QA_NET_PARENT="$parent" xvfb-run -a -s "-screen 0 1920x1080x24" pnpm exec node tests/ui/run-storage-flows.mjs
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
