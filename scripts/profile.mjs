@@ -26,6 +26,11 @@ try{
     launchTimes.push(performance.now()-start);
     if(i<samples-1){await app.close();app=undefined;}
   }
+  if(env.PRAXIS_PROFILE_STARTUP_ONLY==='1'){
+    const report={os:platform()+' '+release(),cpu:cpus()[0]?.model,logicalCores:cpus().length,ramBytes:totalmem(),cache:'process-cold repeated launches; OS cache not flushed',packaged:!!env.PRAXIS_EXECUTABLE,startupToUsableHomeMs:stats(launchTimes)};
+    await writeFile(env.PRAXIS_PROFILE_OUTPUT??'release/profile.json',JSON.stringify(report,null,2));
+    console.log('PRAXIS_STARTUP_PROFILE '+JSON.stringify(report));
+  }else{
   const state=await page.evaluate(()=>window.praxis.getStorage());
   await page.evaluate(()=>window.praxis.setAppearance({resourceSaver:true}));
   // Synthetic 2,000 files, 1 KiB each; explicitly report dataset, not course performance.
@@ -58,4 +63,5 @@ try{
   const report={os:platform()+' '+release(),arch:arch(),cpu:cpus()[0]?.model,logicalCores:cpus().length,ramBytes:totalmem(),display:'virtual hosted runner; default 1100x760',power:'unknown',cache:'process-cold, OS cache not cleared; no reboot',packaged:!!env.PRAXIS_EXECUTABLE,dataset:'2000 x 1024-byte synthetic files',startupToUsableHomeMs:stats(launchTimes),inspectionMs:stats(scans),concurrentPreferenceIpcMs:stats(pings),inspectionOverlapObserved:overlap.filter(Boolean).length,idleIntervalMs:5000,idle,notes:'Electron workingSetSize/privateBytes and CPU metrics raw; Linux PSS separately where readable. No physical laptop or warm navigation certification.'};
   await mkdir('release',{recursive:true});await writeFile('release/profile.json',JSON.stringify(report,null,2));
   console.log('PRAXIS_PROFILE '+JSON.stringify({...report,idle:idle.map(x=>({processCount:x.processes.length,pssKiB:x.pssKiB,workingSetKiB:x.processes.reduce((s,p)=>s+(p.memory?.workingSetSize??0),0),cpuPercent:x.processes.reduce((s,p)=>s+(p.cpu?.percentCPUUsage??0),0)}))}));
+  }
 }finally{if(app)await app.close();await rm(root,{recursive:true,force:true});}

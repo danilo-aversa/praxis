@@ -45,6 +45,9 @@ try {
   const inspection=await next.evaluate(()=>window.praxis.inspectStorage());
   assert.equal(inspection.categories.find(c=>c.category==='database').path,state.paths.database);
   await next.evaluate(()=>window.praxis.setRetention('cache',{maxAgeMs:0,maxBytes:0}));
+  // A new request after idle retirement must reopen the same durable database.
+  await new Promise(resolve=>setTimeout(resolve,3000));
+  assert.equal((await next.evaluate(()=>window.praxis.inspectStorage())).categories.find(c=>c.category==='cache').policy.maxBytes,0);
   const cleaned=await next.evaluate(()=>window.praxis.cleanStorage());assert.equal(cleaned.removed,0);
   const backup=await next.evaluate(()=>window.praxis.backupDatabase());assert.ok(backup.endsWith('.sqlite'));
   await writeFile(join(state.paths.library,'test.json'),'preserve');

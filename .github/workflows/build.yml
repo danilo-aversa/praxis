@@ -2,9 +2,10 @@ name: Foundation packages
 on:
   workflow_dispatch:
   push:
-    branches: ['dev/foundation-packaging']
+    branches: ['dev/foundation-packaging','dev/foundation-performance']
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: foundation-package-${{ github.ref }}
   cancel-in-progress: true
@@ -73,6 +74,48 @@ jobs:
           export APPIMAGE_EXTRACT_AND_RUN=1
           xvfb-run -a pnpm smoke
           xvfb-run -a pnpm run profile
+      - name: Compare exact integrated baseline and candidate on same Linux runner
+        if: runner.os == 'Linux' && github.ref_name == 'dev/foundation-performance'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          baseline_run=47191849778
+          baseline_sha=275c2e249f470756b05b2c0163d48f89d753e61f8a4d08217968dc92cd75b611
+          test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$baseline_run" --jq .head_sha)" = "$baseline_sha"
+          scratch=$(mktemp -d)
+          trap 'rm -rf "$scratch"' EXIT
+          mkdir -p "$scratch/base" "$scratch/candidate"
+          gh run download "$baseline_run" --name praxis-ubuntu-26.04-x64 --dir "$scratch/base"
+          (cd "$scratch/base" && sha256sum -c SHA256SUMS.txt)
+          candidate=$(realpath "$(find release -maxdepth 1 -name '*.AppImage' -print -quit)")
+          base=$(find "$scratch/base" -name '*.AppImage' -print -quit)
+          chmod +x "$base" "$candidate"
+          (cd "$scratch/base" && "$base" --appimage-extract >/dev/null)
+          (cd "$scratch/candidate" && "$candidate" --appimage-extract >/dev/null)
+          unset APPIMAGE_EXTRACT_AND_RUN
+          for variant in base candidate; do
+            export PRAXIS_QA_EXECUTABLE="$scratch/$variant/squashfs-root/AppRun"
+            if [ "$variant" = base ]; then export QA_PACKAGE_SHA="$baseline_sha"; else export QA_PACKAGE_SHA="$GITHUB_SHA"; fi
+            xvfb-run -a -s "-screen 0 1920x1080x24" pnpm exec node tests/qa/performance.mjs
+            cp qa-output/performance/baseline.json "release/comparison-$variant.json"
+          done
+          node scripts/compare-profiles.mjs
+          export PRAXIS_EXECUTABLE="$scratch/candidate/squashfs-root/AppRun"
+          export PRAXIS_PROFILE_STARTUP_ONLY=1
+          export PRAXIS_PROFILE_OUTPUT=release/profile-preextracted.json
+          xvfb-run -a pnpm run profile
+          # Never assume a hosted runner has FUSE mount permission.
+          if [ -c /dev/fuse ]; then
+            export PRAXIS_EXECUTABLE="$candidate"
+            export PRAXIS_PROFILE_OUTPUT=release/profile-fuse.json
+            if timeout 90s xvfb-run -a pnpm run profile; then
+              echo 'PRAXIS_FUSE_PROFILE_PASS'
+            else
+              echo 'PRAXIS_FUSE_UNAVAILABLE: native launch failed or timed out'
+            fi
+          else
+            echo 'PRAXIS_FUSE_UNAVAILABLE: /dev/fuse absent'
+          fi
       - name: Generate package checksums
         run: |
           node scripts/package-checksums.mjs
@@ -83,6 +126,7 @@ jobs:
             release/*setup-x64.exe
             release/*.AppImage
             release/SHA256SUMS.txt
-            release/profile.json
+            release/profile*.json
+            release/comparison-*.json
           if-no-files-found: error
           retention-days: 7
