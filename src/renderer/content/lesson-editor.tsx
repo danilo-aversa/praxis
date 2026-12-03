@@ -1,13 +1,9 @@
 import { useState } from 'react';
-import type { Activity, Block, BlockType, Objective, Question, Task } from '../../shared/learning.ts';
+import type { BlockType, Objective } from '../../shared/learning.ts';
+import type { AuthoredQuestion as EditableQuestion, AuthoredActivity as EditableActivity, AuthoredTask as EditableTask, AuthoredBlock as EditableBlock, AuthoredLesson as EditableLesson } from '../../shared/content.ts';
 import { Actions, Button, ConfirmDialog, Disclosure, Panel, Select, Switch, TextArea, TextField } from '../ui/index.tsx';
 import { ActivityForm, SemanticBlock } from '../learning/reader.tsx';
 import './content.css';
-export type EditableQuestion=Question&{correctChoiceId:string;feedback:string};
-export type EditableActivity=Omit<Activity,'questions'>&{questions:EditableQuestion[]};
-export type EditableTask=EditableActivity&Pick<Task,'kind'>;
-export type EditableBlock=Exclude<Block,{type:'quiz'}>|{id:string;type:'quiz';question:EditableQuestion};
-export type EditableLesson={id:string;title:string;objectives:Objective[];blocks:EditableBlock[];tasks:EditableTask[];finalAssessment:EditableActivity};
 export const newId=(prefix:string)=>prefix+'-'+crypto.randomUUID();
 export function move<T>(items:readonly T[],index:number,direction:-1|1):T[]{
   const next=index+direction;if(next<0||next>=items.length)return [...items];
