@@ -1,3 +1,4 @@
+/// <reference types="vite/client" />
 import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { categories } from '../shared/desktop.ts';
