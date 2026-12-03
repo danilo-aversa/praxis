@@ -30,10 +30,12 @@ if(process.platform==='win32'){
 await mkdir('qa-output/package',{recursive:true});
 await writeFile('qa-output/package/receipt.json',JSON.stringify({artifact:name,sha256:expected,sourceRun:process.env.QA_PACKAGE_RUN_ID??null,sourceSha:process.env.QA_PACKAGE_SHA??null,launchPath:env.PRAXIS_QA_EXECUTABLE,platform:process.platform},null,2));
 execFileSync(process.execPath,['tests/qa/desktop-acceptance.mjs'],{env,stdio:'inherit',timeout:180000});
+execFileSync(process.execPath,['tests/ui/run-storage-flows.mjs'],{env,stdio:'inherit',timeout:240000});
 execFileSync(process.execPath,['tests/qa/performance.mjs'],{env,stdio:'inherit',timeout:600000});
 if(installedRoot){
   const prepare='scripts/prepare-uninstall-test.mjs',verify='scripts/verify-uninstall-test.mjs';
-  if(existsSync(prepare)&&existsSync(verify)){
+  assert.ok(existsSync(prepare)&&existsSync(verify),'required uninstall preservation fixtures missing');
+  {
     const uninstallEnv={...env,PRAXIS_EXECUTABLE:env.PRAXIS_QA_EXECUTABLE};
     execFileSync(process.execPath,[prepare],{env:uninstallEnv,stdio:'inherit',timeout:120000});
     const uninstallers=(await readdir(installedRoot)).filter(n=>/^Uninstall.*\.exe$/i.test(n));
@@ -45,6 +47,6 @@ if(installedRoot){
       {env:{...env,QA_UNINSTALLER:join(installedRoot,uninstallers[0])},stdio:'inherit',timeout:120000});
     assert.ok(!existsSync(env.PRAXIS_QA_EXECUTABLE),'installed executable still present');
     execFileSync(process.execPath,[verify],{env:uninstallEnv,stdio:'inherit',timeout:120000});
-  }else console.log('PENDING shared uninstall fixture scripts not integrated');
+  }
 }
 console.log('PRAXIS_QA_PACKAGE_PASS '+name);

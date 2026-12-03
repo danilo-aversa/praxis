@@ -33,7 +33,7 @@ jobs:
           allow-alpha: true
       - run: npm install --global pnpm@12.26.0
       - run: pnpm install --frozen-lockfile --prod=false
-      - run: node --test tests/qa/design-system.node.mjs
+      - run: node --test tests/qa/design-system.node.mjs tests/qa/visual-baseline.node.mjs
       - run: node tests/qa/design-system.mjs
   desktop:
     strategy:
@@ -61,13 +61,15 @@ jobs:
       - name: Shared UI audit suite
         if: always()
         run: |
-          if [ ! -f tests/ui/run-layout-audit.mjs ]; then echo "::notice::UI audit runner pending integration; not qualified"; exit 0; fi
           failed=0
           for script in run-layout-audit run-component-studio run-motion-audit run-stress-audit run-storage-flows; do
-            if [ ! -f "tests/ui/$script.mjs" ]; then echo "::notice::$script pending integration"; continue; fi
+            if [ ! -f "tests/ui/$script.mjs" ]; then echo "::error::Required UI runner missing: $script"; failed=1; continue; fi
             if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a -s "-screen 0 1920x1080x24" pnpm exec node "tests/ui/$script.mjs" || failed=1; else pnpm exec node "tests/ui/$script.mjs" || failed=1; fi
           done
           exit "$failed"
+      - name: Reviewed visual baseline
+        if: always()
+        run: node tests/qa/visual-baseline.mjs "${{ matrix.os }}"
       - name: PD-15 baseline
         if: always()
         run: |
@@ -111,6 +113,7 @@ jobs:
           [[ "$QA_PACKAGE_SHA" =~ ^[a-f0-9]{40,64}$ ]]
           actual=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$QA_PACKAGE_RUN_ID" --jq '.head_sha')
           test "$actual" = "$QA_PACKAGE_SHA"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$QA_PACKAGE_RUN_ID" --jq '.conclusion')" = success
           test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$QA_PACKAGE_RUN_ID" --jq '.name')" = 'Foundation packages'
       - run: npm install --global pnpm@12.26.0
       - run: pnpm install --frozen-lockfile --prod=false
@@ -123,6 +126,16 @@ jobs:
       - name: Independent packaged acceptance
         run: |
           if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a -s "-screen 0 1920x1080x24" pnpm exec node tests/qa/package-acceptance.mjs qa-package; else pnpm exec node tests/qa/package-acceptance.mjs qa-package; fi
+      - name: Linux network-namespace isolated operational flow
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          if ! sudo -n unshare --net -- true; then echo 'PRAXIS_OS_OFFLINE_UNAVAILABLE: runner cannot create isolated network namespace'; exit 0; fi
+          file=$(realpath "$(find qa-package -maxdepth 1 -name '*.AppImage' -print -quit)")
+          test -f "$file"
+          chmod +x "$file"
+          parent=$(readlink /proc/self/ns/net)
+          sudo -n unshare --net -- sh -c 'ip link set lo up; exec "$@"' sh runuser -u "$(id -un)" -- env PATH="$PATH" HOME="$HOME" PWD="$PWD" PRAXIS_QA_EXECUTABLE="$file" APPIMAGE_EXTRACT_AND_RUN=1 PRAXIS_QA_FLOW_OUTPUT=qa-output/flows-os-offline PRAXIS_QA_NET_PARENT="$parent" xvfb-run -a -s "-screen 0 1920x1080x24" pnpm exec node tests/ui/run-storage-flows.mjs
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:

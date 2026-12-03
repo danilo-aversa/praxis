@@ -13,7 +13,7 @@ const env={...process.env,PRAXIS_BOOTSTRAP_DIR:bootstrap};
 const overrides={database:shared,session:shared,logs:shared,crashes:shared};
 let app,page,link;
 const errors=[];
-async function launch(){app=await launchDesktop(env);page=await readyPage(app);page.on('pageerror',e=>errors.push(String(e)));return page.evaluate(()=>window.praxis.getStorage());}
+async function launch(){app=await launchDesktop(env);page=await readyPage(app);await page.context().setOffline(true);page.on('pageerror',e=>errors.push(String(e)));return page.evaluate(()=>window.praxis.getStorage());}
 async function close(){if(app){await app.close();app=undefined;page=undefined;}}
 const missing=path=>assert.rejects(stat(path),{code:'ENOENT'});
 const call=(method,...args)=>page.evaluate(({method,args})=>window.praxis[method](...args),{method,args});
@@ -29,6 +29,7 @@ try {
   assert.equal((await launch()).configured,false);
   const appearanceSupported=await page.evaluate(()=>typeof window.praxis.getAppearance==='function');
   const prefs={theme:'Aurora',mode:'dark',textScale:1.25,resourceSaver:true};
+  assert.ok(appearanceSupported,'integrated appearance service missing');
   if(appearanceSupported){
     assert.deepEqual(await call('setAppearance',prefs),prefs);
     await assert.rejects(call('setAppearance',{textScale:3}),/scale|appearance|invalid/i);

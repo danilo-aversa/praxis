@@ -1,0 +1,57 @@
+{
+  "schema": 1,
+  "sourceSha": "f5c5b0068c4f080f7deb788474ab2e150f532ba142dd43603e56ca1da6c45aa6",
+  "sourceRun": 47192155288,
+  "reviewRun": 47196111668,
+  "repeatRun": 47196541007,
+  "repeatSourceRun": 47195682110,
+  "reviewedBy": "CHAT 04 — independent QA",
+  "reviewedOn": "2026-12-03",
+  "reviewNote": "Actual images manually examined in both OS profiles: readable Home shell/empty state, focus-visible modal actions and hierarchy, wrapped 200% controls without clipping. Separate OS-specific reference files; repeat execution was byte-identical. UI owner notified in issue #4, comment 7391327821. Future differences require explicit review; no automatic update.",
+  "profiles": {
+    "windows-2025": [
+      {
+        "path": "layout/home-light-1024.png",
+        "sha256": "f49c6a1eb06425c0d21d77d2319cade39ef7dec4c6c43517c27ac4ec48322d18",
+        "size": 12105
+      },
+      {
+        "path": "layout/home-dark-1024.png",
+        "sha256": "fee147f4faaebbe39dc34285685b17a9a5d4614f9db7f482c9ac7309b7647497",
+        "size": 12067
+      },
+      {
+        "path": "studio/dialog-dark-640.png",
+        "sha256": "5cb5586f5e0a20aa937b722d3a03efb83b8cd7a832b64feb59672d72ae7c0bff",
+        "size": 38190
+      },
+      {
+        "path": "studio/text-scale-200-dark-640.png",
+        "sha256": "ae7915201f47b8d74d53f7250187b3fabe5228b0263d878f009738bd5320150e",
+        "size": 125324
+      }
+    ],
+    "ubuntu-26.04": [
+      {
+        "path": "layout/home-light-1024.png",
+        "sha256": "f5f836a92216ce071f73d5a7316fd5dc2aa14393c1be2d605b4e113ec4c07d75",
+        "size": 12692
+      },
+      {
+        "path": "layout/home-dark-1024.png",
+        "sha256": "6c446fb0f2dea3b1ecf539ca06854806d0200ac97f37d92986a3c0fc3777e685",
+        "size": 12757
+      },
+      {
+        "path": "studio/dialog-dark-640.png",
+        "sha256": "f5dae3d63c4686288ec046c6fe31afd61ef6eda6df9e9c5477eeef9085485a2d",
+        "size": 40937
+      },
+      {
+        "path": "studio/text-scale-200-dark-640.png",
+        "sha256": "d21773fbf0f80bcd83812711a862162549946f0a4f7afefd1e01c685d76dce22",
+        "size": 144838
+      }
+    ]
+  }
+}
