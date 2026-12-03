@@ -30,14 +30,14 @@ function ActivityForm({activity,kind,succeeded,eligible=true,busy,onSubmit}:Acti
     finally{setPending(false);}
   };
   const retry=()=>{setResult(undefined);setAnswers({});submission.current=undefined;};
-  return <section className="px-study-activity">
+  return <section className="px-study-activity" aria-label={activity.title}>
     {kind!=='practice'&&<div className="px-study-task-heading"><h4>{activity.title}</h4><span className="px-study-meta">{succeeded?'Succeeded':!eligible?'Locked':'Available'}</span></div>}
     {activity.instructions&&<p>{activity.instructions}</p>}
     {!eligible?<Notice>Complete all Core Tasks to unlock the Final Assessment.</Notice>:<>
       {kind!=='practice'&&!expanded&&!result?<Actions><Button variant={kind==='final'?'primary':'secondary'} disabled={busy} onClick={()=>setExpanded(true)}>{kind==='final'?'Start Final Assessment':succeeded?'Practice again':'Start task'}</Button></Actions>:
       <>
         {kind!=='practice'&&<p className="px-study-meta">Pass: {activity.passPercent}%{activity.questions.some(q=>q.critical)?' and all essential criteria':''}. No timer. Local, unverified assistance.</p>}
-        {result?<div className="px-study-stack" ref={resultRef} tabIndex={-1}><AttemptResult attempt={result.attempt} questions={activity.questions}/><Actions><Button disabled={busy} onClick={retry}>Retry</Button></Actions></div>:
+        {result?<div className="px-study-stack" ref={resultRef} tabIndex={-1} aria-label="Attempt result"><AttemptResult attempt={result.attempt} questions={activity.questions}/><Actions><Button disabled={busy} onClick={retry}>Retry</Button></Actions></div>:
         <div className="px-study-stack">{activity.questions.map(q=><div key={q.id} className="px-study-question">{q.critical&&<p className="px-study-meta">Essential criterion</p>}<ChoiceGroup label={q.prompt} choices={q.choices.map(c=>({id:c.id,label:c.text}))} value={answers[q.id]} disabled={busy||pending} onChange={value=>setAnswers(prev=>({...prev,[q.id]:value}))}/></div>)}<Actions><Button variant="primary" disabled={!complete||(busy&&!pending)} busy={pending} onClick={()=>void submit()}>{kind==='practice'?'Check answer':'Submit answers'}</Button></Actions></div>}
       </>}
     </>}
@@ -69,6 +69,7 @@ function StudyDocument({lesson,course,operation,run,failure,onLesson,onBack,regi
   const anchorNodes=useRef(new Map<string,HTMLElement>());
   const lastSaved=useRef(initialAnchor?.blockId??lesson.anchor?.blockId??'');
   const pendingAnchor=useRef(lastSaved.current||blocks[0]?.id||'');
+  const explicitJump=useRef(false);
   const saving=useRef(false);
   const timer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
   const mounted=useRef(true);
@@ -87,7 +88,7 @@ function StudyDocument({lesson,course,operation,run,failure,onLesson,onBack,regi
   useEffect(()=>{mounted.current=true;registerFlush(flush);return()=>{mounted.current=false;clearTimeout(timer.current);registerFlush(null);};},[flush,registerFlush]);
   const jump=(id:string,focus=false)=>{
     const node=anchorNodes.current.get(id);if(!node)return;
-    node.scrollIntoView({block:'start',behavior:'instant'});if(focus)node.focus({preventScroll:true});
+    explicitJump.current=true;node.scrollIntoView({block:'start',behavior:'instant'});if(focus)node.focus({preventScroll:true});
     pendingAnchor.current=id;setOutline(id);
   };
   useLayoutEffect(()=>{
@@ -99,6 +100,7 @@ function StudyDocument({lesson,course,operation,run,failure,onLesson,onBack,regi
     // Debounce real scroll events; no persistent observer/polling while idle.
     const saveVisible=()=>{
       if(!mounted.current)return;
+      if(explicitJump.current){explicitJump.current=false;return;}
       const threshold=window.innerHeight*.32;
       let chosen=blocks[0]?.id??'';
       // Authored order is also DOM order; binary-search the current anchor.
@@ -127,13 +129,13 @@ function StudyDocument({lesson,course,operation,run,failure,onLesson,onBack,regi
   const loadHistory=(offset=0)=>void run('learning-read',async()=>{
     const page=await window.praxis.listAttempts(ref,offset,20);setHistory(prev=>offset===0?page.items:[...(prev??[]),...page.items]);setHistoryNext(page.nextOffset);setHistoryOpen(true);
   });
-  const changeLesson=async(id:string)=>{if(await flush())onLesson({...ref,lessonId:id});};
+  const changeLesson=async(id:string)=>{if(id===lesson.lessonId)return;if(await flush())onLesson({...ref,lessonId:id});};
   const core=lesson.tasks.filter(t=>t.kind==='core'),advanced=lesson.tasks.filter(t=>t.kind==='advanced');
   const allOutline=blocks.map((b,i)=>({value:b.id,label:(i+1)+'. '+(b.type==='heading'?b.text:b.type==='code'?'Code · '+b.language:b.type==='diagram'?'Diagram · '+b.description:b.type==='quiz'?'Self-check · '+b.question.prompt:b.text).slice(0,120)}));
   const selected=allOutline.some(o=>o.value===outline)?outline:allOutline[0]?.value??'';
   return <><PageHeading title={lesson.title} eyebrow={course.title} motif="dots"/><Content focused>
     <Actions><Button disabled={busy} onClick={()=>void (async()=>{if(await flush())onBack();})()}>Back to library</Button><Button disabled={busy||lessonIndex<=0} onClick={()=>void changeLesson(ordered[lessonIndex-1].id)}>Previous lesson</Button><Button disabled={busy||lessonIndex<0||lessonIndex>=ordered.length-1} onClick={()=>void changeLesson(ordered[lessonIndex+1].id)}>Next lesson</Button><Button variant="quiet" aria-pressed={focusMode} onClick={()=>setFocusMode(v=>!v)}>{focusMode?'Show overview':'Hide overview'}</Button></Actions>
-    {failure&&<Notice kind="error">{failure}</Notice>}
+    {failure&&<div className="px-study-stack"><Notice kind="error">{failure}</Notice></div>}
     {!focusMode&&<Panel title="Overview"><div className="px-study-task-heading"><CompletionLabel completed={progress.completed} fullCompletion={progress.fullCompletion}/><span className="px-study-meta">Lesson {lessonIndex+1} of {ordered.length}</span></div><ul className="px-objectives">{lesson.objectives.map(o=><li key={o.id}>{o.text}</li>)}</ul>
       <dl className="px-study-metrics"><div><dt>Core Tasks</dt><dd>{progress.coreSucceeded.length}/{core.length}</dd></div>{advanced.length>0&&<div><dt>Advanced Tasks</dt><dd>{progress.advancedSucceeded.length}/{advanced.length}</dd></div>}</dl>
       <div className="px-study-stack"><Select label="Lesson" value={lesson.lessonId} disabled={busy} options={ordered.map(l=>({value:l.id,label:l.title}))} onChange={e=>void changeLesson(e.currentTarget.value)}/>{allOutline.length>0&&<Select label="Reading outline" value={selected} disabled={busy} options={allOutline} onChange={e=>{jump(e.currentTarget.value,true);void flush();}}/>}</div>

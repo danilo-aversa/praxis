@@ -31,3 +31,10 @@
 .px-result-list p{overflow-wrap:anywhere}
 .px-study-stack .px-field{max-inline-size:100%}
 @media(max-width:500px){.px-study-list>li{grid-template-columns:minmax(0,1fr)}.px-study-metrics{gap:var(--space-3)}}
+
+.px-diagram-scroll{min-inline-size:0;max-inline-size:100%;overflow:auto}
+.px-diagram-scroll svg{min-inline-size:420px;max-inline-size:640px}
+.px-diagram-scroll:focus-visible{outline:var(--focus-width) solid var(--accent);outline-offset:var(--focus-offset)}
+/* Browser-managed rendering of expensive offscreen visuals; DOM anchors and
+   text remain available, and local overflow never propagates to the page. */
+.px-study-block:has(.px-code-example),.px-study-block:has(.px-study-diagram){content-visibility:auto;contain-intrinsic-block-size:auto 180px}
