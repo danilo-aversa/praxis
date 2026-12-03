@@ -99,3 +99,7 @@ Same Linux candidate/runner, 20 samples each: AppImage extract-and-run p50/p95 1
 ## Iteration A implementation note
 
 Iteration A service implementation uses bounded ZIP sizes/count, one validated lesson at a time, streaming verification of staged file digest, paginated list metadata, one progress query per listed revision, no retained parsed lesson cache, one worker with two-second idle retirement. Existing smoke logs PRAXIS_LEARNING_PROFILE: 20 small (5 blocks) and long (185 blocks) getLesson IPC samples, list samples, real import and observed overlap/preference IPC, idle-wake lesson. This measures service access and IPC, not rendered Reader navigation/layout or calibrated hardware; #18 and independent integrated QA remain authoritative for PD-15.
+
+## Iteration B implementation note
+
+Iteration B: paginated outlines/metadata, one draft lesson per save/read, bounded v1 bytes, no full content preload or persistent parsed lesson cache. Existing single worker handles archive encode/import/export and FTS index. Dirty scopes transactional; query processes at most four pending scopes, explicit rebuild batches scope IDs. FTS exact lookup uses indexed normalized terms and rowid locator mapping, no full index scan for exact term; results bounded. 500-concept synthetic unit benchmark logs PRAXIS_CONTENT_INDEX_PROFILE; packaged smoke logs PRAXIS_CONTENT_PROFILE with actual IPC save/commit/export/rebuild and 20 exact search samples. These are service diagnostics, not calibrated reference hardware or full Editor/Reader latency. #18 remains open.
