@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useId, useRef, useState } from 'react';
-import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from 'react';
+import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react';
 import { appearanceThemes } from '../../shared/desktop.ts';
 import type { AppearancePreferences, AppearanceTheme } from '../../shared/desktop.ts';
 import '../fonts.css';
@@ -77,6 +77,12 @@ export function TextField({ label, hint, error, id, ...props }: InputHTMLAttribu
     {hint && <span id={generated+'-hint'} className="px-field-hint">{hint}</span>}
     {error && <span id={generated+'-error'} className="px-field-error">{error}</span>}
   </div>;
+}
+/** Multiline native field for literal authored text; no rich HTML. */
+export function TextArea({label,hint,error,id,...props}:TextareaHTMLAttributes<HTMLTextAreaElement>&{label:string;hint?:string;error?:string}){
+  const generated=useId(),controlId=id??generated;
+  const describedBy=[props['aria-describedby'],hint?generated+'-hint':undefined,error?generated+'-error':undefined].filter(Boolean).join(' ');
+  return <div className="px-field"><label htmlFor={controlId}>{label}</label><textarea {...props} id={controlId} aria-invalid={error?true:props['aria-invalid']} aria-describedby={describedBy||undefined}/>{hint&&<span id={generated+'-hint'} className="px-field-hint">{hint}</span>}{error&&<span id={generated+'-error'} className="px-field-error">{error}</span>}</div>;
 }
 export function ConfirmDialog({open,title,children,confirmLabel='Confirm',cancelLabel='Cancel',onConfirm,onDismiss}: {open:boolean;title:string;children:ReactNode;confirmLabel?:string;cancelLabel?:string;onConfirm:()=>void;onDismiss:()=>void}) {
   const dialog=useRef<HTMLDialogElement>(null);

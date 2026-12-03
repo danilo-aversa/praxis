@@ -66,3 +66,5 @@ html{scrollbar-gutter:stable}
 .px-code-example pre:focus-visible{outline:var(--focus-width) solid var(--accent);outline-offset:var(--focus-offset)}
 .px-completion{color:var(--muted);font-size:var(--text-small);font-weight:600;overflow-wrap:anywhere}
 .px-completion--done{color:var(--success)}
+
+.px-field textarea{font:inherit;color:var(--text);background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-control);padding:var(--space-2);inline-size:100%;min-inline-size:0;min-block-size:calc(3 * var(--control-height));resize:vertical;line-height:1.55}.px-field textarea[aria-invalid=true]{border-color:var(--danger)}.px-field textarea:focus-visible{outline:var(--focus-width) solid var(--accent);outline-offset:var(--focus-offset)}.px-field textarea[readonly]{background:var(--canvas);color:var(--muted)}
