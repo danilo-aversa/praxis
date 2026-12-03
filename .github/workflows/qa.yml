@@ -6,31 +6,28 @@ permissions:
   contents: read
   actions: read
 jobs:
-  visual-reference-review:
+  visual-repeatability:
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:
-      - name: Fetch exact integrated QA captures for review
+      - name: Compare selected original captures across two independent runs
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          run=47192155288
-          test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq .head_sha)" = f5c5b0068c4f080f7deb788474ab2e150f532ba142dd43603e56ca1da6c45aa6
-          test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq .conclusion)" = success
-          for os in windows-2025 ubuntu-26.04; do
-            gh run download "$run" -R "$GITHUB_REPOSITORY" --name "qa-desktop-$os" --dir "$os"
-            find "$os" -type f -name '*.png' | head -8 || true
+          for run in 47192155288 47195682110; do
+            for os in windows-2025 ubuntu-26.04; do
+              gh run download "$run" -R "$GITHUB_REPOSITORY" --name "qa-desktop-$os" --dir "$run/$os"
+            done
           done
           python - <<'PY'
-          import base64, hashlib, pathlib
+          import hashlib,pathlib,json
+          def data(run,os,name):
+              p=pathlib.Path(run)/os/name
+              if not p.exists(): p=pathlib.Path(run)/os/'qa-output'/name
+              return p.read_bytes()
           for os in ['windows-2025','ubuntu-26.04']:
               for name in ['layout/home-light-1024.png','layout/home-dark-1024.png','studio/dialog-dark-640.png','studio/text-scale-200-dark-640.png']:
-                  p=pathlib.Path(os)/name
-                  if not p.exists(): p=pathlib.Path(os)/'qa-output'/name
-                  raw=p.read_bytes()
-                  print('VISUAL_HEADER '+os+' '+name+' '+hashlib.sha256(raw).hexdigest()+' '+str(len(raw)))
-                  encoded=base64.b64encode(raw).decode('ascii')
-                  for i in range(0,len(encoded),4096): print('VISUAL_CHUNK '+encoded[i:i+4096])
-                  print('VISUAL_END')
+                  a,b=(data(r,os,name) for r in ['47192155288','47195682110'])
+                  print('PRAXIS_VISUAL_REPEAT '+json.dumps({'os':os,'path':name,'sameBytes':a==b,'baseline':hashlib.sha256(a).hexdigest(),'repeat':hashlib.sha256(b).hexdigest()}))
           PY
