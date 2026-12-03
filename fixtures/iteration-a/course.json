@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "id": "praxis-dev-algorithms",
+  "revisionId": "r1",
+  "version": 1,
+  "parentRevisionId": null,
+  "title": "Algorithm fundamentals",
+  "summary": "Trace linear and binary search, compare their preconditions and costs.",
+  "language": "en",
+  "author": "Praxis development fixtures",
+  "license": "CC0-1.0",
+  "modules": [
+    {
+      "id": "search",
+      "title": "Search algorithms",
+      "lessons": [
+        {
+          "id": "linear",
+          "title": "Linear search",
+          "path": "lessons/linear.json"
+        },
+        {
+          "id": "binary",
+          "title": "Binary search",
+          "path": "lessons/binary.json"
+        }
+      ]
+    }
+  ]
+}
