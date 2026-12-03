@@ -11,11 +11,11 @@ related_to: [FEAT-COURSE-FORMAT]
 
 ## Reader and library
 
-Courses form an ordered curriculum of modules and lessons. The reader prioritizes clear, concise explanations, diagrams, accessible interactive blocks and search. Tutor output that teaches durable concepts should become structured lesson content, not remain trapped in a chat. Existing lessons can receive explicit, versioned additions or corrections. The maintainer requires recurring task-based instructional lessons: mandatory core tasks and final examination, optional advanced tasks/full completion and hidden achievements, with automatic completion rather than manual marking. See [PD-04 Reader](reader.md) for accepted functional rules and remaining implementation details.
+Courses form an ordered curriculum of modules and lessons. The reader prioritizes clear, concise explanations, diagrams, accessible interactive blocks and search. Tutor output that teaches durable concepts should become structured lesson content, not remain trapped in a chat. Existing lessons can receive explicit, versioned additions or corrections. The maintainer requires recurring task-based instructional lessons: mandatory core tasks and final examination, optional advanced tasks/full completion and hidden achievements, with automatic completion rather than manual marking. See [PD-04 Reader](reader.md) for accepted functional rules and remaining implementation details. See [PD-11 Library](library.md) for the draft resource management, search and interoperability design.
 
 ## Tutor and practice
 
-The AI can propose a curriculum, explain a concept, generate validated blocks, offer graduated hints and suggest review. It should guide rather than simply solve exercises. The educational IDE and terminal expose execution, errors, tests and relevant conceptual explanations. Git is learned through progressively introduced real workflows; publishing to GitHub is optional. See [PD-10 AI integration and MCP](ai-integration.md) for the draft assistant, authoring and tool-contract design.
+The AI can propose a curriculum, explain a concept, generate validated blocks, offer graduated hints and suggest review. It should guide rather than simply solve exercises. The educational IDE and terminal expose execution, errors, tests and relevant conceptual explanations. Git is learned through progressively introduced real workflows; publishing to GitHub is optional. See [PD-10 AI integration and MCP](ai-integration.md) for the accepted assistant, authoring and tool-contract design.
 
 ## Interactive exploration, laboratories and workspaces
 

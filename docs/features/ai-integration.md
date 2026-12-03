@@ -1,13 +1,13 @@
 ---
 id: PD-10
 title: AI integration and MCP
-status: draft
+status: accepted
 related_to: [PD-01, PD-02, PD-03, PD-04, PD-05, PD-06, PD-07, PD-08, PD-09, ADR-005, ADR-006, ADR-007]
 ---
 
 # PD-10 — AI integration and MCP
 
-Draft for maintainer review, 2026-12-03. PD-01–09 and the accepted ADR-007 are binding prerequisites. This chapter specifies product behavior and contracts, not actual client availability, current subscription entitlements or a production protocol schema. The complete blueprint remains a gate for feature implementation. No provider, SDK, plugin, credentials, hosting or inference service is created by this proposal.
+Accepted by the maintainer, 2026-12-03. PD-01–09 and the accepted ADR-007 are binding prerequisites. This chapter specifies product behavior and contracts, not actual client availability, current subscription entitlements or a production protocol schema. The complete blueprint remains a gate for feature implementation. No provider, SDK, plugin, credentials, hosting or inference service is created by this proposal.
 
 ## Purpose and modes
 
@@ -92,6 +92,6 @@ After blueprint and Foundation gates, prioritize native document schemas, shared
 - AI-generated official candidate does not become official until curator review and publication. Source/license/provenance and version retained.
 - Real local provider selection never silently falls back to paid remote API; provider/quota/network failure reported truthfully. Windows/Linux compatibility, packaging, credentials, cancellation, storage cleanup and actual invocations tested.
 
-## Decisions for maintainer review
+## Accepted decisions and deferred detail
 
-Approve or refine context-aware unified assistant, external MCP-first and optional integrated/local inference, structured file fallback, native authoring with resumable scoped drafts, coarse reusable tool contracts, permission boundaries, actual connection diagnostics and explicit official publication review. Exact provider support, model/SDK/version, UI labels and locations, final protocol schemas and tool names, limits, usage policies and initial tool set require qualification. No provider or feature implementation authorized yet; PD-11 covers library and interoperability.
+The maintainer accepted the context-aware unified assistant, external MCP-first and optional integrated/local inference, structured file fallback, native authoring with resumable scoped drafts, coarse reusable tool contracts, permission boundaries, actual connection diagnostics and explicit official publication review. Exact provider support, model/SDK/version, UI labels and locations, final protocol schemas and tool names, limits, usage policies and initial tool set require qualification. No provider or feature implementation authorized yet; PD-11 covers library and interoperability.
