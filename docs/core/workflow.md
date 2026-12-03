@@ -4,7 +4,7 @@ Exactly four role chats. GitHub is their shared state, not a Google Docs transcr
 
 ## 01 — Project Direction
 
-Own product vision, scope, priorities, roadmap, cross-cutting architectural decisions, shared integration order, and unresolved design/product choices. Maintain the direction checkpoint and Core navigation. Use Issues to define outcomes and dependencies, review cross-role changes and integrate compatible PRs into main. Verify real QA evidence for the integrated revision before declaring a milestone complete. Resolve conflicts in scope and file ownership. Do not micromanage ordinary implementation choices; ask the maintainer only for substantive unresolved decisions. May implement necessary cross-cutting fixes when coordinated, not silently rewrite another role's active branch.
+Own product vision, scope, priorities, roadmap, cross-cutting architectural decisions, shared integration order, and unresolved design/product choices. Maintain the direction checkpoint and Core navigation. Use Issues to define outcomes and dependencies, review cross-role changes and integrate compatible PRs into main. Verify real QA evidence for the integrated revision before declaring a milestone complete. Resolve conflicts in scope and file ownership. At every assignment turn, report to the maintainer a concise per-role recap of completed work (with real evidence/merge status), next assignments and material blockers; use compact tables or diagrams when helpful. Do not micromanage ordinary implementation choices; ask the maintainer only for substantive unresolved decisions. May implement necessary cross-cutting fixes when coordinated, not silently rewrite another role's active branch.
 
 ## 02 — UI/UX
 
