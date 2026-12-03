@@ -16,7 +16,7 @@ Milestone: [Foundation #1](https://github.com/danilo-aversa/praxis/issues/1). Pa
 - 01 Direction: review and integrate next compatible PRs, check actual main CI and independent QA, manage dependency order. Provide a concise per-role completed/next recap every assignment turn.
 
 ## Product Design
-Direction and maintainer will define the complete product behavior and subsystems before feature implementation. [Design index](../core/product-design.md), [PD-01](../features/product-model.md) and [PD-02](../features/knowledge-base.md) accepted by maintainer; [PD-03 draft](../features/course-format.md) under review. Remaining chapters pending. Specialist Foundation mandates stay in force; 02 discusses aesthetics directly with maintainer. Focused specialist design input as needed; no extra role.
+Direction and maintainer will define the complete product behavior and subsystems before feature implementation. [Design index](../core/product-design.md), [PD-01](../features/product-model.md) and [PD-02](../features/knowledge-base.md) accepted by maintainer; [PD-03](../features/course-format.md) also accepted; [PD-04 draft](../features/reader.md) under review. Remaining chapters pending. Specialist Foundation mandates stay in force; 02 discusses aesthetics directly with maintainer. Focused specialist design input as needed; no extra role.
 
 ## Completion gates
 Production storage/Janitor and relocation, shared UI and blocking compliance/visual tests, actual integrated Windows/Linux QA, packaged launch remain outstanding. No public release, paid hosting, Supabase or public MCP relay in this milestone. Exact final UI direction, official content license and Explorer naming remain unresolved.

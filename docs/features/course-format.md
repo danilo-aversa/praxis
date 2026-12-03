@@ -3,14 +3,14 @@ id: FEAT-COURSE-FORMAT
 design: PD-03
 title: Native course format and authoring
 type: feature
-status: draft
+status: accepted
 tags: [courses, interoperability, rendering, authoring]
 related_to: [ARCH-OVERVIEW, FEAT-LEARNING, PD-01, PD-02]
 ---
 
 # PD-03 — Courses and authoring
 
-Draft for maintainer review, 2026-12-03. Expands the previous course-format draft; approved PD-01/02 and infrastructure ADRs remain authoritative. The integrated blueprint gate remains in effect. No course engine, authoring interface, final schema or implementation exists by virtue of this document.
+Accepted by the maintainer, 2026-12-03. Expands the previous course-format draft; approved PD-01/02 and infrastructure ADRs remain authoritative. The integrated blueprint gate remains in effect. No course engine, authoring interface, final schema or implementation exists by virtue of this document.
 
 ## Purpose
 
@@ -79,6 +79,6 @@ Import into staging: validate archive limits (size, count, expansion), paths and
 - No code, external link or runtime automatically executes on preview, import or reading. Practice opens only through explicit user action and qualified execution mode.
 - Block registry coverage includes schema-positive/negative fixtures, renderer/editor consistency, accessibility, long/empty/error cases, deterministic interaction and future compatibility; QA verifies actual integrated application.
 
-## Open decisions
+## Accepted decisions and deferred detail
 
-Proposed identity and hierarchy, semantic registry, native editor and staged AI authoring, revision lifecycle and portable ZIP format require maintainer approval. Exact package extension, manifest field names, rich-text grammar, schema versions, limits, block APIs and detailed migration/evaluation policies remain to specify/qualify. PD-04 Reader, PD-05 Assessment, PD-07 Explorer, PD-08 Laboratory, PD-10 AI and PD-11 Library will refine their contracts. No official content license is applied here. No feature implementation authorized yet.
+The maintainer accepted the course/module/lesson/block hierarchy, semantic block registry and native rendering, shared editor/Reader renderer, human and automated resumable AI authoring, stable identities and revision lifecycle, and portable ZIP-based native course format, with .praxis-course as the working extension. The catalog defines intended families rather than a promise to ship every block in the initial slice. Exact package extension, manifest field names, rich-text grammar, schema versions, limits, block APIs and detailed migration/evaluation policies remain to specify/qualify. PD-04 Reader, PD-05 Assessment, PD-07 Explorer, PD-08 Laboratory, PD-10 AI and PD-11 Library will refine their contracts. No official content license is applied here. No feature implementation authorized yet.
