@@ -58,6 +58,21 @@ function normalizedIdle(before,after){
   if(delta<0||elapsedSeconds<=0)return {unavailable:'invalid OS CPU counter delta'};
   return {meanPercentOfMachine:100*delta/(elapsedSeconds*cpus().length),elapsedSeconds,logicalCpus:cpus().length,cpuSeconds:delta,processCount:old.size,source:after.source};
 }
+// Cycle 4 diagnostic only: same existing harness, no production flags or forced GC.
+const uiPhases=[];
+async function uiPhase(label){
+  const m=await metrics();
+  const processDetails=await Promise.all(m.processes.map(async p=>{
+    let pssKiB=null;
+    if(process.platform==='linux'){try{pssKiB=Number((await readFile('/proc/'+p.pid+'/smaps_rollup','utf8')).match(/^Pss:\s+(\d+) kB/m)?.[1]??NaN);}catch{}}
+    return {pid:p.pid,type:p.type,workingSetKiB:p.memory?.workingSetSize,privateBytesKiB:p.memory?.privateBytes,pssKiB:Number.isFinite(pssKiB)?pssKiB:null};
+  }));
+  const dom=await page.evaluate(()=>({nodes:document.querySelectorAll('*').length,fonts:[...document.fonts].filter(f=>f.status==='loaded').length,animations:document.getAnimations().filter(a=>a.playState==='running'||a.pending).length,settingsMounted:!!document.querySelector('.px-storage-editor')||[...document.querySelectorAll('h2')].some(h=>h.textContent==='Settings'),resources:performance.getEntriesByType('resource').map(e=>e.name.split('/').at(-1)).filter(Boolean)}));
+  let heap=null,counters=null,cdpError=null;
+  try{const session=await page.context().newCDPSession(page);try{heap=await session.send('Runtime.getHeapUsage');counters=await session.send('Memory.getDOMCounters');}finally{await session.detach();}}catch(e){cdpError=String(e);}
+  uiPhases.push({label,pssKiB:m.pssKiB,processDetails,dom,heap,counters,cdpError});
+  console.log('PRAXIS_UI_MEMORY_PHASE '+JSON.stringify(uiPhases.at(-1)));
+}
 async function route(name,ready){
   const button=page.getByRole('button',{name,exact:true});
   const t=performance.now();await button.click();await ready.waitFor();return performance.now()-t;
@@ -77,6 +92,8 @@ try{
   }
   report.profile.viewport=await page.evaluate(()=>({width:innerWidth,height:innerHeight,scale:devicePixelRatio}));
   const state=await homeReady(page);
+  await page.evaluate(()=>document.fonts.ready.then(()=>undefined));
+  await sleep(500);await uiPhase('initial-configured-home');
   const appearanceSupported=await page.evaluate(()=>typeof window.praxis.getAppearance==='function');
   report.profile.resourceSaver=appearanceSupported?(await page.evaluate(()=>window.praxis.getAppearance())).resourceSaver:null;
   const requests=[];page.on('request',r=>{if(/^https?:/.test(r.url()))requests.push(r.url());});
@@ -86,7 +103,8 @@ try{
     const settings=page.getByRole('heading',{name:'Settings',exact:true});
     const home=page.getByRole('heading',{name:'Your library is empty',exact:true});
     for(let i=0;i<50;i++){
-      const a=await route('Settings',settings);const b=await route('Home',home);
+      const a=await route('Settings',settings);if(i===0){await page.evaluate(()=>document.fonts.ready.then(()=>undefined));await uiPhase('first-settings');}const b=await route('Home',home);
+      if(i===0){await uiPhase('first-return-home');}if(i===49){await uiPhase('after-50-route-cycles');}
       if(i>=2)report.samples.navigation.push(a,b);
       if([2,10,25,49].includes(i))report.samples.growth.push({cycle:i,...await metrics()});
     }
@@ -149,9 +167,11 @@ try{
   }
   await rm(scan,{recursive:true});
   await sleep(5000);const primed=await metrics(); // prime Electron CPU counters
+  await uiPhase('before-60-second-idle');
   const beforeIdle=await osCounters(primed);
   for(let i=0;i<12;i++){await sleep(5000);report.samples.idle.push(await metrics());}
   report.normalizedIdleCpu=normalizedIdle(beforeIdle,await osCounters(report.samples.idle.at(-1)));
+  await uiPhase('after-60-second-idle');report.uiPhases=uiPhases;
   console.log('PRAXIS_PD15_IDLE_CPU '+JSON.stringify(report.normalizedIdleCpu));
   report.offline={rendererNetworkBlocked:true,observedHttpRequests:requests,scope:'Chromium renderer context only; not OS disconnect or main-process network proof'};
   assert.deepEqual(requests,[]);
