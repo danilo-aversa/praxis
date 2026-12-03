@@ -126,6 +126,16 @@ jobs:
       - name: Independent packaged acceptance
         run: |
           if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a -s "-screen 0 1920x1080x24" pnpm exec node tests/qa/package-acceptance.mjs qa-package; else pnpm exec node tests/qa/package-acceptance.mjs qa-package; fi
+      - name: Linux network-namespace isolated operational flow
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          if ! sudo -n unshare --net -- true; then echo 'PRAXIS_OS_OFFLINE_UNAVAILABLE: runner cannot create isolated network namespace'; exit 0; fi
+          file=$(realpath "$(find qa-package -maxdepth 1 -name '*.AppImage' -print -quit)")
+          test -f "$file"
+          chmod +x "$file"
+          parent=$(readlink /proc/self/ns/net)
+          sudo -n unshare --net -- sh -c 'ip link set lo up; exec "$@"' sh runuser -u "$(id -un)" -- env PATH="$PATH" HOME="$HOME" PWD="$PWD" PRAXIS_QA_EXECUTABLE="$file" APPIMAGE_EXTRACT_AND_RUN=1 PRAXIS_QA_FLOW_OUTPUT=qa-output/flows-os-offline PRAXIS_QA_NET_PARENT="$parent" xvfb-run -a -s "-screen 0 1920x1080x24" pnpm exec node tests/ui/run-storage-flows.mjs
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:

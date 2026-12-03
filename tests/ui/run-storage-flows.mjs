@@ -3,11 +3,18 @@ import { launchDesktop } from '../qa/desktop-session.mjs';
 import { DatabaseSync } from 'node:sqlite';
 import { mkdtemp,mkdir,writeFile,readFile,rm,stat,readdir } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
-import { tmpdir } from 'node:os';
+import { tmpdir,networkInterfaces } from 'node:os';
+import { readlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { auditLayout } from './layout-audit.mjs';
 const dir=await mkdtemp(join(tmpdir(),'praxis-flows-'));
-const output='qa-output/flows';
+const output=process.env.PRAXIS_QA_FLOW_OUTPUT??'qa-output/flows';
+if(process.env.PRAXIS_QA_NET_PARENT){
+  const namespace=readlinkSync('/proc/self/ns/net');
+  assert.notEqual(namespace,process.env.PRAXIS_QA_NET_PARENT,'network namespace is not isolated');
+  assert.ok(Object.values(networkInterfaces()).flat().every(i=>i.internal),'non-loopback network interface present');
+  console.log('PRAXIS_OS_OFFLINE_NAMESPACE '+namespace);
+}
 await mkdir(output,{recursive:true});
 const env={...process.env,PRAXIS_BOOTSTRAP_DIR:join(dir,'bootstrap')};
 let app,page;
