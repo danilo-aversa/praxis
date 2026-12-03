@@ -37,7 +37,7 @@ port.on('message',async (message:{id:number;kind:string;args:unknown[];cancel:Sh
       switch(kind){
         case 'inspect':result=janitor.inspect(check);break;
         case 'preview':result=janitor.preview();break;
-        case 'clean':result=janitor.sweep(Date.now(),args[0]===true?128:Infinity);break;
+        case 'clean':result=janitor.sweep(Date.now(),typeof args[0]==='number'?args[0]:Infinity);break;
         case 'retention':janitor.setRetention(args[0] as DisposableCategory,args[1] as Retention);result=janitor.inspect();break;
         case 'backup':result=await backupDatabase(db,paths.backups);break;
         default:throw new Error('Unknown storage operation.');

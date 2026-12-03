@@ -120,6 +120,13 @@ export function auditLayout() {
     if(t.length>=20){const k=t.toLowerCase();if(textSeen.has(k))add('repeated-copy','warning',e,{other:textSeen.get(k),characters:t.length},1);else textSeen.set(k,id(e));}
   }
   const visibleTextBlocks=[...scope.querySelectorAll('p,h1,h2,h3,h4,label,dt,dd')].filter(visible).length;
-  const report={viewport:{width:root.clientWidth,height:root.clientHeight},counts:{controls:controls.length,textBlocks:visibleTextBlocks,outlinedContainers:containers.length,errors:issues.filter(x=>x.severity==='error').length,warnings:issues.filter(x=>x.severity==='warning').length},groups,issues};
+  // Context for screenshot review; no input values, hidden content or learner data.
+  // These are DOM-derived labels, not a complete platform accessibility tree.
+  const short=s=>String(s??'').trim().replace(/\s+/g,' ').slice(0,240);
+  const controlLabel=e=>short(e.getAttribute('aria-label')||e.getAttribute('aria-labelledby')?.split(/\s+/).map(key=>document.getElementById(key)?.textContent??'').join(' ')||[...(e.labels??[])].map(label=>label.innerText).join(' ')||e.innerText||e.getAttribute('title'));
+  const context={heading:[...scope.querySelectorAll('h1,h2,h3')].filter(visible).slice(0,30).map(e=>short(e.innerText)),theme:root.dataset.theme??null,mode:root.dataset.mode??null,textScale:getComputedStyle(root).getPropertyValue('--text-scale').trim(),resourceSaver:root.dataset.resourceSaver==='true',scroll:{x:scrollX,y:scrollY},modal:!!modal,
+    controls:controls.slice(0,100).map(e=>({label:controlLabel(e),role:e.getAttribute('role')??(e.matches('label:has(input[role="switch"])')?'switch':e.tagName.toLowerCase()),disabled:e.matches(':disabled,[aria-disabled=true]')||!!e.querySelector(':disabled'),bounds:rect(e)})),
+    copy:[...scope.querySelectorAll('p,h1,h2,h3,h4')].filter(visible).slice(0,50).map(e=>({text:short(e.innerText),bounds:rect(e)}))};
+  const report={context,viewport:{width:root.clientWidth,height:root.clientHeight},counts:{controls:controls.length,textBlocks:visibleTextBlocks,outlinedContainers:containers.length,errors:issues.filter(x=>x.severity==='error').length,warnings:issues.filter(x=>x.severity==='warning').length},groups,issues};
   return report;
 }

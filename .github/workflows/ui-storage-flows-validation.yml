@@ -25,6 +25,7 @@ jobs:
       - run: pnpm install --frozen-lockfile --prod=false
       - run: node --test tests/qa/design-system.node.mjs
       - run: node tests/qa/design-system.mjs
+      - run: node --test tests/ui/visual-critic.node.mjs
       - run: pnpm typecheck
       - run: pnpm test
       - id: build
@@ -49,6 +50,9 @@ jobs:
         run: node tests/ui/run-storage-flows.mjs
       - if: ${{ !cancelled() && steps.build.conclusion == 'success' && runner.os == 'Linux' }}
         run: xvfb-run -a -s "-screen 0 1920x1080x24" node tests/ui/run-storage-flows.mjs
+      - name: Prepare offline visual review packet
+        if: ${{ !cancelled() && steps.build.conclusion == 'success' }}
+        run: node tests/ui/visual-critic.mjs prepare qa-output --revision ${{ github.sha }} --platform "$RUNNER_OS"
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
