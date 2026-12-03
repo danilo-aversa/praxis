@@ -86,3 +86,7 @@ Import into staging: validate archive limits (size, count, expansion), paths and
 ## Accepted decisions and deferred detail
 
 The maintainer accepted the course/module/lesson/block hierarchy, semantic block registry and native rendering, shared editor/Reader renderer, human and automated resumable AI authoring, stable identities and revision lifecycle, and portable ZIP-based native course format, with .praxis-course as the working extension. The catalog defines intended families rather than a promise to ship every block in the initial slice. Exact package extension, manifest field names, rich-text grammar, schema versions, limits, block APIs and detailed migration/evaluation policies remain to specify/qualify. PD-04 Reader, PD-05 Assessment, PD-07 Explorer, PD-08 Laboratory, PD-10 AI and PD-11 Library will refine their contracts. No official content license is applied here. No feature implementation authorized yet.
+
+## Iteration A implementation note
+
+Iteration A v1 implementation: see [native package contract](iteration-a-format.md). Strict runtime registry, immutable ZIP revisions, original two-lesson fixtures and validated local import now exist in Development; full authoring, assets, migration mappings and general catalog remain out of scope.
