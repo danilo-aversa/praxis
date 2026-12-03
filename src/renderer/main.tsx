@@ -34,8 +34,8 @@ function App() {
     !storage.configured ? <><PageHeading title="Choose your data directory" description="Courses and projects are stored on this computer." motif="circuit" focused/><Content focused>
       <Panel title={root === storage.defaultRoot ? "Recommended location" : "Selected location"}><PathDisplay>{root}</PathDisplay>
       {error && <Notice kind="error">{error}</Notice>}<Actions><Button disabled={busy} onClick={choose}>Choose directory</Button><Button disabled={!root || operation === 'choose'} busy={operation === 'configure'} variant="primary" onClick={configure}>Use this directory</Button></Actions>{operation === 'configure' && <span role="status">Saving location…</span>}</Panel>
-    </Content></> : area === 'home' ? <><PageHeading title="Home"/><Content><EmptyState>{null}</EmptyState></Content></> :
-    <><PageHeading title="Settings" motif="grid"/><Content><Panel title="Appearance"><AppearanceControls appearance={appearance}/><p>Session only.</p></Panel><Panel title="Data location"><PathDisplay>{storage.root}</PathDisplay><Disclosure label="Category locations"><PathList paths={Object.entries(storage.paths).map(([label,path])=>({label:label.charAt(0).toUpperCase()+label.slice(1),path,overridden:Object.hasOwn(storage.overrides,label)}))}/></Disclosure></Panel></Content></>}
+    </Content></> : area === 'home' ? <><PageHeading title="Home"/><Content key="home"><EmptyState>{null}</EmptyState></Content></> :
+    <><PageHeading title="Settings" motif="grid"/><Content key="settings"><Panel title="Appearance"><AppearanceControls appearance={appearance}/><p>Session only.</p></Panel><Panel title="Data location"><PathDisplay>{storage.root}</PathDisplay><Disclosure label="Category locations"><PathList paths={Object.entries(storage.paths).map(([label,path])=>({label:label.charAt(0).toUpperCase()+label.slice(1),path,overridden:Object.hasOwn(storage.overrides,label)}))}/></Disclosure></Panel></Content></>}
   </AppFrame>;
 }
 const container = document.getElementById('root')!;
