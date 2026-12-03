@@ -31,7 +31,11 @@ Strict TypeScript, React/TSX, centralized CSS, ESM by default and a single-packa
 
 ## Accepted experimental-first toolchain
 
-Node 27 Alpha, Electron 46 Alpha and TypeScript 7 are the approved starting candidates, with exact versions and reproducibility policy recorded in [ADR-003](../decisions/ADR-003-experimental-toolchain.md). The remaining build/test candidates are listed there. Compatibility remains unverified until real installation, build, launch and test results are available. The final CI matrix, SQLite binding, practice isolation and packaging tooling remain open decisions. Monaco Editor and xterm.js are deferred feature dependencies.
+Node 27 Alpha, Electron 46 Alpha and TypeScript 7 are the approved starting candidates, with exact versions and reproducibility policy recorded in [ADR-003](../decisions/ADR-003-experimental-toolchain.md). The remaining build/test candidates are listed there. Compatibility remains unverified until real installation, build, launch and test results are available. SQLite binding, practice isolation and packaging tooling remain open decisions. Monaco Editor and xterm.js are deferred feature dependencies.
+
+## Accepted build and CI infrastructure
+
+Use standard GitHub-hosted Windows and Linux x64 runners for the primary experimental toolchain, with no persistent local runner. Node 26 LTS is diagnostic only. CI verifies the actual Electron application; development packaging is a separate workflow with short-lived artifacts. See [ADR-004](../decisions/ADR-004-hosted-ci.md). Workflow implementation and operational qualification are pending.
 
 ## Storage separation
 

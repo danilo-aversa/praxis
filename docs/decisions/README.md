@@ -9,3 +9,5 @@ Record only consequential decisions when a real tradeoff is resolved. A short Ma
 - [ADR-002 — Languages and modular application architecture](ADR-002-language-and-architecture.md) — accepted 2026-12-03.
 
 - [ADR-003 — Experimental-first development toolchain](ADR-003-experimental-toolchain.md) — accepted 2026-12-03; initial candidates pending operational validation.
+
+- [ADR-004 — Hosted CI and build infrastructure](ADR-004-hosted-ci.md) — accepted 2026-12-03; workflow qualification pending.
