@@ -11,7 +11,7 @@ related_to: [FEAT-COURSE-FORMAT]
 
 ## Reader and library
 
-Courses form an ordered curriculum of modules and lessons. The reader prioritizes clear, concise explanations, diagrams, accessible interactive blocks and search. Tutor output that teaches durable concepts should become structured lesson content, not remain trapped in a chat. Existing lessons can receive explicit, versioned additions or corrections. The maintainer requires recurring task-based instructional lessons: mandatory core tasks and final examination, optional advanced tasks/full completion and hidden achievements, with automatic completion rather than manual marking. See [PD-04 Reader](reader.md) for detailed proposed rules under review.
+Courses form an ordered curriculum of modules and lessons. The reader prioritizes clear, concise explanations, diagrams, accessible interactive blocks and search. Tutor output that teaches durable concepts should become structured lesson content, not remain trapped in a chat. Existing lessons can receive explicit, versioned additions or corrections. The maintainer requires recurring task-based instructional lessons: mandatory core tasks and final examination, optional advanced tasks/full completion and hidden achievements, with automatic completion rather than manual marking. See [PD-04 Reader](reader.md) for accepted functional rules and remaining implementation details.
 
 ## Tutor and practice
 
@@ -20,6 +20,8 @@ The AI can propose a curriculum, explain a concept, generate validated blocks, o
 ## Interactive exploration, laboratories and workspaces
 
 Use complementary modes: Explorer (proposed working label, formerly Simulation) for declarative interactive concept models; Laboratory for explicit, restricted code exercises; Workspace for trusted real projects, terminal and Git. The Runtime Manager supports pinned versions of external or managed tools and respects configurable storage and lifecycle policies. See [ADR-006](../decisions/ADR-006-educational-runtimes.md). No imported or AI-generated content executes automatically.
+
+See [PD-05 Assessment and mastery](assessment.md) for the detailed assessment proposal.
 
 ## Progression
 
