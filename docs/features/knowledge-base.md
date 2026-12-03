@@ -1,12 +1,12 @@
 ---
 id: PD-02
 title: Knowledge Base and curriculum
-status: draft
+status: accepted
 ---
 
 # PD-02 — Knowledge Base and curriculum
 
-Draft for maintainer review, 2026-12-03. Builds on accepted PD-01 and ADR-005/007/009. The entire integrated blueprint must be accepted before feature implementation. Examples, record fields and relation names below are proposed domain semantics, not an implemented schema or a final content catalog.
+Accepted by the maintainer, 2026-12-03. Builds on accepted PD-01 and ADR-005/007/009. The entire integrated blueprint must be accepted before feature implementation. Examples, record fields and relation names below are proposed domain semantics, not an implemented schema or a final content catalog.
 
 ## Purpose and boundaries
 
@@ -68,6 +68,6 @@ Example: goal TypeScript generic programming. General functions/types and TypeSc
 - Activate a valid update; malformed/interrupted update preserves old snapshot. Historical attempts keep referenced identity/revision; translation mismatch is visible.
 - Generate or manually curate a learning path using existing resources; unavailable resources and unverified prerequisites are shown, never invented as available. Multiple lesson references do not duplicate assessment evidence.
 
-## Open decisions for review
+## Accepted decisions and deferred detail
 
-Approve or refine unified glossary/encyclopedia, topic/graph model, official vs personal vs imported content and recommendation-only prerequisites; decide whether official content should accept curated user/AI contributions (proposed yes, reviewed before publication). Separate official content licensing remains pending; exact schema, taxonomy, objective granularity, publication policies, assessment and progression formulas, UI presentation and release coverage will be refined in subsequent chapters. No provider, database schema, content corpus or code has been implemented by this draft.
+The maintainer accepted unified glossary/encyclopedia, topic and typed-graph model, official/personal/imported knowledge layers, recommendation-only prerequisites, adaptive optional curricula and curated community contributions. Use AI extensively to draft the initial official knowledge corpus, with a clear separation between generated candidates, reviewed content and officially published snapshots. Validate structural integrity, source support, technical accuracy and license/provenance before publication; automated checks or AI review alone do not guarantee correctness. Curators control promotion; generation does not directly write official records. Official content licensing remains pending; exact schema, taxonomy, objective granularity, publication policies, assessment and progression formulas, UI presentation and release coverage will be refined in subsequent chapters. No provider, database schema, content corpus or code has been implemented by this decision.
