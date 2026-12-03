@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { SearchHit,SearchLocator,SearchQuery,SearchResult } from '../../shared/content.ts';
 import { Actions, Button, Content, EmptyState, Notice, PageHeading, Panel, Select, TextField } from '../ui/index.tsx';
 import type { Run,Operation } from '../storage-location.tsx';
+import '../learning/learning.css';
 import './content.css';
 export type OpenLocator=(locator:SearchLocator)=>void;
 export default function SearchView({run,operation,failure,onOpen}:{run:Run;operation:Operation|null;failure?:string;onOpen:OpenLocator}){
