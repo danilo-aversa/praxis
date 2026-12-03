@@ -21,6 +21,7 @@ jobs:
         shell: bash
     env:
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      PRAXIS_PROFILE_SAMPLES: '20'
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
@@ -48,7 +49,19 @@ jobs:
         if: runner.os == 'Windows'
         run: |
           pnpm smoke
-          pnpm profile
+          pnpm run profile
+          node scripts/prepare-uninstall-test.mjs
+      - name: Uninstall Windows and verify durable data survives
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $target = Split-Path $env:PRAXIS_EXECUTABLE
+          $uninstaller = Get-ChildItem $target -Filter 'Uninstall*.exe' | Select-Object -First 1
+          if (-not $uninstaller) { throw 'NSIS uninstaller missing' }
+          $p = Start-Process -FilePath $uninstaller.FullName -ArgumentList '/S' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Uninstall exit $($p.ExitCode)" }
+          if (Test-Path $env:PRAXIS_EXECUTABLE) { throw 'Installed executable remains' }
+          node scripts/verify-uninstall-test.mjs
       - name: Run Linux AppImage offline smoke and profile
         if: runner.os == 'Linux'
         run: |
@@ -58,7 +71,7 @@ jobs:
           export PRAXIS_EXECUTABLE="$(realpath "$file")"
           export APPIMAGE_EXTRACT_AND_RUN=1
           xvfb-run -a pnpm smoke
-          xvfb-run -a pnpm profile
+          xvfb-run -a pnpm run profile
       - name: Generate package checksums
         run: |
           node scripts/package-checksums.mjs

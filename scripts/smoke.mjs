@@ -10,6 +10,7 @@ let app;
 try {
   app=await launch();
   const page=await app.firstWindow();
+  await page.context().setOffline(true);
   await page.getByRole('heading',{name:'Praxis',exact:true}).waitFor();
   assert.equal((await page.evaluate(()=>window.praxis.getStorage())).configured,false);
   await page.evaluate(()=>window.praxis.setAppearance({theme:'Aurora',mode:'dark',textScale:1.25,resourceSaver:true}));
@@ -19,6 +20,7 @@ try {
   await app.close();app=undefined;
   app=await launch();
   const next=await app.firstWindow();
+  await next.context().setOffline(true);
   const state=await next.evaluate(()=>window.praxis.getStorage());
   assert.equal(state.root,root);assert.equal(state.configured,true);assert.equal(state.restartRequired,false);
   assert.deepEqual(await next.evaluate(()=>window.praxis.getAppearance()),{theme:'Aurora',mode:'dark',textScale:1.25,resourceSaver:true});
@@ -42,11 +44,13 @@ try {
   await app.close();app=undefined;
   app=await launch();
   const migration=await app.firstWindow();
+  await migration.context().setOffline(true);
   const receipt=await migration.evaluate(()=>window.praxis.getStorage());
   assert.equal(receipt.root,moved);assert.equal(receipt.restartRequired,true);
   await app.close();app=undefined;
   app=await launch();
   const relocated=await app.firstWindow();
+  await relocated.context().setOffline(true);
   const updated=await relocated.evaluate(()=>window.praxis.getStorage());
   assert.equal(updated.root,moved);assert.equal(updated.recoveryError,undefined);
   assert.equal(await readFile(join(updated.paths.library,'test.json'),'utf8'),'preserve');
@@ -56,11 +60,13 @@ try {
   await rm(join(updated.paths.database,'praxis.sqlite'));
   app=await launch();
   const missingDb=await app.firstWindow();
+  await missingDb.context().setOffline(true);
   assert.match((await missingDb.evaluate(()=>window.praxis.getStorage())).recoveryError,/SQLite database is missing/);
   await app.close();app=undefined;
   await rm(updated.paths.library,{recursive:true});
   app=await launch();
   const recovery=await app.firstWindow();
+  await recovery.context().setOffline(true);
   const failed=await recovery.evaluate(()=>window.praxis.getStorage());
   assert.ok(failed.recoveryError);assert.equal(failed.root,moved);
   assert.equal(await readFile(join(state.paths.library,'test.json'),'utf8'),'preserve');

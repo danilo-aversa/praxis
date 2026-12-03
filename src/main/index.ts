@@ -1,5 +1,5 @@
 import { app, BrowserWindow, dialog, ipcMain } from 'electron';
-import { mkdirSync } from 'node:fs';
+import { existsSync,mkdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -29,7 +29,9 @@ async function start(){
   let relocating=false,paths:ReturnType<typeof pathsFor>|null=null;
   try{
     recoverSetupSession(scratchPointer);config=readConfig(file);
-    if(config){loadConfig(file);relocating=!!readPlan(file);if(!relocating)paths=pathsFor(config);}
+    if(config){loadConfig(file);const resolved=pathsFor(config);
+      if(existsSync(databaseReady)&&!existsSync(join(resolved.database,'praxis.sqlite')))throw new Error('Previously initialized SQLite database is missing. Restore it before restarting Praxis.');
+      relocating=!!readPlan(file);if(!relocating)paths=resolved;}
   }catch(error){recoveryError=String(error);}
   // Relocation uses an isolated setup session until verified copy commits. The
   // next launch opens the new Electron session before ready, never mid-flight.
