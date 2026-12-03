@@ -1,19 +1,19 @@
 # 01 — Project Direction
 
-Updated: 2026-12-03. Status: Foundation cycle 2; initial scaffold and independent fixture suite integrated.
-Milestone: [Foundation #1](https://github.com/danilo-aversa/praxis/issues/1). Offline learning #2 remains next scope.
+Updated: 2026-12-03. Status: Foundation cycle 3 — integrated storage, final UI wiring, responsive services and package/QA qualification.
+Milestone: [Foundation #1](https://github.com/danilo-aversa/praxis/issues/1). [Product Design #10](https://github.com/danilo-aversa/praxis/issues/10) closed/completed; [PD-01–15](../core/product-design.md) accepted. #2 Offline Learning waits only on Foundation.
 
 ## Integrated baseline
-- [PR #7](https://github.com/danilo-aversa/praxis/pull/7) merged: initial Electron/React scaffold, pinned experimental toolchain, typed IPC, directory configuration and restart/FTS5 smoke. Branch CI [47124305462](https://github.com/danilo-aversa/praxis/actions/runs/47124305462) succeeded on Windows/Linux (frozen install, typecheck, unit, build, smoke).
-- [PR #8](https://github.com/danilo-aversa/praxis/pull/8) merged: independent storage fixture/oracle, 5 local Linux self-tests passed on Node 22.16.0 before merge; not real product QA.
-- Integrated code base `e52a21a8271577fb87422b7ec3b7cd7ff517bd3bbff272e6d6043ec3630b9d77`; [main CI 47125134802](https://github.com/danilo-aversa/praxis/actions/runs/47125134802) pending at first observation. Integrated acceptance not established.
-- [UI PR #6](https://github.com/danilo-aversa/praxis/pull/6) open; functional planning useful, aesthetic decisions provisional pending maintainer discussion.
+- #7 desktop scaffold and #8 independent fixture suite previously merged. Initial main Linux fixture discovery failure is addressed by #12's Vitest configuration.
+- [Development PR #12](https://github.com/danilo-aversa/praxis/pull/12) merged into main, merge commit `9614280df7b3e3ab1f81a7a9eb1ae0c1487853dde31e5a9194395f2da62dda32`. Candidate `0a3c9671` [CI 47127854740](https://github.com/danilo-aversa/praxis/actions/runs/47127854740) PASS Windows/Linux. Storage/SQLite/Janitor/relocation services and typed API integrated; no integrated main CI run available at first inspection.
+- [UI PR #6](https://github.com/danilo-aversa/praxis/pull/6) open, head `64e436ab`; [focused validation 47164894368](https://github.com/danilo-aversa/praxis/actions/runs/47164894368) passed both OSes on validation-only candidate, but [Foundation CI 47164864187](https://github.com/danilo-aversa/praxis/actions/runs/47164864187) failed Linux pnpm test. Requires refresh and real service wiring.
+- [QA PR #11](https://github.com/danilo-aversa/praxis/pull/11) open, head `68029b75`; [CI 47127058801](https://github.com/danilo-aversa/praxis/actions/runs/47127058801) passed both OSes, [QA 47127059196](https://github.com/danilo-aversa/praxis/actions/runs/47127059196) desktop passed, design-system gate failed against previous raw controls. Requires updated combined candidate.
 
-## Current assignments
-- 02 UI/UX: [#4 handoff](https://github.com/danilo-aversa/praxis/issues/4#issuecomment-7381247589). Direct conversation with maintainer to establish visual language first; then shared UI library, tokens, gallery and actual renderer using agreed services. No final aesthetic approval assumed.
-- 03 Development: [#9 handoff](https://github.com/danilo-aversa/praxis/issues/9#issuecomment-7381248515). Real storage lifecycle, SQLite, Janitor, recovery, relocation and typed contracts; coordinate CI with QA. Use fresh main.
-- 04 QA: [#5 handoff](https://github.com/danilo-aversa/praxis/issues/5#issuecomment-7381249383). Test current product independently on both OSes; compliance gate, visual/accessibility harness; qualify #9 when implemented. No final screenshot baselines before design agreement.
-- 01 Direction: review and integrate next compatible PRs, check actual main CI and independent QA, manage dependency order. Provide a concise per-role completed/next recap every assignment turn.
+## Current assignments — cycle 3
+- 02 UI/UX: [#4 mandate](https://github.com/danilo-aversa/praxis/issues/4#issuecomment-7387057062). Refresh #6 from main; finish real storage/recovery, durable appearance, Technical Atlas and PD-15 renderer performance; coordinate #9/#5; updated PR.
+- 03 Development: [#9 mandate](https://github.com/danilo-aversa/praxis/issues/9#issuecomment-7387058047). New focused follow-up branch from current main; publish typed preferences/contracts, local fonts coordination, responsive storage/background work, actual Windows NSIS/Linux AppImage packaging, CI evidence; new PR.
+- 04 QA: [#5 mandate](https://github.com/danilo-aversa/praxis/issues/5#issuecomment-7387058922). Refresh #11, integrate audit/studio/motion/stress in existing harness, actual independent storage/UI/package checks and PD-15 baseline. Use identified combined validation candidate as needed, no duplicated production changes.
+- 01 Direction: review and integrate compatible candidates after evidence, resolve contract overlap, verify exact integrated revision and package acceptance. Next role recap and #2 assignment only after #1 completion. No separate role or asynchronous chat activation.
 
 ## Completion gates
-Production storage/Janitor and relocation, shared UI and blocking compliance/visual tests, actual integrated Windows/Linux QA, packaged launch remain outstanding. No public release, paid hosting, Supabase or public MCP relay in this milestone. Exact final UI direction, official content license and Explorer naming remain unresolved.
+Real UI wiring, durable preferences/fonts, responsive storage, actual integrated Windows/Linux QA and blocking design/visual checks, initial PD-15 measurements, packaged launch outstanding. No claim of low-end hardware certification from CI. No public release, paid hosting, Supabase or public MCP relay. Official educational content license pending before publishing corpus; not a blocker for development fixtures. [Integrated delivery](../architecture/system-integration.md); [performance](../architecture/performance.md). Keep #4/#5/#9 open until integrated acceptance.

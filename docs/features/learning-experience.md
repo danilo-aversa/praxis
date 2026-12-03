@@ -11,19 +11,21 @@ related_to: [FEAT-COURSE-FORMAT]
 
 ## Reader and library
 
-Courses form an ordered curriculum of modules and lessons. The reader prioritizes clear, concise explanations, diagrams, accessible interactive blocks and search. Tutor output that teaches durable concepts should become structured lesson content, not remain trapped in a chat. Existing lessons can receive explicit, versioned additions or corrections.
+Courses form an ordered curriculum of modules and lessons. The reader prioritizes clear, concise explanations, diagrams, accessible interactive blocks and search. Tutor output that teaches durable concepts should become structured lesson content, not remain trapped in a chat. Existing lessons can receive explicit, versioned additions or corrections. The maintainer requires recurring task-based instructional lessons: mandatory core tasks and final examination, optional advanced tasks/full completion and hidden achievements, with automatic completion rather than manual marking. See [PD-04 Reader](reader.md) for accepted functional rules and remaining implementation details. See [PD-11 Library](library.md) for the accepted resource management, search and interoperability design. See [PD-12 Application shell and UX](application-shell.md) for the accepted navigation and cross-feature interaction model. See [PD-13 Application management](application-management.md) for accepted lifecycle behavior and [PD-14 Integration](../architecture/system-integration.md) for accepted integrated acceptance and release slices. See [PD-15 Performance](../architecture/performance.md) for the cross-cutting speed and resource-efficiency requirement.
 
 ## Tutor and practice
 
-The AI can propose a curriculum, explain a concept, generate validated blocks, offer graduated hints and suggest review. It should guide rather than simply solve exercises. The educational IDE and terminal expose execution, errors, tests and relevant conceptual explanations. Git is learned through progressively introduced real workflows; publishing to GitHub is optional.
+The AI can propose a curriculum, explain a concept, generate validated blocks, offer graduated hints and suggest review. It should guide rather than simply solve exercises. The educational IDE and terminal expose execution, errors, tests and relevant conceptual explanations. Git is learned through progressively introduced real workflows; publishing to GitHub is optional. See [PD-10 AI integration and MCP](ai-integration.md) for the accepted assistant, authoring and tool-contract design.
 
 ## Interactive exploration, laboratories and workspaces
 
-Use complementary modes: Explorer (proposed working label, formerly Simulation) for declarative interactive concept models; Laboratory for explicit, restricted code exercises; Workspace for trusted real projects, terminal and Git. The Runtime Manager supports pinned versions of external or managed tools and respects configurable storage and lifecycle policies. See [ADR-006](../decisions/ADR-006-educational-runtimes.md). No imported or AI-generated content executes automatically.
+Use complementary modes: Explorer for declarative interactive concept models; Laboratory for explicit, restricted code exercises; Workspace for trusted real projects, terminal and Git. The Runtime Manager supports pinned versions of external or managed tools and respects configurable storage and lifecycle policies. See [ADR-006](../decisions/ADR-006-educational-runtimes.md). No imported or AI-generated content executes automatically. See [PD-07 Explorer](explorer.md) for the accepted interactive-model design. See [PD-08 Laboratory](laboratory.md) for the accepted executable learning activities model. See [PD-09 Workspace and Git](workspace.md) for the accepted native project and source-control model.
+
+See [PD-05 Assessment and mastery](assessment.md) for the accepted assessment model.
 
 ## Progression
 
-Track individual skills (languages, tools and concepts) and professional classes (e.g. Developer, Architect, Tester). XP and mastery are distinct: mastery is estimated from quiz attempts, executable tests and independent problem-solving, including the extent of assistance. Reading alone does not establish mastery. Show evidence and uncertainty rather than inventing precise competence scores.
+Track individual skills (languages, tools and concepts) and professional classes (e.g. Developer, Architect, Tester). XP and mastery are distinct: mastery is estimated from quiz attempts, executable tests and independent problem-solving, including the extent of assistance. Reading alone does not establish mastery. Show evidence and uncertainty rather than inventing precise competence scores. See [PD-06 Progression](progression.md) for the accepted model of XP, levels, professional classes and achievements.
 
 ## Official knowledge and community progression
 
@@ -31,4 +33,4 @@ The curated Praxis Knowledge Base provides versioned glossary definitions, stand
 
 ## First slice
 
-Offline reader, simple feedback and persisted quiz attempts. No AI, advanced progression, terminal or Git dependency is required to prove the core model.
+Offline Reader with semantic text/code/diagram/quiz, meaningful Core Tasks and deterministic Final Assessment, automatic Completed and Full Completion, persisted attempts/task results/evidence and navigation anchors. No AI, full skill/class progression, terminal or Git dependency is required to prove the core model (PD-14).

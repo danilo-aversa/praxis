@@ -10,13 +10,32 @@ concurrency:
   group: independent-qa-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  design-system:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '27.0.0-alpha.0.2.0'
+          allow-alpha: true
+      - run: npm install --global pnpm@12.26.0
+      - run: pnpm install --frozen-lockfile --prod=false
+      - run: node --test tests/qa/design-system.node.mjs
+      - run: node tests/qa/design-system.mjs
   desktop:
     strategy:
       fail-fast: false
       matrix:
         os: [windows-2025, ubuntu-26.04]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
@@ -25,33 +44,27 @@ jobs:
           allow-alpha: true
       - run: npm install --global pnpm@12.26.0
       - run: pnpm install --frozen-lockfile --prod=false
-      - name: Verify installed desktop test dependency
-        run: pnpm exec node -e "import('playwright').then(m=>{if(!m._electron)throw Error('Missing Electron launcher')})"
-      - run: pnpm test
-      - run: node --test tests/qa/storage-fixture.node.mjs
+      - run: node --test tests/qa/storage-fixture.test.mjs
       - run: pnpm build
-      - if: runner.os == 'Windows'
-        run: pnpm exec node tests/qa/desktop-acceptance.mjs
-      - if: runner.os == 'Linux'
-        run: xvfb-run -a pnpm exec node tests/qa/desktop-acceptance.mjs
-      - name: Upload diagnostic screenshots
+      - name: Independent lifecycle acceptance
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a pnpm exec node tests/qa/desktop-acceptance.mjs; else pnpm exec node tests/qa/desktop-acceptance.mjs; fi
+      - name: Shared UI audit suite
+        if: always()
+        run: |
+          if [ ! -f tests/ui/run-layout-audit.mjs ]; then echo "::notice::UI audit runner pending integration; not qualified"; exit 0; fi
+          for script in run-layout-audit run-component-studio run-motion-audit run-stress-audit; do
+            if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a pnpm exec node "tests/ui/$script.mjs"; else pnpm exec node "tests/ui/$script.mjs"; fi
+          done
+      - name: PD-15 baseline
+        if: always()
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a pnpm exec node tests/qa/performance.mjs; else pnpm exec node tests/qa/performance.mjs; fi
+      - name: Upload QA reports and diagnostic captures
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: qa-desktop-${{ matrix.os }}
-          path: qa-output/*.png
+          path: qa-output/
           retention-days: 7
-          if-no-files-found: ignore
-  design-system:
-    runs-on: ubuntu-26.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
-        with:
-          node-version: '27.0.0-alpha.0.2.0'
-          allow-alpha: true
-      - run: npm install --global pnpm@12.26.0
-      - run: pnpm install --frozen-lockfile --prod=false
-      - run: pnpm exec vitest run tests/qa/design-system.test.mjs
-      - run: node tests/qa/design-system.mjs
+          if-no-files-found: warn
