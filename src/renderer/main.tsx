@@ -26,7 +26,7 @@ function App() {
   const cancel=()=>void run('cancel',async()=>{setStorage(await window.praxis.cancelRelocation());});
   const ready=!!storage?.configured&&!storage.restartRequired&&!storage.recoveryError;
   const errorNotice=failure?<Notice kind="error">{failure.message}</Notice>:null;
-  return <AppFrame area={ready?area:undefined} onNavigate={next=>{setError('');setArea(next);}} navigationDisabled={busy}>
+  return <AppFrame area={ready?area:undefined} onNavigate={next=>{setFailure(null);setArea(next);}} navigationDisabled={busy}>
     {!storage?<Content>{failure?<>{errorNotice}<Actions><Button onClick={load} busy={operation==='load'}>Retry</Button></Actions></>:<LoadingState>Loading storage…</LoadingState>}</Content>:
     storage.recoveryError?<><PageHeading title="Storage unavailable" motif="circuit" focused/><Content focused><Panel>{storage.configured&&<PathDisplay>{storage.root}</PathDisplay>}<Notice kind="error">{storage.recoveryError}</Notice><p>Reconnect the configured location or restore the missing data, then reopen Praxis.</p>{storage.pendingRelocation&&<Actions><Button busy={operation==='cancel'} disabled={busy&&operation!=='cancel'} onClick={cancel}>Cancel relocation</Button></Actions>}{errorNotice}</Panel></Content></>:
     storage.pendingRelocation?<><PageHeading title="Relocation scheduled" motif="circuit" focused/><Content focused><Panel title="Destination"><PathDisplay>{storage.pendingRelocation.root}</PathDisplay><p>Close and reopen Praxis to copy and verify the data. Original files are retained.</p><Actions><Button busy={operation==='cancel'} disabled={busy&&operation!=='cancel'} onClick={cancel}>Cancel relocation</Button></Actions>{errorNotice}</Panel></Content></>:
