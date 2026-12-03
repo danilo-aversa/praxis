@@ -1,4 +1,4 @@
-import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync, rmdirSync, unlinkSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync, rmdirSync, unlinkSync, readdirSync } from 'node:fs';
 import { dirname, isAbsolute, join, normalize, relative, resolve, sep } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { categories } from '../../shared/desktop.ts';
@@ -18,6 +18,7 @@ export function canonical(value: string): string {
     // lstat detects dangling links that existsSync ignores.
     try { lstatSync(parent); throw new Error('Unsafe existing path: ' + parent); }
     catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; }
+    if(dirname(parent)===parent)throw new Error('Storage volume is unavailable: '+parent);
     suffix.unshift(relative(dirname(parent), parent));
     parent = dirname(parent);
   }
@@ -91,7 +92,9 @@ export function initializeConfig(file: string, input: unknown): StorageConfig {
     for(const path of Object.values(paths)){
       if(existsSync(path)){
         if(!plan.created.includes(path))throw new Error('Unowned directory appeared during setup: '+path);
-        canonical(path);continue;
+        canonical(path);
+        if(readdirSync(path).length)throw new Error('Interrupted setup directory is not empty: '+path);
+        continue;
       }
       mkdirSync(dirname(path),{recursive:true});
       // Record intent before creation; never remove a non-empty directory on failure.

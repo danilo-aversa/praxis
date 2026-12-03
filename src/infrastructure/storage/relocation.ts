@@ -46,7 +46,9 @@ export function scheduleRelocation(file:string,from:StorageConfig,input:unknown)
   const to=validateConfig(input),dest=pathsFor(to),changes=changed(from,to);
   if(!changes.length)throw new Error('No directory changes.');
   for(const c of changes)if(existsSync(dest[c]))throw new Error('Destination already exists: '+dest[c]);
-  atomicJSON(journal(file),{id:randomUUID(),from,to,started:false,ready:[]} satisfies Plan);
+  const id=randomUUID();
+  for(const c of changes)for(const path of [dest[c]+'.praxis-relocate-'+id,dest[c]+'.praxis-relocate-'+id+'.file'])if(existsSync(path))throw new Error('Relocation staging path already exists.');
+  atomicJSON(journal(file),{id,from,to,started:false,ready:[]} satisfies Plan);
   return to;
 }
 export function cancelRelocation(file:string):void{
@@ -55,7 +57,7 @@ export function cancelRelocation(file:string):void{
   unlinkSync(journal(file));
 }
 function available(path:string):{device:number;bytes:number}{
-  let parent=dirname(path);while(!existsSync(parent))parent=dirname(parent);
+  let parent=dirname(path);while(!existsSync(parent)){if(dirname(parent)===parent)throw new Error('Destination volume is unavailable: '+path);parent=dirname(parent);}
   canonical(parent);const s=statfsSync(parent);return {device:statSync(parent).dev,bytes:s.bavail*s.bsize};
 }
 // Called before Electron opens session files, while the single-instance lock is held.
@@ -85,13 +87,21 @@ export function applyRelocation(file:string,current:StorageConfig,afterCopy?:(ca
     mkdirSync(dirname(staging),{recursive:true});
     if(!existsSync(staging))mkdirSync(staging);
     canonical(staging);
+    const temporary=staging+'.file';
+    // The journal reserves this exact temporary file; remove incomplete copy only.
+    try{const st=lstatSync(temporary);if(!st.isFile()||st.isSymbolicLink()||st.nlink!==1)throw new Error('Unsafe relocation temporary file.');unlinkSync(temporary);}
+    catch(error){if((error as NodeJS.ErrnoException).code!=='ENOENT')throw error;}
     // Resume only from matching copies. Unknown files or mismatches stop recovery; nothing is deleted.
     const expected=new Map(snapshot.map(e=>[e.name,e]));
     for(const entry of manifest(staging)){if(JSON.stringify(entry)!==JSON.stringify(expected.get(entry.name)))throw new Error('Unverified partial relocation data: '+staging);}
     for(const entry of snapshot){
       const dest=join(staging,entry.name);canonical(dirname(dest));
       if(entry.kind==='dir'){if(!existsSync(dest))mkdirSync(dest);}
-      else if(!existsSync(dest))copyFileSync(join(from[c],entry.name),dest,constants.COPYFILE_EXCL);
+      else if(!existsSync(dest)){
+        copyFileSync(join(from[c],entry.name),temporary,constants.COPYFILE_EXCL);
+        if(digest(temporary)!==entry.hash)throw new Error('Relocation file verification failed.');
+        renameSync(temporary,dest);
+      }
     }
     if(!equal(snapshot,manifest(staging)))throw new Error('Relocation copy verification failed.');
     if(!plan.ready.includes(c)){plan.ready.push(c);atomicJSON(journal(file),plan);}

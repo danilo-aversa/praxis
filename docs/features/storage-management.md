@@ -58,4 +58,17 @@ Run unit and integration tests using disposable test roots on Windows and Linux;
 - SQLite-aware backups and migrations do not lose records; WAL/SHM files are not treated as trash.
 - Actual reclaimed bytes and errors are reported accurately, and repeated representative operations do not cause unbounded staging/cache/log growth.
 
-These tests evolve with new writers. No production janitor implementation or operational qualification exists yet.
+These tests evolve with new writers.
+
+## Foundation implementation (Development #9)
+
+The application now uses an OS-standard JSON bootstrap pointer, a temporary setup session with a recorded recovery pointer, and explicit category directories. First-run configuration is journaled; partial empty directories can be retried using the original selections. A missing configured category opens a recovery session rather than creating an empty replacement. The typed IPC status exposes recoveryError, pendingRelocation and restartRequired; restart after selecting paths.
+
+Storage service opens praxis.sqlite in the selected database category, with foreign keys, WAL, transactional schema v1, preferences, learner records, FTS5 and a disposable-artifact registry. Database backup uses node:sqlite backup and integrity-checks the copy before publishing it in the chosen backup category. This is a database backup, not yet a full content backup.
+
+Janitor currently supports **registered regular files** under praxis-managed in cache, staging, logs, downloads, crashes and updates. Internal writers call create, finish, protect and withStaging; after process restart abandoned active leases are released, then eligibility is evaluated by age/size. Startup and hourly sweeps plus manual preview/cleanup use identical protections. Preferences hold per-category retention and last cleanup result. Inspection distinguishes total and registered bytes; reclaim counts logical file lengths, not physical filesystem allocation. Unknown, pinned, referenced and active files are preserved, as are durable categories. Engine-owned Chromium files or external-tool files are not treated as registered disposable data and are not swept blindly.
+
+Relocation is explicitly scheduled and applied at next startup before normal writers open. It validates destination overlap and volume free space, checkpoints closed SQLite with integrity checking, copies regular files/directories through journal-reserved staging, verifies SHA-256 manifests, then atomically replaces the bootstrap pointer. Original directories remain intact. Interrupted verified copies can resume; mismatched or unowned data stops recovery. Cancelling leaves any copies intact; choose a fresh destination or inspect them manually. No automatic old-root deletion. Symlinks/junctions/special files are rejected. Relocation and inspection currently perform synchronous filesystem operations; large libraries need worker/progress integration before broad production use. Protection against adversarial concurrent external filesystem changes is not established.
+
+The UI/UX role owns actual settings/recovery screens; see src/shared/desktop.ts for the service contract. Focused Development tests and desktop smoke run in Foundation CI. Independent QA and packaged tests are still required; no acceptance claim for locked files, non-system physical volumes or real power-loss durability yet.
+

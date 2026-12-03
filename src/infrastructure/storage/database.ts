@@ -5,10 +5,16 @@ import { randomUUID } from 'node:crypto';
 import { canonical } from './config.ts';
 
 export const databaseName='praxis.sqlite';
+function validateDatabaseFiles(path:string){
+  for(const name of [path,path+'-wal',path+'-shm',path+'-journal']){
+    try{const st=lstatSync(name);if(!st.isFile()||st.isSymbolicLink()||st.nlink!==1)throw new Error('Unsafe SQLite file: '+name);}
+    catch(error){if((error as NodeJS.ErrnoException).code!=='ENOENT')throw error;}
+  }
+}
 export function openDatabase(directory:string):DatabaseSync {
   canonical(directory);
   const path=join(directory,databaseName);
-  if(existsSync(path)&&!lstatSync(path).isFile())throw new Error('Unsafe database path.');
+  validateDatabaseFiles(path);
   const db=new DatabaseSync(path);
   try{
     db.exec('PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000;');
@@ -35,7 +41,7 @@ export function checkpointDatabase(directory:string):void {
   const path=join(directory,databaseName);
   if(!existsSync(path))return;
   canonical(directory);
-  if(!lstatSync(path).isFile())throw new Error('Unsafe database path.');
+  validateDatabaseFiles(path);
   const db=new DatabaseSync(path);
   try{
     const result=db.prepare('PRAGMA wal_checkpoint(TRUNCATE)').get();
