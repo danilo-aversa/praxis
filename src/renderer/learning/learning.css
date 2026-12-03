@@ -14,7 +14,7 @@
 .px-study-block h3{font-size:calc(22px * var(--text-scale))}
 .px-study-block h4,.px-study-task-heading h4,.px-course-module h4{font-size:calc(17px * var(--text-scale))}
 .px-study-block:focus-visible,.px-study-stack:focus-visible{outline:var(--focus-width) solid var(--accent);outline-offset:var(--focus-offset)}
-.px-study-text{white-space:pre-wrap;max-inline-size:72ch;overflow-wrap:anywhere}
+.px-study-text{white-space:pre-wrap;max-inline-size:64ch;overflow-wrap:anywhere}
 .px-study-task-heading{display:flex;align-items:baseline;justify-content:space-between;gap:var(--space-3);flex-wrap:wrap}
 .px-study-meta{font-size:var(--text-small);color:var(--muted);overflow-wrap:anywhere}
 .px-study-metrics{display:flex;flex-wrap:wrap;gap:var(--space-6);margin:0}

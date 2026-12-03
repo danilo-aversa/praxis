@@ -130,7 +130,7 @@ function StudyDocument({lesson,course,operation,run,failure,onLesson,onBack,regi
   const core=lesson.tasks.filter(t=>t.kind==='core'),advanced=lesson.tasks.filter(t=>t.kind==='advanced');
   const allOutline=blocks.map((b,i)=>({value:b.id,label:(i+1)+'. '+(b.type==='heading'?b.text:b.type==='code'?'Code · '+b.language:b.type==='diagram'?'Diagram · '+b.description:b.type==='quiz'?'Self-check · '+b.question.prompt:b.text).slice(0,120)}));
   const selected=allOutline.some(o=>o.value===outline)?outline:allOutline[0]?.value??'';
-  return <><PageHeading title={lesson.title} eyebrow={course.title} motif="dots"/><Content focused stationary>
+  return <><PageHeading title={lesson.title} eyebrow={course.title} motif="dots" focused/><Content focused stationary>
     <Actions><Button disabled={busy} onClick={()=>void (async()=>{if(await flush())onBack();})()}>Back to library</Button><Button disabled={busy||lessonIndex<=0} onClick={()=>void changeLesson(ordered[lessonIndex-1].id)}>Previous lesson</Button><Button disabled={busy||lessonIndex<0||lessonIndex>=ordered.length-1} onClick={()=>void changeLesson(ordered[lessonIndex+1].id)}>Next lesson</Button><Button variant="quiet" aria-pressed={focusMode} onClick={()=>setFocusMode(v=>!v)}>{focusMode?'Show study controls':'Focus reading'}</Button></Actions>
     {failure&&<div className="px-study-stack"><Notice kind="error">{failure}</Notice></div>}
     {!focusMode&&<Panel title="Overview"><div className="px-study-task-heading"><CompletionLabel completed={progress.completed} fullCompletion={progress.fullCompletion}/><span className="px-study-meta">Lesson {lessonIndex+1} of {ordered.length}</span></div><ul className="px-objectives">{lesson.objectives.map(o=><li key={o.id}>{o.text}</li>)}</ul>
@@ -159,6 +159,6 @@ export default function ReaderView({target,initialAnchor,curriculum,run,operatio
     setData({lesson,course,savedBlockId});
   });
   useEffect(()=>{load();},[]);
-  if(!data)return <><PageHeading title="Reader"/><Content stationary>{failure?<><Notice kind="error">{failure}</Notice><Actions><Button onClick={load}>Retry</Button><Button onClick={onBack}>Back to library</Button></Actions></>:<LoadingState>Loading lesson…</LoadingState>}</Content></>;
+  if(!data)return <><PageHeading title="Reader" focused/><Content focused stationary>{failure?<><Notice kind="error">{failure}</Notice><Actions><Button onClick={load}>Retry</Button><Button onClick={onBack}>Back to library</Button></Actions></>:<LoadingState>Loading lesson…</LoadingState>}</Content></>;
   return <StudyDocument {...data} initialAnchor={initialAnchor} run={run} operation={operation} failure={failure} onLesson={onLesson} onBack={onBack} registerFlush={registerFlush}/>;
 }
