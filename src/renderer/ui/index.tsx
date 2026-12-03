@@ -65,11 +65,11 @@ export function Icon({ name }: { name: 'home' | 'settings' | 'folder' }) {
     {name === 'home' ? <path d="M3 10.5 12 3l9 7.5V21h-6v-7H9v7H3z"/> : name === 'folder' ? <path d="M3 6h7l2 3h9v12H3z"/> : <><path d="M4 6h16M4 12h16M4 18h16"/><path d="M8 3v6m8 0v6m-6 0v6"/></>}
   </svg>;
 }
-export function AppFrame({ area, onNavigate, children }: { area?: 'home' | 'settings'; onNavigate?: (area: 'home' | 'settings') => void; children: ReactNode }) {
+export function AppFrame({ area, onNavigate, navigationDisabled = false, children }: { area?: 'home' | 'settings'; onNavigate?: (area: 'home' | 'settings') => void; navigationDisabled?: boolean; children: ReactNode }) {
   return <div className="px-frame"><header className="px-header"><span className="px-mark" aria-hidden="true">P</span><h1>Praxis</h1></header>
     <div className="px-workspace">{area && onNavigate && <nav aria-label="Main navigation" className="px-activity" data-area={area}>
-      <Button variant="quiet" title="Home" aria-label="Home" aria-current={area === 'home' ? 'page' : undefined} onClick={() => onNavigate('home')}><Icon name="home"/></Button>
-      <Button variant="quiet" title="Settings" aria-label="Settings" aria-current={area === 'settings' ? 'page' : undefined} onClick={() => onNavigate('settings')}><Icon name="settings"/></Button>
+      <Button disabled={navigationDisabled} variant="quiet" title="Home" aria-label="Home" aria-current={area === 'home' ? 'page' : undefined} onClick={() => onNavigate('home')}><Icon name="home"/></Button>
+      <Button disabled={navigationDisabled} variant="quiet" title="Settings" aria-label="Settings" aria-current={area === 'settings' ? 'page' : undefined} onClick={() => onNavigate('settings')}><Icon name="settings"/></Button>
     </nav>}<main className="px-main">{children}</main></div></div>;
 }
 export function PageHeading({ title, eyebrow, description, motif = 'dots', focused = false }: { title: string; eyebrow?: string; description?: string; motif?: 'dots' | 'grid' | 'circuit'; focused?: boolean }) {

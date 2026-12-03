@@ -1,43 +1,39 @@
-/// <reference types="vite/client" />
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import type { StorageStatus } from '../shared/desktop.ts';
-import { Actions, AppFrame, AppearanceControls, Button, Content, Disclosure, EmptyState, LoadingState, Notice, PageHeading, Panel, PathDisplay, PathList, useAppearance } from './ui/index.tsx';
+import type { StorageStatus, StorageConfig } from '../shared/desktop.ts';
+import { Actions, AppFrame, AppearanceControls, Button, Content, EmptyState, LoadingState, Notice, PageHeading, Panel, PathDisplay, useAppearance } from './ui/index.tsx';
+import { LocationEditor, StorageSettings } from './storage.tsx';
+import type { Operation, Run } from './storage.tsx';
+
 function App() {
-  const appearance = useAppearance();
-  const [storage, setStorage] = useState<StorageStatus>();
-  const [root, setRoot] = useState('');
-  const [error, setError] = useState('');
-  const [operation, setOperation] = useState<'load'|'choose'|'configure'|null>(null);
-  const busy = operation !== null;
-  const [area, setArea] = useState<'home' | 'settings'>('home');
-  async function load() {
-    setError(''); setOperation('load');
-    try {const s = await window.praxis.getStorage();setStorage(s);setRoot(s.root);}
-    catch(e){setError(String(e));}finally{setOperation(null);}
-  }
-  useEffect(() => {void load();}, []);
-  async function choose() {
-    setOperation('choose');setError('');
-    try {const selected=await window.praxis.chooseDirectory();if(selected !== null)setRoot(selected);}
-    catch(e){setError(String(e));}finally{setOperation(null);}
-  }
-  async function configure() {
-    setOperation('configure');setError('');
-    try {setStorage(await window.praxis.configureStorage({root,overrides:{}}));}
-    catch(e){setError(String(e));}finally{setOperation(null);}
-  }
-  const ready=storage?.configured && !storage.restartRequired;
-  return <AppFrame area={ready ? area : undefined} onNavigate={setArea}>
-    {!storage ? <Content>{error ? <><Notice kind="error">{error}</Notice><Actions><Button onClick={load} disabled={busy}>Retry</Button></Actions></> : <LoadingState>Loading storage…</LoadingState>}</Content> :
-    storage.restartRequired ? <Content><Notice kind="success">Storage saved. Close and reopen Praxis to use the selected location.</Notice></Content> :
-    !storage.configured ? <><PageHeading title="Choose your data directory" description="Courses and projects are stored on this computer." motif="circuit" focused/><Content focused>
-      <Panel title={root === storage.defaultRoot ? "Recommended location" : "Selected location"}><PathDisplay>{root}</PathDisplay>
-      {error && <Notice kind="error">{error}</Notice>}<Actions><Button disabled={busy} onClick={choose}>Choose directory</Button><Button disabled={!root || operation === 'choose'} busy={operation === 'configure'} variant="primary" onClick={configure}>Use this directory</Button></Actions>{operation === 'configure' && <span role="status">Saving location…</span>}</Panel>
-    </Content></> : area === 'home' ? <><PageHeading title="Home"/><Content key="home"><EmptyState>{null}</EmptyState></Content></> :
-    <><PageHeading title="Settings" motif="grid"/><Content key="settings"><Panel title="Appearance"><AppearanceControls appearance={appearance}/><p>Session only.</p></Panel><Panel title="Data location"><PathDisplay>{storage.root}</PathDisplay><Disclosure label="Category locations"><PathList paths={Object.entries(storage.paths).map(([label,path])=>({label:label.charAt(0).toUpperCase()+label.slice(1),path,overridden:Object.hasOwn(storage.overrides,label)}))}/></Disclosure></Panel></Content></>}
+  const appearance=useAppearance();
+  const [storage,setStorage]=useState<StorageStatus>();
+  const [draft,setDraft]=useState<StorageConfig>({root:'',overrides:{}});
+  const [error,setError]=useState('');
+  const [operation,setOperation]=useState<Operation|null>(null);
+  const gate=useRef(false);
+  const [area,setArea]=useState<'home'|'settings'>('home');
+  const busy=operation!==null;
+  const run:Run=async(kind,action)=>{
+    if(gate.current)return undefined;
+    gate.current=true;setOperation(kind);setError('');
+    try{return await action();}catch(e){setError(String(e));return undefined;}
+    finally{gate.current=false;setOperation(null);}
+  };
+  const load=()=>void run('load',async()=>{const s=await window.praxis.getStorage();setStorage(s);setDraft({root:s.root,overrides:{...s.overrides}});});
+  useEffect(()=>{load();},[]);
+  const configure=()=>void run('configure',async()=>{setStorage(await window.praxis.configureStorage(draft));});
+  const cancel=()=>void run('cancel',async()=>{setStorage(await window.praxis.cancelRelocation());});
+  const ready=!!storage?.configured&&!storage.restartRequired&&!storage.recoveryError;
+  const errorNotice=error?<Notice kind="error">{error}</Notice>:null;
+  return <AppFrame area={ready?area:undefined} onNavigate={next=>{setError('');setArea(next);}} navigationDisabled={busy}>
+    {!storage?<Content>{error?<>{errorNotice}<Actions><Button onClick={load} busy={operation==='load'}>Retry</Button></Actions></>:<LoadingState>Loading storage…</LoadingState>}</Content>:
+    storage.recoveryError?<><PageHeading title="Storage unavailable" motif="circuit" focused/><Content focused><Panel>{storage.configured&&<PathDisplay>{storage.root}</PathDisplay>}<Notice kind="error">{storage.recoveryError}</Notice><p>Reconnect the configured location or restore the missing data, then reopen Praxis.</p>{storage.pendingRelocation&&<Actions><Button busy={operation==='cancel'} disabled={busy&&operation!=='cancel'} onClick={cancel}>Cancel relocation</Button></Actions>}{errorNotice}</Panel></Content></>:
+    storage.pendingRelocation?<><PageHeading title="Relocation scheduled" motif="circuit" focused/><Content focused><Panel title="Destination"><PathDisplay>{storage.pendingRelocation.root}</PathDisplay><p>Close and reopen Praxis to copy and verify the data. Original files are retained.</p><Actions><Button busy={operation==='cancel'} disabled={busy&&operation!=='cancel'} onClick={cancel}>Cancel relocation</Button></Actions>{errorNotice}</Panel></Content></>:
+    storage.restartRequired?<Content><Notice kind="success">Storage saved. Close and reopen Praxis to use the selected location.</Notice></Content>:
+    !storage.configured?<><PageHeading title="Choose your data directory" description="Courses and projects are stored on this computer." motif="circuit" focused/><Content focused><Panel title={draft.root===storage.defaultRoot?'Recommended location':'Selected location'}><LocationEditor config={draft} onChange={setDraft} operation={operation} run={run}/>{errorNotice}<Actions><Button variant="primary" disabled={!draft.root||(busy&&operation!=='configure')} busy={operation==='configure'} onClick={configure}>Use this directory</Button></Actions></Panel></Content></>:
+    area==='home'?<><PageHeading title="Home"/><Content key="home"><EmptyState/></Content></>:
+    <><PageHeading title="Settings" motif="grid"/><Content key="settings"><Panel title="Appearance"><AppearanceControls appearance={appearance}/><p>Session only.</p></Panel>{errorNotice}<StorageSettings storage={storage} onStorage={setStorage} operation={operation} run={run}/></Content></>}
   </AppFrame>;
 }
-const container = document.getElementById('root')!;
-const renderer = createRoot(container);
-renderer.render(<App/>);
+createRoot(document.getElementById('root')!).render(<App/>);
