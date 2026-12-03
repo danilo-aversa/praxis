@@ -21,14 +21,23 @@ async function dimensions(page,width,height,zoom){
   await page.waitForFunction(({width,height})=>Math.abs(innerWidth-width)<=2&&Math.abs(innerHeight-height)<=2,{width:width/zoom,height:height/zoom});
   return {native,css:await page.evaluate(()=>({width:innerWidth,height:innerHeight,dpr:devicePixelRatio}))};
 }
-async function capture(page,name,scenario,{fullPage=false}={}){
+async function capture(page,name,scenario){
   const timing=Date.now();
   const report=await page.evaluate(auditLayout);
   const elapsedMs=Date.now()-timing;
   const viewport=await page.evaluate(()=>({width:innerWidth,height:innerHeight,documentWidth:document.documentElement.scrollWidth,clientWidth:document.documentElement.clientWidth,scrollY:scrollY}));
   assert.ok(viewport.documentWidth<=viewport.clientWidth+1,name+' horizontal overflow '+JSON.stringify(viewport));
-  await page.screenshot({path:join(output,name+'.png'),fullPage,animations:'disabled',scale:'css'});
-  reports.push({screen:name,scenario,viewport,elapsedMs,...report});
+  // Native capture avoids double application of page zoom by Playwright's CSS-scale screenshot.
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  const w=await app.browserWindow(page);
+  const nativeImage=await w.evaluate(async window=>{const image=await window.webContents.capturePage();const bitmap=image.toBitmap();const colors=new Set();for(let i=0;i<bitmap.length;i+=4*17){colors.add(bitmap.readUInt32LE(i));if(colors.size>=32)break;}return {png:image.toPNG().toString('base64'),distinctSampleColors:colors.size};});
+  const png=Buffer.from(nativeImage.png,'base64');
+  const pixelWidth=png.readUInt32BE(16),pixelHeight=png.readUInt32BE(20);
+  assert.ok(pixelWidth>=viewport.width-2&&pixelHeight>=viewport.height-2,name+' screenshot smaller than effective viewport');
+  assert.ok(Math.abs(pixelWidth/pixelHeight-viewport.width/viewport.height)<.06,name+' screenshot aspect ratio mismatch');
+  assert.ok(nativeImage.distinctSampleColors>=5,name+' blank or invalid native screenshot');
+  await writeFile(join(output,name+'.png'),png);
+  reports.push({screen:name,scenario,viewport,elapsedMs,capture:{pixelWidth,pixelHeight,distinctSampleColors:nativeImage.distinctSampleColors},...report});
   await writeFile(join(output,name+'.json'),JSON.stringify(reports.at(-1),null,2));
   assert.equal(report.counts.errors,0,name+' hard findings: '+JSON.stringify(report.issues));
 }
