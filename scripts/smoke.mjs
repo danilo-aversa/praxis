@@ -182,9 +182,9 @@ try {
   const searchTimes=[];for(let i=0;i<20;i++){const t=performance.now();const hits=await call(contentPage,'searchContent',{query:'Sequential lookup',kind:'concept'});searchTimes.push(performance.now()-t);assert.equal(hits.items[0].locator.conceptId,concept.id);assert.equal(hits.items[0].exact,true);}
   assert.equal((await call(contentPage,'searchContent',{query:'Array.prototype.find'})).items[0].locator.blockId,'technical-id');
   assert.equal((await call(contentPage,'searchContent',{query:'PRIVATE-KEY-CANARY-ALPHA'})).items.length,0);
-  const source={kind:'lesson',...target,blockId:'search-model'};
-  let session=await call(contentPage,'openExplorer',source);
-  assert.deepEqual(await call(contentPage,'openExplorer',source),session);
+  const explorerSource={kind:'lesson',...target,blockId:'search-model'};
+  let session=await call(contentPage,'openExplorer',explorerSource);
+  assert.deepEqual(await call(contentPage,'openExplorer',explorerSource),session);
   const xpBefore=(await call(contentPage,'getProfile')).level.xp;
   const transitionTimes=[];
   while(session.frame.canStep){const t=performance.now();session=await call(contentPage,'commandExplorer',session.id,session.version,{kind:'step'});transitionTimes.push(performance.now()-t);}
@@ -199,6 +199,16 @@ try {
   const timings=[];for(let i=0;i<20;i++){const t=performance.now();queue=await call(contentPage,'commandExplorer',queue.id,queue.version,i%2?{kind:'insert',value:i}:{kind:'remove'});timings.push(performance.now()-t);}
   const graph=registry.find(t=>t.type==='graph-traversal').defaultDefinition,graphFrame=await call(contentPage,'previewExplorer',graph,[{kind:'step'},{kind:'step'},{kind:'step'},{kind:'step'}]);assert.equal(graphFrame.state.done,true);assert.deepEqual(graphFrame.state.visited,['a','b','c','d']);
   assert.ok((await call(contentPage,'listExplorerModels','Search comparison')).items.some(x=>x.ref.kind==='lesson'&&x.ref.blockId==='search-model'));
+  let longSearch=await call(contentPage,'openExplorer',{kind:'template',modelType:'search-comparison'});
+  longSearch=await call(contentPage,'commandExplorer',longSearch.id,longSearch.version,{kind:'configure',config:{type:'search-comparison',values:Array.from({length:64},(_,i)=>i),target:99}});
+  const longTransitions=[],readerConcurrent=[];
+  while(longSearch.frame.canStep){
+    const t=performance.now(),pending=call(contentPage,'commandExplorer',longSearch.id,longSearch.version,{kind:'step'}).then(v=>{longTransitions.push(performance.now()-t);return v;});
+    if(longSearch.cursor%3===0){const rt=performance.now();const doc=await call(contentPage,'getLesson',target);readerConcurrent.push(performance.now()-rt);assert.equal(doc.title,authored[0].title);}
+    longSearch=await pending;
+  }
+  assert.equal(longSearch.frame.state.linear.comparisons,64);assert.equal(longSearch.frame.state.binary.found,null);assert.ok(readerConcurrent.length>=20);
+  console.log('PRAXIS_EXPLORER_CONCURRENT_PROFILE '+JSON.stringify({platform:process.platform,packaged:!!env.PRAXIS_EXECUTABLE,scope:'worker+IPC, not renderer or empirical algorithm time',longSearch:stat(longTransitions),readerDuringTransition:stat(readerConcurrent)}));
   console.log('PRAXIS_EXPLORER_PROFILE '+JSON.stringify({platform:process.platform,packaged:!!env.PRAXIS_EXECUTABLE,search:stat(transitionTimes),sequence:stat(timings)}));
   await app.close();app=undefined;app=await launch();const restored=await app.firstWindow();await restored.context().setOffline(true);await call(restored,'getStorage');
   assert.deepEqual(await call(restored,'getExplorerSession',session.id),session);
@@ -223,7 +233,7 @@ try {
   assert.equal((await call(fresh,'getCourse',course.id)).completedCount,0);
   assert.equal((await call(fresh,'getProfile')).level.xp,0);assert.equal((await call(fresh,'listLearningPaths')).items.length,0);
   assert.equal((await call(fresh,'listConcepts')).items.length,0);assert.equal((await call(fresh,'listFavorites')).items.length,0);assert.equal((await call(fresh,'listAttempts',target)).items.length,0);
-  assert.equal((await call(fresh,'getLesson',target)).blocks.length,7);assert.equal((await call(fresh,'openExplorer',source)).historyLength,0);
+  assert.equal((await call(fresh,'getLesson',target)).blocks.length,7);assert.equal((await call(fresh,'openExplorer',explorerSource)).historyLength,0);
   console.log('PRAXIS_NATIVE_CONTENT_SMOKE_PASS');
   await app.close();app=undefined;
   await rm(join(updated.paths.database,'praxis.sqlite'));
