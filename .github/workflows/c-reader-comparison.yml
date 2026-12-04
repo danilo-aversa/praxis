@@ -1,0 +1,98 @@
+name: C Reader packaged comparison (validation only)
+on:
+  push:
+    branches: ['dev/validation-c-reader-comparison']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  compare:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, ubuntu-26.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BASE_RUN: '47309362719'
+      BASE_SHA: '02f5e494b0ff662797bc5372b9d41d6765b7701213974fd50549b980c749e622'
+      CANDIDATE_RUN: '47348366353'
+      CANDIDATE_SHA: '07f8b3bdaab9a100a25169810566a70826c40db862ae102f61d1fb6af8ea69a6'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '27.0.0-alpha.0.2.0'
+          allow-alpha: true
+      - run: npm install --global pnpm@12.26.0
+      - run: pnpm install --frozen-lockfile --prod=false
+      - name: Validate exact package runs and download checksummed artifacts
+        run: |
+          gh run watch "$CANDIDATE_RUN" --repo "$GITHUB_REPOSITORY" --exit-status --interval 10
+          mkdir -p comparison/base comparison/candidate comparison/results
+          for variant in base candidate; do
+            if [ "$variant" = base ]; then run="$BASE_RUN"; sha="$BASE_SHA"; else run="$CANDIDATE_RUN"; sha="$CANDIDATE_SHA"; fi
+            test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq .head_sha)" = "$sha"
+            test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq .conclusion)" = success
+            gh run download "$run" --repo "$GITHUB_REPOSITORY" --name "praxis-${{ matrix.os }}-x64" --dir "comparison/$variant"
+            (cd "comparison/$variant" && sha256sum -c SHA256SUMS.txt)
+          done
+      - name: Compare actual Windows packages sequentially
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          foreach ($variant in @('base','candidate')) {
+            $setup = Get-ChildItem "comparison/$variant" -Filter '*setup-x64.exe' | Select-Object -First 1
+            if (-not $setup) { throw 'Missing installer' }
+            $target = Join-Path $env:RUNNER_TEMP "Praxis-Reader-$variant"
+            $p = Start-Process -FilePath $setup.FullName -ArgumentList @('/S',"/D=$target") -Wait -PassThru
+            if ($p.ExitCode -ne 0) { throw 'Install failure' }
+            $env:PRAXIS_QA_EXECUTABLE = Join-Path $target 'Praxis.exe'
+            $env:QA_PACKAGE_SHA = if ($variant -eq 'base') { $env:BASE_SHA } else { $env:CANDIDATE_SHA }
+            Remove-Item Env:PRAXIS_READER_TRACE -ErrorAction SilentlyContinue
+            Write-Host "PRAXIS_READER_AB variant=$variant sha=$env:QA_PACKAGE_SHA"
+            pnpm exec node tests/qa/learning-performance.mjs
+            if ($LASTEXITCODE -ne 0) { throw 'Reader workload failed' }
+            Copy-Item qa-output/learning-performance/baseline.json "comparison/results/reader-$variant.json"
+            pnpm exec node tests/qa/performance.mjs
+            if ($LASTEXITCODE -ne 0) { throw 'Home workload failed' }
+            Copy-Item qa-output/performance/baseline.json "comparison/results/home-$variant.json"
+            $env:PRAXIS_READER_TRACE='1'
+            $env:PRAXIS_STAGE_OUTPUT="comparison/results/stages-$variant.json"
+            pnpm exec node scripts/reader-stage-profile.mjs
+            if ($LASTEXITCODE -ne 0) { throw 'Stage diagnostic failed' }
+            $uninstaller=Get-ChildItem $target -Filter 'Uninstall*.exe' | Select-Object -First 1
+            $p=Start-Process -FilePath $uninstaller.FullName -ArgumentList '/S' -Wait -PassThru
+            if ($p.ExitCode -ne 0) { throw 'Uninstall failure' }
+          }
+      - name: Compare actual Linux packages sequentially
+        if: runner.os == 'Linux'
+        run: |
+          export APPIMAGE_EXTRACT_AND_RUN=1
+          for variant in base candidate; do
+            file=$(find "comparison/$variant" -maxdepth 1 -name '*.AppImage' -print -quit)
+            chmod +x "$file"
+            export PRAXIS_QA_EXECUTABLE="$(realpath "$file")"
+            if [ "$variant" = base ]; then export QA_PACKAGE_SHA="$BASE_SHA"; else export QA_PACKAGE_SHA="$CANDIDATE_SHA"; fi
+            unset PRAXIS_READER_TRACE
+            echo "PRAXIS_READER_AB variant=$variant sha=$QA_PACKAGE_SHA"
+            xvfb-run -a -s "-screen 0 1920x1080x24" pnpm exec node tests/qa/learning-performance.mjs
+            cp qa-output/learning-performance/baseline.json "comparison/results/reader-$variant.json"
+            xvfb-run -a -s "-screen 0 1920x1080x24" pnpm exec node tests/qa/performance.mjs
+            cp qa-output/performance/baseline.json "comparison/results/home-$variant.json"
+            PRAXIS_READER_TRACE=1 PRAXIS_STAGE_OUTPUT="comparison/results/stages-$variant.json" xvfb-run -a -s "-screen 0 1920x1080x24" pnpm exec node scripts/reader-stage-profile.mjs
+          done
+      - name: Summarize actual same-runner evidence
+        run: |
+          node --input-type=module -e 'import {readFileSync as r} from "node:fs";const out={};for(const v of ["base","candidate"]){const get=k=>JSON.parse(r("comparison/results/"+k+"-"+v+".json","utf8"));const a=get("reader"),h=get("home"),s=get("stages");const p=a.summary;out[v]={reader:{navigation:p.navigation.p95,first:p.firstLessonOpen.p95,input:p.input.p95,concurrent:p.concurrentInput.p95,pssKiB:p.idlePssKiB?.p95},home:{startup:h.summary.startup.p95,pssKiB:h.summary.idlePssKiB?.p95},stages:s.summary,workerStageCount:s.workerStages.length};}console.log("PRAXIS_READER_SAME_RUNNER "+JSON.stringify(out))'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: c-reader-comparison-${{ matrix.os }}
+          path: comparison/results/
+          if-no-files-found: warn
+          retention-days: 7
