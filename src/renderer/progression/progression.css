@@ -1,0 +1,17 @@
+.px-progression-level,.px-progression-stack{display:grid;min-inline-size:0;gap:var(--space-3);overflow-wrap:anywhere}
+.px-progression-level .px-progress-meter{max-inline-size:480px}
+.px-progression-tabs{display:flex;flex-wrap:wrap;gap:var(--space-2);border-block-end:1px solid color-mix(in srgb,var(--line) 32%,transparent);padding-block-end:var(--space-3)}
+.px-progression-tabs .px-button[aria-current=page]{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+.px-progression-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:var(--space-6);min-inline-size:0}
+.px-progression-grid>section{min-inline-size:0;display:grid;gap:var(--space-2);align-content:start}
+.px-progression-row{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:var(--space-2);min-inline-size:0}
+.px-progression-list{display:grid;gap:var(--space-3);list-style:none;padding:0;margin:0;min-inline-size:0}
+.px-progression-list>li{display:grid;gap:var(--space-2);min-inline-size:0;overflow-wrap:anywhere}
+.px-progression-list>li+li{border-block-start:1px solid color-mix(in srgb,var(--line) 32%,transparent);padding-block-start:var(--space-3)}
+.px-progression-meta{color:var(--muted);font-size:var(--text-small);overflow-wrap:anywhere}
+.px-progression-medal{display:inline-flex;align-items:center;gap:var(--space-2);font-weight:600;overflow-wrap:anywhere}
+.px-progression-medal svg{flex:0 0 var(--space-6);width:var(--space-6);height:var(--space-6);color:var(--accent)}
+.px-progression-form{display:grid;gap:var(--space-4);min-inline-size:0}
+.px-progression-form>.px-field{min-inline-size:0}
+.px-progression-identity{font-family:var(--font-code);font-size:var(--text-small);overflow-wrap:anywhere;color:var(--muted)}
+.px-progression-stack[tabindex]:focus-visible{outline:var(--focus-width) solid var(--accent);outline-offset:var(--focus-offset)}

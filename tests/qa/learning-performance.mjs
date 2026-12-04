@@ -10,7 +10,7 @@ import { nav,heading,command,goLibrary,openCourse,openLesson,lessonReady,waitUnb
 import { measureReady,summary,processMetrics,osCounters,normalizedIdle } from './performance-metrics.mjs';
 
 const output='qa-output/learning-performance';
-const report={schema:1,sourceSha:process.env.QA_PACKAGE_SHA??process.env.GITHUB_SHA??'local-unrecorded',harnessSha:process.env.GITHUB_SHA??'local-unrecorded',profile:{os:platform(),release:release(),arch:arch(),cpu:cpus()[0]?.model,logicalCpus:cpus().length,ramBytes:totalmem(),runner:process.env.RUNNER_NAME??'local',packaged:!!process.env.PRAXIS_QA_EXECUTABLE,cache:'process-cold Reader open; OS cache not flushed; repeated navigation within one configured session',dataset:'two original two-lesson courses, one has a 125-block mixed lesson, 2000 unregistered 64-byte scan files',power:'unknown',gpu:'not qualified'},samples:{firstLessonOpen:[],navigation:[],input:[],longLessonOpen:[],concurrentInput:[],concurrentInspection:[],growth:[],idle:[]},unavailable:[],errors:[]};
+const report={schema:1,sourceSha:process.env.QA_PACKAGE_SHA??process.env.GITHUB_SHA??'local-unrecorded',harnessSha:process.env.GITHUB_SHA??'local-unrecorded',profile:{os:platform(),release:release(),arch:arch(),cpu:cpus()[0]?.model,logicalCpus:cpus().length,ramBytes:totalmem(),runner:process.env.RUNNER_NAME??'local',packaged:!!process.env.PRAXIS_QA_EXECUTABLE,cache:'process-cold Reader open; OS cache not flushed; repeated navigation within one configured session',dataset:'two original two-lesson courses, one has a 125-block mixed lesson, 2000 unregistered 64-byte scan files',power:'unknown',gpu:'not qualified'},samples:{firstLessonOpen:[],navigation:[],input:[],longLessonOpen:[],concurrentInput:[],concurrentInspection:[],navigationStages:[],inputStages:[],growth:[],idle:[]},unavailable:[],errors:[]};
 let s;
 try{
   s=await startLearningSession({output,prefix:'praxis-qa-learning-perf-'});
@@ -30,16 +30,29 @@ try{
     report.samples.firstLessonOpen.push(duration);
   }
   report.samples.growth.push({cycle:'initial-reader',...await processMetrics(s.app)});
+  // Preserve the original end-to-ready definition and corpus; stage boundaries
+  // are automation observations, not attributed to IPC or renderer internals.
+  const navigationStages=async(button,title,cycle,direction)=>{
+    const start=performance.now();
+    await command(s.page,button).click();const actionReturned=performance.now();
+    await lessonReady(s.page,title);const ready=performance.now();
+    await waitUnbusy(s.page);const unbusy=performance.now();
+    return {cycle,direction,actionMs:actionReturned-start,readyAfterActionMs:ready-actionReturned,readyMs:ready-start,unbusyAfterReadyMs:unbusy-ready};
+  };
   for(let i=0;i<50;i++){
-    const forward=await measureReady(()=>command(s.page,'Next lesson').click(),()=>lessonReady(s.page,names.second));await waitUnbusy(s.page);
-    const back=await measureReady(()=>command(s.page,'Previous lesson').click(),()=>lessonReady(s.page,names.first));await waitUnbusy(s.page);
-    if(i>=2)report.samples.navigation.push(forward,back);
+    const forward=await navigationStages('Next lesson',names.second,i,'forward');
+    const back=await navigationStages('Previous lesson',names.first,i,'back');
+    if(i>=2){report.samples.navigation.push(forward.readyMs,back.readyMs);report.samples.navigationStages.push(forward,back);}
     if([0,2,10,25,49].includes(i))report.samples.growth.push({cycle:i,...await processMetrics(s.app)});
   }
   const radio=async i=>{
     const group=s.page.getByRole('article',{name:'Lesson content'}).getByRole('group',{name:'What is the first step?',exact:true});
     const control=group.getByRole('radio').nth(i%2);
-    return measureReady(()=>control.check(),async()=>assert.equal(await control.isChecked(),true));
+    const wasChecked=await control.isChecked(),start=performance.now();
+    await control.check();const actionReturned=performance.now();
+    assert.equal(await control.isChecked(),true);const verified=performance.now();
+    report.samples.inputStages.push({index:i,wasChecked,actionMs:actionReturned-start,verifyMs:verified-actionReturned,totalMs:verified-start});
+    return verified-start;
   };
   for(let i=0;i<20;i++)report.samples.input.push(await radio(i));
   // Long lesson open samples after route disposal; actual 125 semantic blocks.
@@ -81,6 +94,12 @@ try{
   report.summary.idlePssKiB=summary(report.samples.idle.map(m=>m.pssKiB).filter(Number.isFinite));
   report.summary.idlePrivateBytesKiB=summary(report.samples.idle.map(m=>m.privateBytesKiB).filter(Number.isFinite));
   report.summary.concurrentInspection=summary(report.samples.concurrentInspection.map(m=>m.durationMs));
+  assert.equal(report.samples.navigationStages.length,96);
+  assert.equal(report.samples.inputStages.length,41);
+  const stages=report.samples.navigationStages;
+  report.navigationDiagnostics={action:summary(stages.map(x=>x.actionMs)),readyAfterAction:summary(stages.map(x=>x.readyAfterActionMs)),unbusyAfterReady:summary(stages.map(x=>x.unbusyAfterReadyMs)),top10:[...stages].sort((a,b)=>b.readyMs-a.readyMs).slice(0,10)};
+  report.inputDiagnostics={ordinary:report.samples.inputStages.slice(0,20),duringInspection:report.samples.inputStages.slice(20,40),duringImport:report.samples.inputStages.at(-1),ordinaryNoops:report.samples.inputStages.slice(0,20).filter(x=>x.wasChecked).length,inspectionNoops:report.samples.inputStages.slice(20,40).filter(x=>x.wasChecked).length};
+  console.log('PRAXIS_READER_PD15_STAGES '+JSON.stringify({navigation:report.navigationDiagnostics,input:report.inputDiagnostics}));
   report.observedInspections=report.samples.concurrentInspection.filter(x=>x.observedOverlap).length;
   report.unavailable.push('True OS-cold boot and reference-device/battery; Windows private resident footprint; no full search/Explorer/runtime yet; no calibrated hosted hard numerical threshold.');
   console.log('PRAXIS_READER_PD15 '+JSON.stringify({summary:report.summary,normalizedIdleCpu:report.normalizedIdleCpu,backgroundImport:report.backgroundImport,observedInspections:report.observedInspections}));
