@@ -92,3 +92,7 @@ The maintainer accepted the five progression dimensions, initial class model, te
 ## Iteration C implementation
 
 Iteration C implements provisional v1 policy (20/30/100/50/10), safe exact level arithmetic, deterministic integer skill allocation and class normalization. Immutable grants and per-category objective claims are finalized transactionally with attempt and evidence, no author reward inputs. Local personal-demo registry maps four original algorithm objectives to Algorithms/Computational Reasoning; Git/TypeScript zero-evidence, Developer/Architect/Tester non-exclusive. Unknown assistance MCQ only observed/developing coverage, not demonstrated application or independent mastery. Typed one-time achievements, bounded grant/evidence pages, derived counters rebuildable. See [contract](iteration-c-contract.md).
+
+## Iteration D implementation
+
+Iteration D uses the existing objective claims and reward policy for actual qualifying scenario tasks. The typed model observation accompanies theory evidence and the existing criterion/receipt, no new reward category, direct XP writes, practical mastery, or XP from commands/preview/reset/replay. Review continues to use actual authored questions covering the objective.

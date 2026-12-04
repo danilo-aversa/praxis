@@ -94,3 +94,7 @@ Iteration A v1 implementation: see [native package contract](iteration-a-format.
 ## Iteration B implementation note
 
 Iteration B implements native personal authoring via src/shared/content.ts and the existing registry. Draft outline/lesson saves are durable SQLite v4, optimistic token checked; invalid drafts can be previewed, not committed. Commit reuses the A journal and atomically activates immutable revision plus removes draft. Explicit compatibility is limited to identical lesson payload except title/block order; imported changes conservatively require review. Export copies exact verified archive bytes via native save picker, preserving immutable identity; no private records. Fork explicit, known adaptable license, original attribution retained. See [contract](iteration-b-contract.md).
+
+## Iteration D implementation
+
+Iteration D adds course manifest schemaVersion 2 for Explorer blocks and scenario-only Core/Advanced tasks. V1 remains unchanged, rejects Explorer content; unsupported versions rejected. Model configuration is inert, bounded validated data; native draft save/preview/validate/commit and exact archive export retain only authored content. Existing compatible lesson equivalence includes model and scenario payload, title/order only may preserve prior progress. See [contract](iteration-d-contract.md).

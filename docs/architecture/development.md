@@ -41,3 +41,7 @@ Integrated package run [47223449180](https://github.com/danilo-aversa/praxis/act
 ## Iteration C implementation
 
 Iteration C schema v5 preserves A/B attempts, evidence, drafts and index. Existing single FIFO worker wires ProgressionAPI; reward grants and observations finalize atomically with learning attempts. Old qualifying history reserves eligibility without retrospective XP; bounded 32-lesson reconciliation and durable deferred event queue when missing history prevents proof. Host-only deterministic QA clock seam, no renderer clock/path input. Actual smoke extends A/B path through profile, replay, due retrieval, path, relocation and fresh export reimport with no private progression records. See [contract](../features/iteration-c-contract.md).
+
+## Iteration D implementation
+
+Iteration D schema v6 adds derived transactional explorer_catalog and durable explorer_sessions. Same single foreground worker, exact versioned commands, native registry/reducer/validation; no new dependencies or host capabilities. Bounded history and source signature verification; no background playback. Legacy v1 content and v5 progress migrate without fabricated grants. See [contract](../features/iteration-d-contract.md).
