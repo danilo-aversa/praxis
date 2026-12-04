@@ -79,6 +79,18 @@ jobs:
         if: always()
         run: |
           if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a -s "-screen 0 1920x1080x24" pnpm exec node tests/qa/learning-performance.mjs; else pnpm exec node tests/qa/learning-performance.mjs; fi
+      - name: Independent Content and Knowledge service
+        if: always()
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a -s "-screen 0 1920x1080x24" pnpm exec node tests/qa/content-service-acceptance.mjs; else pnpm exec node tests/qa/content-service-acceptance.mjs; fi
+      - name: Independent native authoring and knowledge UI
+        if: always()
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a -s "-screen 0 1920x1080x24" pnpm exec node tests/qa/content-ui-acceptance.mjs; else pnpm exec node tests/qa/content-ui-acceptance.mjs; fi
+      - name: PD-15 Content workload
+        if: always()
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a -s "-screen 0 1920x1080x24" pnpm exec node tests/qa/content-performance.mjs; else pnpm exec node tests/qa/content-performance.mjs; fi
       - name: Reviewed visual baseline
         if: always()
         run: node tests/qa/visual-baseline.mjs "${{ matrix.os }}"
@@ -148,8 +160,8 @@ jobs:
           chmod +x "$file"
           parent=$(readlink /proc/self/ns/net)
           sudo -n unshare --net -- sh -c 'ip link set lo up; exec "$@"' sh runuser -u "$(id -un)" -- env PATH="$PATH" HOME="$HOME" PWD="$PWD" PRAXIS_QA_EXECUTABLE="$file" APPIMAGE_EXTRACT_AND_RUN=1 PRAXIS_QA_FLOW_OUTPUT=qa-output/flows-os-offline PRAXIS_QA_NET_PARENT="$parent" xvfb-run -a -s "-screen 0 1920x1080x24" pnpm exec node tests/ui/run-storage-flows.mjs
-          for script in learning-service-acceptance learning-ui-acceptance; do
-            sudo -n unshare --net -- sh -c 'ip link set lo up; exec "$@"' sh runuser -u "$(id -un)" -- env PATH="$PATH" HOME="$HOME" PWD="$PWD" PRAXIS_QA_EXECUTABLE="$file" APPIMAGE_EXTRACT_AND_RUN=1 PRAXIS_QA_LEARNING_OUTPUT=qa-output/learning-os-offline PRAXIS_QA_NET_PARENT="$parent" QA_PACKAGE_SHA="$QA_PACKAGE_SHA" GITHUB_SHA="$GITHUB_SHA" xvfb-run -a -s "-screen 0 1920x1080x24" pnpm exec node "tests/qa/$script.mjs"
+          for script in learning-service-acceptance learning-ui-acceptance content-service-acceptance content-ui-acceptance; do
+            sudo -n unshare --net -- sh -c 'ip link set lo up; exec "$@"' sh runuser -u "$(id -un)" -- env PATH="$PATH" HOME="$HOME" PWD="$PWD" PRAXIS_QA_EXECUTABLE="$file" APPIMAGE_EXTRACT_AND_RUN=1 PRAXIS_QA_LEARNING_OUTPUT=qa-output/learning-os-offline PRAXIS_QA_CONTENT_OUTPUT=qa-output/content-os-offline PRAXIS_QA_NET_PARENT="$parent" QA_PACKAGE_SHA="$QA_PACKAGE_SHA" GITHUB_SHA="$GITHUB_SHA" xvfb-run -a -s "-screen 0 1920x1080x24" pnpm exec node "tests/qa/$script.mjs"
           done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
