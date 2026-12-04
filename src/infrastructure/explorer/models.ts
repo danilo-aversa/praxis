@@ -3,7 +3,7 @@ import { insist,obj,id } from '../learning/schema.ts';
 export const maxHistory=128;
 export function integer(v:unknown,min=-1000000,max=1000000):number{insist(typeof v==='number'&&Number.isSafeInteger(v)&&v>=min&&v<=max,'Invalid bounded integer');return v===0?0:v;}
 function label(v:unknown,max:number):string{insist(typeof v==='string'&&v.trim().length>0&&v.length<=max&&!v.includes('\0'),'Invalid model text');return v;}
-function list<T>(v:unknown,min:number,max:number,fn:(v:unknown)=>T):T[]{insist(Array.isArray(v)&&v.length>=min&&v.length<=max,'Invalid model list');return v.map(fn);}
+function list<T>(v:unknown,min:number,max:number,fn:(v:unknown)=>T):T[]{insist(Array.isArray(v)&&v.length>=min&&v.length<=max,'Invalid model list');return Array.from(v,fn);}
 export function config(v:unknown):ModelConfig{
  const kind=(v as {type?:unknown}|null)?.type;
  if(kind==='search-comparison'){const a=obj(v,['type','values','target']),values=list(a.values,0,64,x=>integer(x));insist(values.every((x,i)=>i===0||x>=values[i-1]!),'Binary search requires nondecreasing input');return {type:kind,values,target:integer(a.target)};}

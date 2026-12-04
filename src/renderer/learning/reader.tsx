@@ -16,7 +16,7 @@ const answerKey=(answers:Record<string,string>)=>JSON.stringify(Object.entries(a
 function AttemptResult({attempt,questions}:{attempt:Attempt;questions?:Question[]}){
   return <div className="px-study-stack">
     <Notice kind={attempt.passed?'success':'error'}>{attempt.passed?'Passed':'Not passed'} · {Math.round(attempt.percent*10)/10}% ({attempt.earned}/{attempt.possible})</Notice>
-    <ul className="px-result-list">{attempt.criteria.map(c=><li key={c.questionId}><strong>{c.correct?'Correct':'Incorrect'}{c.critical?' · Essential':''}</strong>{questions&&<p>{questions.find(q=>q.id===c.questionId)?.prompt??c.questionId}</p>}<p>{c.feedback}</p>{c.modelObservation&&<p>Model observation: {c.modelObservation.metric} · {c.modelObservation.observed??'Unavailable'} · submitted {c.modelObservation.prediction} · {c.modelObservation.predicateSatisfied?'predicate satisfied':'predicate not satisfied'}</p>}<span className="px-study-meta">{c.earned}/{c.possible} points</span></li>)}</ul>
+    <ul className="px-result-list">{attempt.criteria.map(c=><li key={c.questionId}><strong>{c.correct?'Correct':'Incorrect'}{c.critical?' · Essential':''}</strong>{questions&&<p>{questions.find(q=>q.id===c.questionId)?.prompt??c.questionId}</p>}<p>{c.feedback}</p>{c.modelObservation&&<p>Model observation: {c.modelObservation.metric} · {c.modelObservation.observed??'Unavailable'} · submitted {c.modelObservation.prediction} · {c.modelObservation.steps} actions · {c.modelObservation.predicateSatisfied?'predicate satisfied':'predicate not satisfied'}</p>}<span className="px-study-meta">{c.earned}/{c.possible} points</span></li>)}</ul>
   </div>;
 }
 export function ActivityForm({activity,kind,succeeded,eligible=true,busy,onSubmit,onScenarioStart,preview=false}:ActivityProps){

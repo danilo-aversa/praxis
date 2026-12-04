@@ -46,7 +46,12 @@ export class ExplorerService{
   return page(result,o,n);
  }
  private saved(row:Row):Saved{
-  const s=JSON.parse(row.payload) as Saved;insist(Array.isArray(s.history)&&s.history.length<=maxHistory&&Number.isInteger(s.cursor)&&s.cursor>=0&&s.cursor<=s.history.length,'Incompatible session history');return s;
+  try{
+   const a=obj(JSON.parse(row.payload),['ref','definition','config','history','cursor']),r=reference(a.ref),d=definition(a.definition),c=config(a.config);
+   insist(key(r)===row.ref_key&&digest(d)===row.digest&&c.type===d.config.type,'Session identity mismatch');
+   insist(Array.isArray(a.history)&&a.history.length<=maxHistory,'Session history limit');const history=Array.from(a.history,action),cursor=integer(a.cursor,0,history.length);
+   return {ref:r,definition:d,config:c,history,cursor};
+  }catch{throw Error('Incompatible Explorer session data; saved history retained.');}
  }
  private project(row:Row,verify=false):ExplorerSession{
   const s=this.saved(row),resolved=this.resolve(s.ref,verify),status=resolved?(resolved.digest===row.digest?'ready':'incompatible'):'unavailable';
@@ -88,7 +93,7 @@ export class ExplorerService{
   const complete=model.state.type==='stack-queue'?model.state.operations>0&&(sc.metric==='removed'?model.state.message==='removed':model.state.message==='inserted'||model.state.message==='removed'):model.state.done&&model.step>0;
   const sameConfig=JSON.stringify(s.config)===JSON.stringify(resolved.definition.config);
   const predicateSatisfied=sameConfig&&complete&&observed!==null&&satisfies(sc,observed);
-  const observation:ScenarioObservation={modelType:s.config.type,schemaVersion:1,blockId:r.blockId,scenarioId:sc.id,metric:sc.metric,observed,prediction:request.prediction,predicateSatisfied,sessionId:row.id,sessionVersion:row.version};
+  const observation:ScenarioObservation={modelType:s.config.type,schemaVersion:1,blockId:r.blockId,scenarioId:sc.id,metric:sc.metric,observed,prediction:request.prediction,predicateSatisfied,sessionId:row.id,sessionVersion:row.version,steps:model.step,definitionDigest:row.digest,traceDigest:sha256(JSON.stringify([s.config,s.history.slice(0,s.cursor)]))};
   return this.learning.submit({...lr,submissionId:request.submissionId,activityId:request.activityId,answers:{}},{request,observation,correct:predicateSatisfied&&request.prediction===observed});
  }
 }

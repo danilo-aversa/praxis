@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { ExplorerCommand, ExplorerRef, ExplorerScenarioSubmission, ExplorerSession, ModelAction, ModelConfig, ModelDefinition, ModelFrame, ModelMetric, SearchLane } from '../../shared/explorer.ts';
 import type { SubmissionResult, Task } from '../../shared/learning.ts';
@@ -15,7 +15,7 @@ const assumption:Record<ModelConfig['type'],string>={'search-comparison':'Both a
 const sequence=(values:readonly (string|number)[]):StateItem[]=>values.map((v,i)=>({id:String(i),label:String(v)}));
 function Lane({label,values,lane,binary=false}:{label:string;values:number[];lane:SearchLane;binary?:boolean}){
   const visited=new Set(lane.visited);
-  const items=sequence(values).map((item,i):StateItem=>({...item,state:lane.found===i?'found':lane.index===i?'current':visited.has(i)?'visited':binary&&(i<lane.low||i>lane.high)?'excluded':undefined}));
+  const items=sequence(values).map((item,i):StateItem=>({...item,state:lane.found===i?'found':lane.index===i?'current':visited.has(i)?'visited':binary&&(i<lane.low||i>lane.high)?'excluded':undefined,detail:binary&&!lane.done&&lane.found===i?'Match candidate; first match not established':undefined}));
   return <div className="px-model-section"><Sequence label={label} items={items} empty="Empty input"/><Observations items={[{label:'Comparisons',value:lane.comparisons},{label:'Result',value:lane.done?(lane.found===null?'Not found':'Index '+lane.found):'In progress'},...(binary?[{label:'Search interval',value:lane.low>lane.high?'Empty':lane.low+'–'+lane.high}]:[])]}/></div>;
 }
 function ModelStateView({config,frame}:{config:ModelConfig;frame:ModelFrame}){
@@ -35,27 +35,30 @@ function ModelStateView({config,frame}:{config:ModelConfig;frame:ModelFrame}){
 type WorkspaceProps={definition:ModelDefinition;config:ModelConfig;frame:ModelFrame;cursor:number;historyLength:number;maxHistory:number;busy:boolean;error?:string;preview?:boolean;onCommand:(command:ExplorerCommand)=>Promise<boolean>;scenario?:(locked:boolean)=>ReactNode};
 export function ModelWorkspace({definition,config,frame,cursor,historyLength,maxHistory,busy,error,preview=false,onCommand,scenario}:WorkspaceProps){
   const [insert,setInsert]=useState('0'),[inputError,setInputError]=useState('');
+  const [inputRevision,setInputRevision]=useState(0),inputSection=useRef<HTMLDivElement>(null);
+  useLayoutEffect(()=>{if(inputRevision)inputSection.current?.querySelector('summary')?.focus();},[inputRevision]);
   const append=cursor<maxHistory;
   const playback=usePlayback({step:()=>onCommand({kind:'step'}),canStep:frame.canStep&&append});
   const locked=busy||playback.playing;
   const command=(action:ExplorerCommand)=>{setInputError('');void onCommand(action);};
   const add=()=>{try{command({kind:'insert',value:integer(insert,'Inserted value')});}catch(e){setInputError(String(e));}};
   return <div className="px-model" ref={playback.target} aria-label="Interactive model">
-    <div className="px-model-readout"><h4>{definition.title}</h4>{definition.description&&<p>{definition.description}</p>}<p className="px-model-meta">{assumption[config.type]} This is a simplified deterministic model, not an actual runtime or benchmark.</p>{preview&&<Notice>Draft preview · no session, attempt or XP is recorded.</Notice>}</div>
-    <div className="px-model-section"><Disclosure label="Model inputs"><ConfigForm key={JSON.stringify(config)} value={config} busy={locked} onApply={c=>onCommand({kind:'configure',config:c})}/></Disclosure>
+    <div className="px-model-readout"><h4>{definition.title}</h4>{definition.description&&<p>{definition.description}</p>}<p className="px-model-meta">Simplified deterministic model · operation counts are not runtime timings.</p>{preview&&<Notice>Draft preview · no session, attempt or XP is recorded.</Notice>}</div>
+    <div className="px-model-section"><div ref={inputSection}><Disclosure key={inputRevision} label="Model inputs"><ConfigForm key={JSON.stringify(config)} value={config} busy={locked} onApply={async c=>{const ok=await onCommand({kind:'configure',config:c});if(ok)setInputRevision(v=>v+1);return ok;}}/></Disclosure></div>
       <Actions><Button disabled={locked||cursor===0} onClick={()=>command({kind:'back'})}>Back step</Button><Button disabled={locked||cursor>=historyLength} onClick={()=>command({kind:'forward'})}>Replay next</Button>{config.type!=='stack-queue'&&<><Button variant="primary" disabled={locked||!frame.canStep||!append} onClick={()=>command({kind:'step'})}>Step</Button>{playback.playing?<Button onClick={playback.pause}>Pause</Button>:<Button disabled={busy||!frame.canStep||!append} onClick={playback.play}>Run</Button>}<Select label="Playback speed" value={String(playback.speed)} options={[{value:'1200',label:'Slow'},{value:'600',label:'Normal'},{value:'200',label:'Fast'}]} disabled={busy} onChange={e=>playback.setSpeed(Number(e.currentTarget.value))}/></>}<Button disabled={locked} onClick={()=>command({kind:'reset'})}>Reset model</Button></Actions>
       {config.type==='stack-queue'&&<div className="px-model-controls"><TextField label="Insert value" type="number" step={1} min={-1000000} max={1000000} value={insert} disabled={locked} onChange={e=>setInsert(e.currentTarget.value)}/><Button variant="primary" disabled={locked||!frame.canInsert||!append} onClick={add}>{config.mode==='stack'?'Push':'Enqueue'}</Button><Button disabled={locked||!frame.canRemove||!append} onClick={()=>command({kind:'remove'})}>{config.mode==='stack'?'Pop':'Dequeue'}</Button></div>}
       {inputError&&<Notice kind="error">{inputError}</Notice>}{error&&<Notice kind="error">{error}</Notice>}
       <p className="px-model-meta">History position {cursor}/{historyLength} · limit {maxHistory} actions{cursor<historyLength?' · a new action replaces the later history':''}</p>
       {!append&&<Notice>History limit reached. Rewind or reset before adding actions.</Notice>}
     </div>
-    <div className="px-model-section"><h4>Current observation</h4><p role="status" aria-live={playback.playing?'off':'polite'}>{frame.explanation}</p><ModelStateView config={config} frame={frame}/><Disclosure label="Model metrics (not runtime timings)"><Observations items={frame.observations.map(o=>({label:metricLabels[o.metric],value:o.value+' '+o.unit}))}/></Disclosure></div>
+    <div className="px-model-section"><h4>Current observation</h4><p role="status" aria-live={playback.playing?'off':'polite'}>{frame.explanation}</p><ModelStateView config={config} frame={frame}/><Disclosure label="Model assumptions"><p>{assumption[config.type]}</p></Disclosure><Disclosure label="Model metrics (not runtime timings)"><Observations items={frame.observations.map(o=>({label:metricLabels[o.metric],value:o.value+' '+o.unit}))}/></Disclosure></div>
     {scenario&&<div className="px-model-section">{JSON.stringify(config)!==JSON.stringify(definition.config)&&<><Notice>Scenario assessment requires the original authored inputs. Restore them before submitting. Restoring resets the exploration history.</Notice><Actions><Button disabled={locked} onClick={()=>command({kind:'configure',config:definition.config})}>Restore authored inputs</Button></Actions></>}{scenario(locked)}</div>}
   </div>;
 }
 function ScenarioPanel({task,session,busy,onSubmit}:{task:Task;session:ExplorerSession;busy:boolean;onSubmit:(input:ExplorerScenarioSubmission)=>Promise<SubmissionResult|undefined>}){
   const [prediction,setPrediction]=useState(''),[error,setError]=useState(''),[pending,setPending]=useState(false),[result,setResult]=useState<SubmissionResult>();
   const request=useRef<{version:number;prediction:number;id:string}|undefined>(undefined);
+  const resultRef=useRef<HTMLDivElement>(null);
   const scenario=task.scenario!;
   const submit=async()=>{
     if(busy||pending)return;
@@ -64,14 +67,14 @@ function ScenarioPanel({task,session,busy,onSubmit}:{task:Task;session:ExplorerS
       const answer=integer(prediction,'Observed answer');
       if(!request.current||request.current.version!==session.version||request.current.prediction!==answer)request.current={version:session.version,prediction:answer,id:crypto.randomUUID()};
       const receipt=await onSubmit({sessionId:session.id,version:session.version,submissionId:request.current.id,activityId:task.id,prediction:answer});
-      if(receipt)setResult(receipt);
+      if(receipt){setResult(receipt);requestAnimationFrame(()=>resultRef.current?.focus());}
     }catch(e){setError(String(e));}finally{setPending(false);}
   };
   const criterion=result?.attempt.criteria.find(c=>c.modelObservation);
   const observed=criterion?.modelObservation;
   return <section className="px-model-form" aria-label="Explorer scenario"><h4>{task.title}</h4><p>{task.instructions}</p><p>Required observation: {metricLabels[scenario.metric]} {scenario.operator==='eq'?'=':scenario.operator==='lte'?'≤':'≥'} {scenario.value}.</p><p className="px-model-meta">Explicit observation/theory task · local, unverified assistance. Exploring, resetting and replaying alone never grant XP.</p>
-    <TextField label="Observed answer" type="number" step={1} value={prediction} disabled={busy||pending} onChange={e=>setPrediction(e.currentTarget.value)}/><Actions><Button variant="primary" busy={pending} disabled={busy||pending||!prediction.trim()} onClick={()=>void submit()}>Submit scenario</Button></Actions>{error&&<Notice kind="error">{error}</Notice>}
-    {result&&<div className="px-model-form" aria-label="Scenario result"><Notice kind={result.attempt.passed?'success':'error'}>{result.attempt.passed?'Scenario passed':'Scenario not passed'} · {result.attempt.percent}%</Notice>{observed&&<Observations items={[{label:metricLabels[observed.metric],value:observed.observed??'Unavailable'},{label:'Submitted answer',value:observed.prediction},{label:'Predicate',value:observed.predicateSatisfied?'Satisfied':'Not satisfied'},{label:'Submitted session version',value:observed.sessionVersion}]}/>} {criterion&&<p>{criterion.feedback}</p>}<p className="px-model-meta">Recorded evidence: {result.evidence.length} · theory / observation, not practical code mastery.</p>{result.progression&&<ReceiptSummary receipt={result.progression} replayed={result.replayed}/>}</div>}
+    <TextField label="Observed answer" type="number" step={1} min={-1000000} max={1000000} value={prediction} disabled={busy||pending} onChange={e=>setPrediction(e.currentTarget.value)}/><Actions><Button variant="primary" busy={pending} disabled={busy||pending||!prediction.trim()} onClick={()=>void submit()}>Submit scenario</Button></Actions>{error&&<Notice kind="error">{error}</Notice>}
+    {result&&<div className="px-model-form px-model-anchor" aria-label="Scenario result" ref={resultRef} tabIndex={-1}><Notice kind={result.attempt.passed?'success':'error'}>{result.attempt.passed?'Scenario passed':'Scenario not passed'} · {result.attempt.percent}%</Notice>{observed&&<Observations items={[{label:metricLabels[observed.metric],value:observed.observed??'Unavailable'},{label:'Submitted answer',value:observed.prediction},{label:'Predicate',value:observed.predicateSatisfied?'Satisfied':'Not satisfied'},{label:'Submitted session version',value:observed.sessionVersion},{label:'Recorded model actions',value:observed.steps}]}/>} {criterion&&<p>{criterion.feedback}</p>}<p className="px-model-meta">Recorded evidence: {result.evidence.length} · theory / observation, not practical code mastery.</p>{result.progression&&<ReceiptSummary receipt={result.progression} replayed={result.replayed}/>}</div>}
   </section>;
 }
 export function DurableModel({modelRef,task,onScenario,disabled=false}:{modelRef:ExplorerRef;task?:Task;onScenario?:(input:ExplorerScenarioSubmission)=>Promise<SubmissionResult|undefined>;disabled?:boolean}){
