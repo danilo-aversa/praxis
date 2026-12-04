@@ -138,3 +138,33 @@ it('keeps bounded page and exact alias performance on a synthetic 500-concept li
   expect(f.kb.listConcepts(0,20).nextOffset).toBe(20);expect(f.search.search({query:'Algorithm',limit:20}).nextOffset).toBe(20);
   console.log('PRAXIS_CONTENT_INDEX_PROFILE '+JSON.stringify({platform:process.platform,concepts:500,seedMs,rebuildMs,exactP95Ms:times.sort((a,b)=>a-b)[18],samples:20}));
 },30000);
+
+it('reuses scope-local index writers without leaking partial rows or stale results on rollback',async()=>{
+  const f=setup(),d=make(f.author),c=(await f.author.commitDraft(token(d))).course,scope='course:'+c.id;
+  expect(f.search.refresh(scope)).toBeNull();
+  const snapshot=()=>({
+    docs:f.db.prepare('SELECT scope,locator FROM content_search_docs WHERE scope=? ORDER BY locator').all(scope),
+    fts:f.db.prepare('SELECT locator,title,language,identifiers,body FROM content_fts WHERE scope=? ORDER BY locator').all(scope),
+    exact:f.db.prepare('SELECT term,locator,scope FROM content_exact WHERE scope=? ORDER BY term,locator').all(scope)
+  });
+  const expected=snapshot();expect(expected.docs.length).toBeGreaterThan(5);
+  f.db.prepare('INSERT INTO content_index_pending(scope) VALUES(?) ON CONFLICT(scope) DO UPDATE SET error=NULL').run(scope);
+  // Interrupt after earlier writes in the same scope. The previous index must
+  // be restored atomically and dirty rows remain hidden until a successful rebuild.
+  f.db.exec(`CREATE TRIGGER reject_scope_writer BEFORE INSERT ON content_search_docs
+    WHEN json_extract(NEW.locator,'$.blockId')='code'
+    BEGIN SELECT RAISE(ABORT,'Injected index scope rollback'); END;`);
+  expect(f.search.refresh(scope)).toContain('Injected index scope rollback');
+  expect(snapshot()).toEqual(expected);
+  expect(f.db.prepare('SELECT error FROM content_index_pending WHERE scope=?').get(scope)?.error).toContain('Injected index scope rollback');
+  expect(f.search.search({query:c.title}).items.filter(x=>x.locator.kind!=='concept'&&x.locator.courseId===c.id)).toEqual([]);
+  f.db.exec('DROP TRIGGER reject_scope_writer');
+  f.db.prepare('UPDATE content_index_pending SET error=NULL WHERE scope=?').run(scope);
+  expect(f.search.refresh(scope)).toBeNull();expect(snapshot()).toEqual(expected);
+  expect(f.db.prepare('SELECT 1 FROM content_index_pending WHERE scope=?').get(scope)).toBeUndefined();
+  // A separate scope must bind its own identifiers and retain correct aliases.
+  const concept=f.kb.saveConcept(ci('Independent index writer',['Unique index alias']));
+  expect(f.search.search({query:'Unique index alias'}).items[0]).toMatchObject({exact:true,locator:{kind:'concept',conceptId:concept.id}});
+  expect(snapshot()).toEqual(expected);
+  expect(f.db.prepare('PRAGMA integrity_check').get()?.integrity_check).toBe('ok');
+},15000);
