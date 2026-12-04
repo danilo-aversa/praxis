@@ -1,3 +1,4 @@
+import { explorerMethods,explorerChannel } from '../shared/explorer.ts';
 import { progressionMethods,progressionChannel } from '../shared/progression.ts';
 import { app, BrowserWindow, dialog, ipcMain } from 'electron';
 import { existsSync,mkdirSync } from 'node:fs';
@@ -94,6 +95,10 @@ async function start(){
   ipcMain.handle(channels.cancelOperation,event=>{check(event);return client?.cancel()??false;});
   ipcMain.handle(channels.choose,async event=>{check(event);const result=await dialog.showOpenDialog(window,{properties:['openDirectory','createDirectory']});return result.canceled?null:result.filePaths[0]??null;});
   ipcMain.handle(channels.configure,async(event,input:unknown)=>{check(event);return operations.enqueue(async()=>{await ready;if(recoveryError)throw new Error('Resolve the storage recovery error before configuring.');config=initializeConfig(file,input);restartRequired=true;return getStatus();});});
+  const explorerReads=new Set(['listModelTemplates','listExplorerModels','previewExplorer','getExplorerSession']);
+  for(const method of explorerMethods)ipcMain.handle(explorerChannel(method),(event,...args:unknown[])=>{
+    check(event);return foreground(explorerReads.has(method)?'explorer-read':'explorer-write',[method,...args]);
+  });
   ipcMain.handle(channels.inspect,async event=>{check(event);return foreground<StorageInspection>('inspect');});
   ipcMain.handle(channels.preview,async event=>{check(event);return foreground<CleanupPreview>('preview');});
   ipcMain.handle(channels.clean,async event=>{check(event);return foreground<CleanupResult>('clean');});
