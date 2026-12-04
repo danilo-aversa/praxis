@@ -36,6 +36,7 @@ export class LearningService{
     insist(row,'Course revision not installed');return row;
   }
   private manifest(r:Revision):Manifest{return JSON.parse(r.manifest) as Manifest;}
+  archiveSignature(r:Revision){const st=regular(this.path(r.file_id));return JSON.stringify([r.file_id,st.dev,st.ino,st.size,st.mtimeMs,st.ctimeMs]);}
   available(r:Revision){try{regular(this.path(r.file_id));return true;}catch{return false;}}
   verifiedArchive(course:unknown,revision:unknown,check:()=>void=()=>{}){const r=this.revision(course,revision);const path=this.path(r.file_id);regular(path);insist(digestFile(path,check)===r.digest,'Course archive digest mismatch');const zip=new CourseZip(path);try{const m=validatePackage(zip,check);insist(m.id===r.course_id&&m.revisionId===r.revision_id,'Revision identity mismatch');}finally{zip.close();}return {path,digest:r.digest};}
   private fileDigest(r:Revision){const path=this.path(r.file_id);const stat=regular(path);insist(stat.size<=zipLimits.archive,'Managed archive exceeds size limit');return digestFile(path);}
@@ -201,7 +202,7 @@ export class LearningService{
         const digest=sha256(bytes);const zip=new CourseZip(staged);
         let m:Manifest,progressDefinitions:Record<string,unknown>={};const models:{lessonId:string;blockId:string;definition:ModelDefinition}[]=[];
         try{
-          m=validatePackage(zip,check,l=>{progressDefinitions[l.id]={tasks:l.tasks.map(t=>({id:t.id,kind:t.kind})),finalAssessment:{id:l.finalAssessment.id}};for(const b of l.blocks)if(b.type==='explorer')models.push({lessonId:l.id,blockId:b.id,definition:b.definition});});
+          m=validatePackage(zip,check,l=>{progressDefinitions[l.id]={tasks:l.tasks.map(t=>({id:t.id,kind:t.kind})),finalAssessment:{id:l.finalAssessment.id}};for(const b of l.blocks)if(b.type==='explorer'){insist(models.length<128,'Too many Explorer blocks in course');models.push({lessonId:l.id,blockId:b.id,definition:b.definition});}});
         }finally{zip.close();}
         const existing=this.db.prepare('SELECT * FROM learning_revisions WHERE course_id=? AND revision_id=?').get(m.id,m.revisionId) as Revision|undefined;
         if(existing){

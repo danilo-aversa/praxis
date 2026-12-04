@@ -105,10 +105,10 @@ export class AuthoringService{
   private prepare(r:DraftRow,check:()=>void){
     this.requireBase(r);
     const outline=JSON.parse(r.outline) as CourseOutline,latest=this.latest(r.course_id),version=latest?Number(latest.version)+1:1;
-    const revisionId='r'+version+'-'+r.hash.slice(0,16),entries:{name:string;bytes:Buffer}[]=[];let total=0,modelContent=false;
+    const revisionId='r'+version+'-'+r.hash.slice(0,16),entries:{name:string;bytes:Buffer}[]=[];let total=0,modelContent=false,modelCount=0;
     const modules=outline.modules.map(m=>({id:m.id,title:m.title,lessons:m.lessons.map(l=>{
       check();const doc=lesson(this.getDraftLesson(r.id,l.id)),bytes=Buffer.from(JSON.stringify(doc)),path='lessons/'+l.id+'.json';
-      modelContent ||= hasExplorer(doc);insist(doc.title===l.title,'Outline/lesson title mismatch');total+=bytes.length;insist(total<=zipLimits.expanded&&bytes.length<=zipLimits.entry,'Draft exceeds package size');
+      modelContent ||= hasExplorer(doc);modelCount+=doc.blocks.filter(b=>b.type==='explorer').length;insist(modelCount<=128,'Too many Explorer blocks in course');insist(doc.title===l.title,'Outline/lesson title mismatch');total+=bytes.length;insist(total<=zipLimits.expanded&&bytes.length<=zipLimits.entry,'Draft exceeds package size');
       entries.push({name:path,bytes});return {...l,path,sha256:sha256(bytes)};
     })}));
     const m=manifest({...outline,modules,schemaVersion:modelContent?2:1,id:r.course_id,revisionId,version,parentRevisionId:r.base_revision});

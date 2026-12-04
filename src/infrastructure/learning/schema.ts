@@ -76,6 +76,7 @@ export function lesson(v:unknown,draft=false):AuthoredLesson{
       default:throw Error('Unsupported mandatory block type');
     }
   }));
+  insist(blocks.filter(b=>b.type==='explorer').length<=16,'Too many Explorer blocks in lesson');
   const tasks=unique(items(o.tasks,1,64,x=>activity(x,true) as AuthoredTask));
   insist(draft||tasks.some(t=>t.kind==='core'),'Missing Core Task');
   const finalAssessment=activity(o.finalAssessment,false);

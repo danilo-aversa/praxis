@@ -130,7 +130,7 @@ function StudyDocument({lesson,course,operation,run,failure,onLesson,onBack,onKn
   });
   const changeLesson=async(id:string)=>{if(id===lesson.lessonId)return;if(await flush())onLesson({...ref,lessonId:id},course);};
   const core=lesson.tasks.filter(t=>t.kind==='core'),advanced=lesson.tasks.filter(t=>t.kind==='advanced');
-  const allOutline=blocks.map((b,i)=>({value:b.id,label:(i+1)+'. '+(b.type==='heading'?b.text:b.type==='code'?'Code · '+b.language:b.type==='diagram'?'Diagram · '+b.description:b.type==='quiz'?'Self-check · '+b.question.prompt:b.text).slice(0,120)}));
+  const allOutline=blocks.map((b,i)=>({value:b.id,label:(i+1)+'. '+(b.type==='heading'?b.text:b.type==='code'?'Code · '+b.language:b.type==='diagram'?'Diagram · '+b.description:b.type==='quiz'?'Self-check · '+b.question.prompt:b.type==='explorer'?'Explorer · '+b.definition.title:b.text).slice(0,120)}));
   const selected=allOutline.some(o=>o.value===outline)?outline:allOutline[0]?.value??'';
   return <><PageHeading title={lesson.title} eyebrow={course.title} motif="dots" focused/><Content focused stationary>
     <Actions><Button disabled={busy} onClick={()=>void (async()=>{if(await flush())onBack();})()}>{backLabel??'Back to library'}</Button><Button disabled={busy||lessonIndex<=0} onClick={()=>void changeLesson(ordered[lessonIndex-1].id)}>Previous lesson</Button><Button disabled={busy||lessonIndex<0||lessonIndex>=ordered.length-1} onClick={()=>void changeLesson(ordered[lessonIndex+1].id)}>Next lesson</Button><Button variant="quiet" aria-pressed={focusMode} onClick={()=>setFocusMode(v=>!v)}>{focusMode?'Show study controls':'Focus reading'}</Button><Button variant="quiet" disabled={busy} onClick={onKnowledge}>Consult knowledge</Button></Actions>

@@ -17,6 +17,7 @@ function reference(v:unknown):ExplorerRef{
 const key=(r:ExplorerRef)=>JSON.stringify(r);
 const digest=(d:ModelDefinition)=>sha256(JSON.stringify(d));
 export class ExplorerService{
+ private validated?:{key:string;signature:string;digest:string};
  constructor(private readonly db:DatabaseSync,private readonly learning:LearningService,private readonly clock:()=>number=Date.now){}
  listModelTemplates(){return templates;}
  previewExplorer(d:unknown,a?:unknown){return preview(d,a);}
@@ -26,9 +27,9 @@ export class ExplorerService{
   if(r.kind==='template'){const t=templates.find(t=>t.type===r.modelType);return t?{definition:t.defaultDefinition,digest:digest(t.defaultDefinition)}:null;}
   const entry=this.catalog(r);if(!entry)return null;
   try{
-   const revision=this.learning.revision(r.courseId,r.revisionId);if(!this.learning.available(revision))return null;
+   const revision=this.learning.revision(r.courseId,r.revisionId),signature=this.learning.archiveSignature(revision);
    const d=definition(JSON.parse(entry.definition));insist(digest(d)===entry.digest,'Model catalog integrity mismatch');
-   if(verify){const b=this.learning.authored(revision,r.lessonId).blocks.find(b=>b.id===r.blockId);insist(b?.type==='explorer'&&digest(b.definition)===entry.digest,'Model definition no longer matches source');}
+   if(verify||this.validated?.key!==key(r)||this.validated.signature!==signature||this.validated.digest!==entry.digest){const b=this.learning.authored(revision,r.lessonId).blocks.find(b=>b.id===r.blockId);insist(b?.type==='explorer'&&digest(b.definition)===entry.digest&&signature===this.learning.archiveSignature(revision),'Model definition no longer matches source');this.validated={key:key(r),signature,digest:entry.digest};}
    return {definition:d,digest:entry.digest};
   }catch{return null;}
  }
@@ -40,12 +41,12 @@ export class ExplorerService{
   if(result.length<n+1){
    const rows=this.db.prepare(`SELECT e.*,r.manifest FROM explorer_catalog e JOIN learning_courses c ON c.id=e.course_id AND c.active_revision=e.revision_id JOIN learning_revisions r ON r.course_id=e.course_id AND r.revision_id=e.revision_id WHERE instr(e.search_text,?)>0 OR ?='' ORDER BY e.title,e.course_id,e.lesson_id,e.block_id LIMIT ? OFFSET ?`).all(q,q,n+1-result.length,Math.max(0,o-local.length));
    for(const row of rows){const r:ExplorerRef={kind:'lesson',courseId:String(row.course_id),revisionId:String(row.revision_id),lessonId:String(row.lesson_id),blockId:String(row.block_id)},d=definition(JSON.parse(String(row.definition))),m=JSON.parse(String(row.manifest));
-    result.push({ref:r,title:d.title,description:d.description,modelType:d.config.type,available:!!this.resolve(r),origin:'course',author:m.author,license:m.license});}
+    result.push({ref:r,title:d.title,description:d.description,modelType:d.config.type,available:this.learning.available(this.learning.revision(r.courseId,r.revisionId)),origin:'course',author:m.author,license:m.license});}
   }
   return page(result,o,n);
  }
  private saved(row:Row):Saved{
-  const s=JSON.parse(row.payload) as Saved;insist(s.history.length<=maxHistory&&Number.isInteger(s.cursor)&&s.cursor>=0&&s.cursor<=s.history.length,'Incompatible session history');return s;
+  const s=JSON.parse(row.payload) as Saved;insist(Array.isArray(s.history)&&s.history.length<=maxHistory&&Number.isInteger(s.cursor)&&s.cursor>=0&&s.cursor<=s.history.length,'Incompatible session history');return s;
  }
  private project(row:Row,verify=false):ExplorerSession{
   const s=this.saved(row),resolved=this.resolve(s.ref,verify),status=resolved?(resolved.digest===row.digest?'ready':'incompatible'):'unavailable';
@@ -84,7 +85,7 @@ export class ExplorerService{
   const lr={courseId:r.courseId,revisionId:r.revisionId,lessonId:r.lessonId},lesson=this.learning.authored(this.learning.revision(r.courseId,r.revisionId),r.lessonId),task=lesson.tasks.find(t=>t.id===request.activityId),sc=task?.scenario;
   insist(sc&&sc.blockId===r.blockId,'Scenario task does not reference this model');
   const model=frame(s.config,s.history.slice(0,s.cursor)),observed=model.observations.find(o=>o.metric===sc.metric)?.value??null;
-  const complete=model.state.type==='stack-queue'?model.state.operations>0:model.state.done&&model.step>0;
+  const complete=model.state.type==='stack-queue'?model.state.operations>0&&(sc.metric==='removed'?model.state.message==='removed':model.state.message==='inserted'||model.state.message==='removed'):model.state.done&&model.step>0;
   const sameConfig=JSON.stringify(s.config)===JSON.stringify(resolved.definition.config);
   const predicateSatisfied=sameConfig&&complete&&observed!==null&&satisfies(sc,observed);
   const observation:ScenarioObservation={modelType:s.config.type,schemaVersion:1,blockId:r.blockId,scenarioId:sc.id,metric:sc.metric,observed,prediction:request.prediction,predicateSatisfied,sessionId:row.id,sessionVersion:row.version};
