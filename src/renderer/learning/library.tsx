@@ -10,7 +10,7 @@ import type { LearningRun, LearningOperation } from './operations.ts';
 import './learning.css';
 
 const importMessages:Record<ImportResult['status'],string>={imported:'Course imported.',duplicate:'This course revision is already installed.',conflict:'Course conflicts with an installed revision.',rejected:'Course could not be imported.',cancelled:'Import cancelled.','update-available':'A new revision is installed and available to activate.'};
-export default function LibraryView({run,operation,failure,onLesson,cancelImport,onEditor,onOpen,initialCourse}:{run:LearningRun;onEditor:(target:EditorTarget)=>void;onOpen:(r:SearchLocator)=>void;initialCourse?:{courseId:string;revisionId:string};operation:LearningOperation|null;failure?:string;cancelImport?:ReactNode;onLesson:(ref:LessonRef,course:CourseDetails)=>void}){
+export default function LibraryView({run,operation,failure,onLesson,cancelImport,onEditor,onOpen,initialCourse,onReturn,onPaths}:{run:LearningRun;onEditor:(target:EditorTarget)=>void;onOpen:(r:SearchLocator)=>void;initialCourse?:{courseId:string;revisionId:string};onReturn?:()=>void;onPaths:()=>void;operation:LearningOperation|null;failure?:string;cancelImport?:ReactNode;onLesson:(ref:LessonRef,course:CourseDetails)=>void}){
   const [items,setItems]=useState<CourseSummary[]>();
   const [next,setNext]=useState<number|null>(null);
   const [capabilities,setCapabilities]=useState<CourseCapabilities>();
@@ -40,7 +40,7 @@ export default function LibraryView({run,operation,failure,onLesson,cancelImport
     const updated=await window.praxis.activateRevision(detail.id,revision);setDetail(updated);setRevision(updated.revisionId);await refresh();
   });};
   if(detail)return <><PageHeading title={detail.title} description={detail.summary} motif="grid"/><Content stationary>
-    <Actions><Button onClick={back} disabled={busy}>Back to library</Button></Actions>
+    <Actions><Button onClick={back} disabled={busy}>Back to library</Button>{onReturn&&<Button disabled={busy} onClick={onReturn}>Return to profile</Button>}</Actions>
     {failure&&<Notice kind="error">{failure}</Notice>}
     <Panel title="Authoring & export"><Actions>{!capabilities?<Button disabled={busy} onClick={()=>void run('content-read',async()=>setCapabilities(await window.praxis.getCourseCapabilities(detail.id)))}>Course actions</Button>:<>{capabilities.editable&&detail.revisionId===capabilities.latestRevisionId&&<Button disabled={busy} onClick={()=>onEditor({courseId:detail.id,revisionId:detail.revisionId})}>Edit course</Button>}{capabilities.forkable&&<Button disabled={busy} onClick={()=>setFork(true)}>Fork course</Button>}{capabilities.exportable&&<Button disabled={busy} onClick={()=>void run('content-export',async()=>{const r=await window.praxis.exportCourse(detail.id,detail.revisionId);setExportMessage(r.status==='exported'?'Exported: '+(r.path??'Selected file'):'Export cancelled.');})}>Export course</Button>}</>}</Actions>{capabilities&&<p>{capabilities.origin==='personal'?'Personal course':'Imported · read-only'}{detail.revisionId!==capabilities.latestRevisionId?' · Earlier revision':''}</p>}{exportMessage&&<Notice>{exportMessage}</Notice>}<ConfirmDialog open={fork} title="Fork this course?" confirmLabel="Fork course" onDismiss={()=>setFork(false)} onConfirm={()=>{setFork(false);onEditor({courseId:detail.id,revisionId:detail.revisionId,fork:true});}}>Create a separate editable course where its license permits adaptation. Existing course and learning history are preserved.</ConfirmDialog></Panel>
     <Panel title="Course overview"><p>{detail.author} · {detail.language} · {detail.license} · Version {detail.version}</p>
@@ -53,7 +53,7 @@ export default function LibraryView({run,operation,failure,onLesson,cancelImport
     <ConfirmDialog open={activate} title="Activate course revision?" confirmLabel="Activate revision" onDismiss={()=>setActivate(false)} onConfirm={activateRevision}>Progress and attempts remain associated with their original revision. The selected revision has its own study state.</ConfirmDialog>
   </Content></>;
   return <><PageHeading title="Library" motif="grid"/><Content stationary>
-    <Actions><Button variant="primary" busy={operation==='learning-import'} disabled={busy&&operation!=='learning-import'} onClick={importCourse}>Import course</Button>{cancelImport}</Actions>
+    <Actions><Button variant="primary" busy={operation==='learning-import'} disabled={busy&&operation!=='learning-import'} onClick={importCourse}>Import course</Button>{cancelImport}<Button disabled={busy} onClick={onPaths}>Learning paths</Button>{onReturn&&<Button disabled={busy} onClick={onReturn}>Return to profile</Button>}</Actions>
     {failure&&<Notice kind="error">{failure}</Notice>}
     <DraftList run={run} operation={operation} failure={failure} onOpen={onEditor}/>
     <Disclosure label="Collections & favorites" defer><CollectionBrowser run={run} operation={operation} onOpen={onOpen}/></Disclosure>
