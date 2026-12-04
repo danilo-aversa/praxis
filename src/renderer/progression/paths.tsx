@@ -34,7 +34,7 @@ function PathEditor({editor,run,operation,onSaved,onCancel,registerFlush}:{edito
   const replaceStep=(id:string,update:Partial<PathStep>)=>setInput(p=>({...p,steps:p.steps.map(s=>s.id===id?{...s,...update}:s)}));
   const move=(index:number,delta:number)=>setInput(p=>{const steps=[...p.steps],other=index+delta;if(other<0||other>=steps.length)return p;[steps[index],steps[other]]=[steps[other],steps[index]];return {...p,steps};});
   const remove=(id:string)=>setInput(p=>({...p,steps:p.steps.filter(s=>s.id!==id).map(s=>({...s,prerequisites:s.prerequisites.filter(v=>v!==id)}))}));
-  const add=(resource:PathResource,label:string)=>{if(input.steps.length>=64){setGuardMessage('A learning path supports up to 64 resources.');return;}const id=crypto.randomUUID();setLabels(p=>({...p,[id]:label}));setInput(p=>({...p,steps:[...p.steps,{id,resource,optional:false,prerequisites:[]}]}));};
+  const add=(resource:PathResource,label:string)=>{if(input.steps.length>=64){setGuardMessage('A learning path supports up to 64 resources.');return;}const id='step-'+crypto.randomUUID();setLabels(p=>({...p,[id]:label}));setInput(p=>({...p,steps:[...p.steps,{id,resource,optional:false,prerequisites:[]}]}));};
   const save=()=>void run('progression-write',async()=>{
     const path=await window.praxis.saveLearningPath({title:input.title.trim(),goal:input.goal.trim(),steps:input.steps},editor.original?{id:editor.original.id,version:editor.original.version}:undefined);
     dirty.current=false;onSaved(path);

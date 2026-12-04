@@ -2,7 +2,7 @@ import type { Level, ProgressReceipt, XPGrant, PathResource } from '../../shared
 import type { SearchLocator } from '../../shared/content.ts';
 import { Actions, Button, Notice, ProgressMeter } from '../ui/index.tsx';
 export const number=(n:number)=>new Intl.NumberFormat('en-US').format(n);
-export const utcDate=(value:string)=>{const d=new Date(value);return Number.isNaN(d.getTime())?value:d.toISOString().slice(0,10)+' UTC';};
+export const utcDate=(value:string)=>{const d=new Date(value);return Number.isNaN(d.getTime())?value:d.toISOString().slice(0,16).replace('T',' ')+' UTC';};
 export const rewardLabel:Record<XPGrant['kind'],string>={core:'Core Task',advanced:'Advanced Task',final:'Final Assessment',full:'Full Completion',review:'Due review'};
 export const resourceLocator=(r:PathResource):SearchLocator=>r.kind==='lesson'?{...r,blockId:null}:r;
 export const lessonLocator=(ref:{courseId:string;revisionId:string;lessonId:string}):SearchLocator=>({kind:'lesson',courseId:ref.courseId,revisionId:ref.revisionId,lessonId:ref.lessonId,blockId:null});
