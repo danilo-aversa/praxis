@@ -81,8 +81,9 @@ try{
      for(const q of [...lesson.tasks.flatMap(a=>a.questions),...lesson.finalAssessment.questions,...lesson.blocks.filter(b=>b.type==='quiz').map(b=>b.question)])q.objectiveId='rekeyed';
      lesson.objectives.push({id:'extra',text:'Independent additional objective for regrouped credit.'});
      lesson.tasks[0].questions.push({...structuredClone(lesson.tasks[0].questions[0]),id:'extra-q',objectiveId:'extra',prompt:'Which additional condition is satisfied?'});
+     lesson.finalAssessment.questions.push({...structuredClone(lesson.finalAssessment.questions[0]),id:'extra-final-q',objectiveId:'extra',prompt:'Which final condition verifies the additional objective?'});
    }});
-   assert.equal((await s.importBytes('regrouped',rekeyed.archive)).status,'imported');
+   const imported=await s.importBytes('regrouped',rekeyed.archive);assert.equal(imported.status,'imported',JSON.stringify(imported.diagnostics));
    const result=await submit(reference(rekeyed),rekeyed.lessons[0].tasks[0]);assert.equal(result.attempt.passed,true);assert.equal(result.progression.grants.length,0);
    assert.deepEqual((await xp(200)).grants,before.grants);
  });
