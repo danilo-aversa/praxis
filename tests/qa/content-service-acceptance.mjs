@@ -23,7 +23,7 @@ try{
    await submit(call,prior,old.lessons[0].tasks[0]);const attempts=await allAttempts(s.page,prior);
    const p=join(s.state.paths.database,'praxis.sqlite');await s.close();let version;
    const db=new DatabaseSync(p);try{
-     version=db.prepare('PRAGMA user_version').get().user_version;assert.ok([4,5].includes(version));if(version===5)dropProgressionSchema(db);
+     version=db.prepare('PRAGMA user_version').get().user_version;assert.ok([4,5,6].includes(version));if(version>=5)dropProgressionSchema(db);
      db.exec('DROP TABLE content_draft_lessons; DROP TABLE content_drafts; DROP TABLE content_compatible; DROP TABLE content_search_docs; DROP TABLE content_owned; DROP TABLE kb_memberships; DROP TABLE kb_topics; DROP TABLE kb_concepts; DROP TABLE kb_relations; DROP TABLE kb_links; DROP TABLE content_memberships; DROP TABLE content_collections; DROP TABLE content_fts; DROP TABLE content_exact; DROP TABLE content_index_pending; PRAGMA user_version=3;');
    }finally{db.close();}
    await s.restart();assert.deepEqual(await allAttempts(s.page,prior),attempts);assert.equal((await call('getLesson',prior)).progress.coreSucceeded.length,1);

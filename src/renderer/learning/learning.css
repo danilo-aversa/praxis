@@ -43,3 +43,6 @@
 
 /* Keep study controls spatially stable while the view enters. */
 .px-content--stationary{animation:none}
+
+/* Expanded Explorer keeps the same mounted block/session and removes unrelated reading content. */
+.px-study-block[hidden],.px-study-stack[hidden]{display:none}

@@ -10,7 +10,7 @@
 
 /* Motion is feedback, not a prerequisite for interaction. No layout-affecting transition. */
 .px-activity::before{content:"";position:absolute;z-index:1;inset-block-start:0;inset-inline-start:0;width:3px;height:var(--activity-step);background:var(--accent);pointer-events:none;transform:translateY(0);transition:transform var(--motion-layout) var(--ease-out)}
-.px-activity[data-area=library]::before{transform:translateY(var(--activity-step))}.px-activity[data-area=knowledge]::before{transform:translateY(calc(2 * var(--activity-step)))}.px-activity[data-area=search]::before{transform:translateY(calc(3 * var(--activity-step)))}.px-activity[data-area=profile]::before{transform:translateY(calc(4 * var(--activity-step)))}.px-activity[data-area=settings]::before{transform:translateY(calc(5 * var(--activity-step)))}
+.px-activity[data-area=library]::before{transform:translateY(var(--activity-step))}.px-activity[data-area=knowledge]::before{transform:translateY(calc(2 * var(--activity-step)))}.px-activity[data-area=search]::before{transform:translateY(calc(3 * var(--activity-step)))}.px-activity[data-area=explorer]::before{transform:translateY(calc(4 * var(--activity-step)))}.px-activity[data-area=profile]::before{transform:translateY(calc(5 * var(--activity-step)))}.px-activity[data-area=settings]::before{transform:translateY(calc(6 * var(--activity-step)))}
 .px-activity .px-button:active:not(:disabled):not([aria-disabled=true]){transform:none}
 .px-busy-slot{width:16px;height:16px;flex:0 0 16px;display:grid;place-items:center}
 .px-disclosure[open]>.px-disclosure-body{animation:px-disclose var(--motion-control) var(--ease-out) both}
@@ -72,6 +72,6 @@ html{scrollbar-gutter:stable}
 .px-progress-meter{display:grid;min-inline-size:0;gap:var(--space-2);max-inline-size:100%}.px-progress-meter label{color:var(--muted);font-size:var(--text-small);overflow-wrap:anywhere}.px-progress-meter progress{appearance:none;display:block;width:100%;height:var(--space-2);border:0;border-radius:var(--radius-control);background:var(--tint);accent-color:var(--accent);overflow:hidden}.px-progress-meter progress::-webkit-progress-bar{background:var(--tint)}.px-progress-meter progress::-webkit-progress-value{background:var(--accent)}
 
 /* At native 200% zoom the supported 480px window is only 240 CSS px tall.
-   Keep all six destinations in the sticky rail without changing content width,
+   Keep all seven destinations in the sticky rail without changing content width,
    keyboard order, or the document's scrolling model. */
-@media(max-height:360px){.px-activity{--activity-step:calc((100dvh - var(--header-size)) / 6)}.px-activity .px-button{min-block-size:0;padding:0;min-inline-size:0}.px-activity svg{width:20px;height:20px}}
+@media(max-height:413px){.px-activity{--activity-step:calc((100dvh - var(--header-size)) / 7)}.px-activity .px-button{min-block-size:0;padding:0;min-inline-size:0}.px-activity svg{width:20px;height:20px}}
