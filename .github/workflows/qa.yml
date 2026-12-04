@@ -123,8 +123,8 @@ jobs:
       run:
         shell: bash
     env:
-      QA_PACKAGE_RUN_ID: 47223449180
-      QA_PACKAGE_SHA: d279305e86d0793abd971e7272d0dff86d7c35e4d0a15cd57594d0412e6840ed
+      QA_PACKAGE_RUN_ID: 47309362719
+      QA_PACKAGE_SHA: 02f5e494b0ff662797bc5372b9d41d6765b7701213974fd50549b980c749e622
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
@@ -148,7 +148,7 @@ jobs:
         with:
           name: praxis-${{ matrix.os }}-x64
           path: qa-package
-          run-id: 47223449180
+          run-id: 47309362719
           github-token: ${{ github.token }}
       - name: Independent packaged acceptance
         run: |
