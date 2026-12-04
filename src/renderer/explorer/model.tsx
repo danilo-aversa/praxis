@@ -50,7 +50,7 @@ export function ModelWorkspace({definition,config,frame,cursor,historyLength,max
       {!append&&<Notice>History limit reached. Rewind or reset before adding actions.</Notice>}
     </div>
     <div className="px-model-section"><h4>Current observation</h4><p role="status" aria-live={playback.playing?'off':'polite'}>{frame.explanation}</p><ModelStateView config={config} frame={frame}/><Disclosure label="Model metrics (not runtime timings)"><Observations items={frame.observations.map(o=>({label:metricLabels[o.metric],value:o.value+' '+o.unit}))}/></Disclosure></div>
-    {scenario&&<div className="px-model-section">{scenario(locked)}</div>}
+    {scenario&&<div className="px-model-section">{JSON.stringify(config)!==JSON.stringify(definition.config)&&<><Notice>Scenario assessment requires the original authored inputs. Restore them before submitting; the current exploration history is retained only until reset.</Notice><Actions><Button disabled={locked} onClick={()=>command({kind:'configure',config:definition.config})}>Restore authored inputs</Button></Actions></>}{scenario(locked)}</div>}
   </div>;
 }
 function ScenarioPanel({task,session,busy,onSubmit}:{task:Task;session:ExplorerSession;busy:boolean;onSubmit:(input:ExplorerScenarioSubmission)=>Promise<SubmissionResult|undefined>}){
