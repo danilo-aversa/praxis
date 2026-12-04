@@ -139,7 +139,7 @@ try{
    const reordered={...data,steps:[step2,step1,missing]};const revised=await call('saveLearningPath',reordered,{id:path.id,version:skipped.version});
    assert.deepEqual(revised.steps.map(x=>x.id),reordered.steps.map(x=>x.id));
    await assert.rejects(call('saveLearningPath',data,{id:path.id,version:path.version}));
-   await s.restart();assert.deepEqual(await pageAll(call,'listLearningPaths'),[revised]);
+   await s.restart();assert.deepEqual(await pageAll(call,'listLearningPaths'),[revised]);assert.deepEqual(await call('getLearningPath',revised.id),revised);
    assert.equal((await xp(370)).profile.level.xp,370);
    await call('deleteLearningPath',revised.id,revised.version);assert.deepEqual(await pageAll(call,'listLearningPaths'),[]);
  });

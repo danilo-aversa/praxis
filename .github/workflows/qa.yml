@@ -54,6 +54,8 @@ jobs:
       - run: npm install --global pnpm@12.26.0
       - run: pnpm install --frozen-lockfile --prod=false
       - run: node --test tests/qa/storage-fixture.test.mjs tests/qa/zip-fixture.test.mjs tests/qa/learning-fixture.test.mjs tests/qa/performance-metrics.test.mjs tests/qa/progression-oracle.test.mjs
+      - name: Independent real service clock and policy tests
+        run: pnpm exec vitest run tests/qa/progression-clock.test.ts
       - run: pnpm build
       - name: Independent lifecycle acceptance
         run: |
@@ -91,6 +93,18 @@ jobs:
         if: always()
         run: |
           if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a -s "-screen 0 1920x1080x24" pnpm exec node tests/qa/content-performance.mjs; else pnpm exec node tests/qa/content-performance.mjs; fi
+      - name: Independent Progression and Review service
+        if: always()
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a -s "-screen 0 1920x1080x24" pnpm exec node tests/qa/progression-service-acceptance.mjs; else pnpm exec node tests/qa/progression-service-acceptance.mjs; fi
+      - name: Independent native Profile and Review UI
+        if: always()
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a -s "-screen 0 1920x1080x24" pnpm exec node tests/qa/progression-ui-acceptance.mjs; else pnpm exec node tests/qa/progression-ui-acceptance.mjs; fi
+      - name: PD-15 Progression workload
+        if: always()
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a -s "-screen 0 1920x1080x24" pnpm exec node tests/qa/progression-performance.mjs; else pnpm exec node tests/qa/progression-performance.mjs; fi
       - name: Reviewed visual baseline
         if: always()
         run: node tests/qa/visual-baseline.mjs "${{ matrix.os }}"
@@ -154,14 +168,14 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           set -euo pipefail
-          if ! sudo -n unshare --net -- true; then echo 'PRAXIS_OS_OFFLINE_UNAVAILABLE: runner cannot create isolated network namespace'; exit 0; fi
+          if ! sudo -n unshare --net -- true; then echo 'PRAXIS_OS_OFFLINE_UNAVAILABLE: runner cannot create isolated network namespace'; exit 1; fi
           file=$(realpath "$(find qa-package -maxdepth 1 -name '*.AppImage' -print -quit)")
           test -f "$file"
           chmod +x "$file"
           parent=$(readlink /proc/self/ns/net)
           sudo -n unshare --net -- sh -c 'ip link set lo up; exec "$@"' sh runuser -u "$(id -un)" -- env PATH="$PATH" HOME="$HOME" PWD="$PWD" PRAXIS_QA_EXECUTABLE="$file" APPIMAGE_EXTRACT_AND_RUN=1 PRAXIS_QA_FLOW_OUTPUT=qa-output/flows-os-offline PRAXIS_QA_NET_PARENT="$parent" xvfb-run -a -s "-screen 0 1920x1080x24" pnpm exec node tests/ui/run-storage-flows.mjs
-          for script in learning-service-acceptance learning-ui-acceptance content-service-acceptance content-ui-acceptance; do
-            sudo -n unshare --net -- sh -c 'ip link set lo up; exec "$@"' sh runuser -u "$(id -un)" -- env PATH="$PATH" HOME="$HOME" PWD="$PWD" PRAXIS_QA_EXECUTABLE="$file" APPIMAGE_EXTRACT_AND_RUN=1 PRAXIS_QA_LEARNING_OUTPUT=qa-output/learning-os-offline PRAXIS_QA_CONTENT_OUTPUT=qa-output/content-os-offline PRAXIS_QA_NET_PARENT="$parent" QA_PACKAGE_SHA="$QA_PACKAGE_SHA" GITHUB_SHA="$GITHUB_SHA" xvfb-run -a -s "-screen 0 1920x1080x24" pnpm exec node "tests/qa/$script.mjs"
+          for script in learning-service-acceptance learning-ui-acceptance content-service-acceptance content-ui-acceptance progression-service-acceptance progression-ui-acceptance; do
+            sudo -n unshare --net -- sh -c 'ip link set lo up; exec "$@"' sh runuser -u "$(id -un)" -- env PATH="$PATH" HOME="$HOME" PWD="$PWD" PRAXIS_QA_EXECUTABLE="$file" APPIMAGE_EXTRACT_AND_RUN=1 PRAXIS_QA_LEARNING_OUTPUT=qa-output/learning-os-offline PRAXIS_QA_CONTENT_OUTPUT=qa-output/content-os-offline PRAXIS_QA_PROGRESSION_OUTPUT=qa-output/progression-os-offline PRAXIS_QA_NET_PARENT="$parent" QA_PACKAGE_SHA="$QA_PACKAGE_SHA" GITHUB_SHA="$GITHUB_SHA" xvfb-run -a -s "-screen 0 1920x1080x24" pnpm exec node "tests/qa/$script.mjs"
           done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
