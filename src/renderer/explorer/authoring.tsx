@@ -54,7 +54,7 @@ export function ScenarioDefinitionEditor({value,blocks,objectives,onApply,onCanc
   const block=models.find(b=>b.id===blockId);
   const metrics=templates?.find(t=>t.type===block?.definition.config.type)?.metrics??[];
   const actualMetric=metric&&metrics.includes(metric)?metric:metrics[0];
-  const apply=()=>{setValidation('');try{if(!block||!objectives.some(o=>o.id===objectiveId)||!actualMetric)throw Error('Choose an existing model, objective and supported metric.');const number=integer(raw,'Predicate value',Number.MIN_SAFE_INTEGER,Number.MAX_SAFE_INTEGER);onApply({id:value?.id??'scenario-'+crypto.randomUUID(),blockId,objectiveId,metric:actualMetric,operator,value:number});}catch(e){setValidation(String(e));}};
+  const apply=()=>{setValidation('');try{if(!block||!objectives.some(o=>o.id===objectiveId)||!actualMetric)throw Error('Choose an existing model, objective and supported metric.');const number=integer(raw,'Predicate value');onApply({id:value?.id??'scenario-'+crypto.randomUUID(),blockId,objectiveId,metric:actualMetric,operator,value:number});}catch(e){setValidation(String(e));}};
   return <div className="px-model-form"><p>Scenario tasks assess an explicit observed numeric metric from the authored model inputs. They record theory/observation evidence, not practical code mastery. Final Assessment remains question-based.</p>
     {error&&<Notice kind="error">{error}</Notice>}{busy&&!templates&&<LoadingState>Loading supported metrics…</LoadingState>}
     <Select label="Scenario model" value={blockId} disabled={busy} options={[{value:'',label:'Choose a model'},...models.map(b=>({value:b.id,label:b.definition.title}))]} onChange={e=>{setBlockId(e.currentTarget.value);setMetric('');}}/>

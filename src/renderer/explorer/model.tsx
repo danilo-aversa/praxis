@@ -50,7 +50,7 @@ export function ModelWorkspace({definition,config,frame,cursor,historyLength,max
       {!append&&<Notice>History limit reached. Rewind or reset before adding actions.</Notice>}
     </div>
     <div className="px-model-section"><h4>Current observation</h4><p role="status" aria-live={playback.playing?'off':'polite'}>{frame.explanation}</p><ModelStateView config={config} frame={frame}/><Disclosure label="Model metrics (not runtime timings)"><Observations items={frame.observations.map(o=>({label:metricLabels[o.metric],value:o.value+' '+o.unit}))}/></Disclosure></div>
-    {scenario&&<div className="px-model-section">{JSON.stringify(config)!==JSON.stringify(definition.config)&&<><Notice>Scenario assessment requires the original authored inputs. Restore them before submitting; the current exploration history is retained only until reset.</Notice><Actions><Button disabled={locked} onClick={()=>command({kind:'configure',config:definition.config})}>Restore authored inputs</Button></Actions></>}{scenario(locked)}</div>}
+    {scenario&&<div className="px-model-section">{JSON.stringify(config)!==JSON.stringify(definition.config)&&<><Notice>Scenario assessment requires the original authored inputs. Restore them before submitting. Restoring resets the exploration history.</Notice><Actions><Button disabled={locked} onClick={()=>command({kind:'configure',config:definition.config})}>Restore authored inputs</Button></Actions></>}{scenario(locked)}</div>}
   </div>;
 }
 function ScenarioPanel({task,session,busy,onSubmit}:{task:Task;session:ExplorerSession;busy:boolean;onSubmit:(input:ExplorerScenarioSubmission)=>Promise<SubmissionResult|undefined>}){
@@ -61,7 +61,7 @@ function ScenarioPanel({task,session,busy,onSubmit}:{task:Task;session:ExplorerS
     if(busy||pending)return;
     setPending(true);setError('');
     try{
-      const answer=integer(prediction,'Observed answer',Number.MIN_SAFE_INTEGER,Number.MAX_SAFE_INTEGER);
+      const answer=integer(prediction,'Observed answer');
       if(!request.current||request.current.version!==session.version||request.current.prediction!==answer)request.current={version:session.version,prediction:answer,id:crypto.randomUUID()};
       const receipt=await onSubmit({sessionId:session.id,version:session.version,submissionId:request.current.id,activityId:task.id,prediction:answer});
       if(receipt)setResult(receipt);

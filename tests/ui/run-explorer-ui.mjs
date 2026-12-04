@@ -63,7 +63,7 @@ try{
    await button('Step',model()).click();await waitState(r,{cursor:1});await screenshot('search-step');
    const done=await finishSearch(r);assert.equal(done.frame.state.linear.found,1);assert.equal(done.frame.state.binary.found,1);assert.equal(done.frame.state.linear.comparisons,2);assert.equal(done.frame.state.binary.comparisons,3);
    await button('Reset model',model()).click();await waitState(r,{cursor:0});await field('Playback speed',model()).selectOption('1200');await button('Run',model()).click();await waitState(r,{cursor:1});await button('Pause',model()).click();const paused=await state(r);await page.waitForTimeout(1400);assert.equal((await state(r)).cursor,paused.cursor,'paused playback advanced');
-   await button('Run',model()).click();await nav('Home').click();await heading('Praxis').waitFor();const before=await state(r);await page.waitForTimeout(1400);assert.equal((await state(r)).cursor,before.cursor,'unmounted playback advanced');assert.equal(await xp(),0);
+   await button('Run',model()).click();await nav('Home').click();await heading('Home').waitFor();const before=await state(r);await page.waitForTimeout(1400);assert.equal((await state(r)).cursor,before.cursor,'unmounted playback advanced');assert.equal(await xp(),0);
  });
  await check('stack/queue boundaries and actual operation counts',async()=>{
    await openTemplate('Stack and queue');const r=template('stack-queue');await details('Model inputs',model());await field('Sequence mode',model()).selectOption('queue');await field('Capacity',model()).fill('2');await field('Initial values',model()).fill('4, 5');await apply();await waitState(r,{cursor:0});

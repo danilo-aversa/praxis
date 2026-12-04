@@ -126,3 +126,7 @@ Same runner, same B Reader/Home workload, exact accepted B package 02f5e494 (473
 | Home idle PSS (MiB) | not available | 371.26 → 370.41 |
 
 Post-idle inspection + database backup (one combined observation, not isolated worker startup) Windows 116.74 → 6463.08 ms, Linux 30.35 → 32.03 ms. Preserve the adverse Windows outlier; no confirmed causal attribution to worker wake or progression. Trace records: 120 candidate stages per OS (B does not emit C trace). No claim of OS-cold/cache-free tests, native FUSE, battery, calibrated low-end hardware or private-resident Windows memory. Linux startup uses extract-and-run AppImage. B→C ordered sequential execution, not randomized; same-runner evidence reduces but does not remove contention/cache/time-order variation. No numeric threshold or test workload changes. #18 remains open: Linux PSS exceeds 300 MiB and concurrent input/wake tails remain variable. No speculative worker-lifetime change, filesystem cache, or durability tradeoff in final integration.
+
+## Iteration D implementation
+
+D uses bounded state and a maximum 128-action history; deterministic replay recomputes only the current prefix. One verified source signature per worker, no full-content cache, no eager registry/session load at Home. Renderer owns offscreen playback cancellation. Dev smoke measures actual worker/IPC model transitions; independent comparable UI/Reader/profile and packaged resource tests remain required. No PD-15 change.
