@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import {randomUUID,createHash} from 'node:crypto';
+import {DatabaseSync} from 'node:sqlite';
+import {dropExplorerSchema} from './explorer-migration.mjs';
 import {readFile,rename} from 'node:fs/promises';
 import {join} from 'node:path';
 import {searchReference,sequenceReference,graphReference} from './explorer-oracle.mjs';
@@ -87,6 +89,16 @@ try{
    seq=await command(seq,{kind:'back'});seq=await command(seq,{kind:'insert',value:99});assert.equal(seq.historyLength,128);assert.equal(seq.cursor,128);
    seq=await command(seq,{kind:'reset'});assert.equal(seq.historyLength,0);assert.deepEqual(await ledger(call),initialLedger);
  });
+ await check('actual v1 progress survives v5-to-v6 migration with exact C ledger and history',async()=>{
+   const m=courseFixture({courseId:'qa-pre-d-v1'});fresh=await startExplorerSession({output:join(output,'v5')});const c=callForExplorer(fresh),ref=lessonReference(m);
+   assert.equal((await fresh.importBytes('legacy-v1',m.archive)).status,'imported');
+   const receipt=await c('submitActivity',inputFor(ref,m.lessons[0].tasks[0]));assert.equal(receipt.attempt.passed,true);
+   const old=await allAttempts(fresh.page,ref),before=await ledger(c);assert.equal(before.level.xp,20);
+   await fresh.close();const db=new DatabaseSync(join(fresh.state.paths.database,'praxis.sqlite'));try{dropExplorerSchema(db);}finally{db.close();}
+   await fresh.restart();assert.deepEqual(await ledger(c),before);assert.deepEqual(await allAttempts(fresh.page,ref),old);
+   const upgraded=new DatabaseSync(join(fresh.state.paths.database,'praxis.sqlite'),{readOnly:true});try{assert.equal(upgraded.prepare('PRAGMA user_version').get().user_version,6);assert.equal(upgraded.prepare('PRAGMA integrity_check').get().integrity_check,'ok');}finally{upgraded.close();}
+   assert.equal((await c('listModelTemplates')).length,3);assert.deepEqual(fresh.errors,[]);assert.deepEqual(fresh.requests,[]);await fresh.dispose();fresh=null;
+ });
  await check('old v1 content remains usable; invalid v2 references, predicates and active data rejected without import',async()=>{
    const legacy=courseFixture({courseId:'qa-d-old-v1'});assert.equal((await s.importBytes('old-v1',legacy.archive)).status,'imported');assertPublicLesson(await call('getLesson',lessonReference(legacy)));
    const cases=[
@@ -113,8 +125,8 @@ try{
  });
  await check('qualifying numeric scenario, idempotent receipts, replay/restart/fork no duplicate grant or practical mastery',async()=>{
    const initial=await call('openExplorer',templateRef('search-comparison'));await assert.rejects(call('submitExplorerScenario',submission(initial)));
-   embedded=await command(embedded,{kind:'reset'});const incomplete=await call('submitExplorerScenario',submission(embedded)).catch(()=>null);if(incomplete)assert.equal(incomplete.attempt.passed,false);assert.equal((await call('getProfile')).level.xp,0);
-   embedded=await command(embedded,{kind:'configure',config:{...searchConfig,target:7}});embedded=await finish(call,embedded);const changed=await call('submitExplorerScenario',submission(embedded,3)).catch(()=>null);if(changed)assert.equal(changed.attempt.passed,false);assert.equal((await call('getProfile')).level.xp,0);
+   embedded=await command(embedded,{kind:'reset'});const incomplete=await call('submitExplorerScenario',submission(embedded));assert.equal(incomplete.attempt.passed,false);assert.equal((await call('getProfile')).level.xp,0);
+   embedded=await command(embedded,{kind:'configure',config:{...searchConfig,target:7}});embedded=await finish(call,embedded);const changed=await call('submitExplorerScenario',submission(embedded,3));assert.equal(changed.attempt.passed,false);assert.equal((await call('getProfile')).level.xp,0);
    embedded=await command(embedded,{kind:'configure',config:searchConfig});embedded=await finish(call,embedded);
    const wrong=await call('submitExplorerScenario',submission(embedded,4));assert.equal(wrong.attempt.passed,false);assert.equal((await call('getProfile')).level.xp,0);
    const payload=submission(embedded);accepted=await call('submitExplorerScenario',payload);assert.equal(accepted.attempt.passed,true);assert.equal(accepted.progression.grants.length,1);assert.equal(accepted.progression.grants[0].kind,'core');assert.equal(accepted.progression.grants[0].xp,20);
@@ -125,10 +137,25 @@ try{
    await assert.rejects(call('submitExplorerScenario',{...payload,prediction:0}));
    const history=await allAttempts(s.page,r);embedded=await command(embedded,{kind:'back'});embedded=await command(embedded,{kind:'forward'});embedded=await command(embedded,{kind:'reset'});embedded=await finish(call,embedded);
    assert.deepEqual(await allAttempts(s.page,r),history);assert.deepEqual(await ledger(call),first);
+   const immutable=await call('submitExplorerScenario',payload);assert.equal(immutable.replayed,true);assert.equal(immutable.attempt.id,accepted.attempt.id);
    const repeat=await call('submitExplorerScenario',submission(embedded));assert.equal(repeat.attempt.passed,true);assert.deepEqual(repeat.progression.grants,[]);assert.equal((await call('getProfile')).level.xp,20);
    await s.restart();assert.equal((await call('getProfile')).level.xp,20);assert.equal((await allAttempts(s.page,r)).find(a=>a.id===accepted.attempt.id).passed,true);
    // Final remains a real MCQ and cannot be bypassed by scenario alone.
    assert.equal((await call('getLesson',r)).progress.completed,false);const final=await call('submitActivity',inputFor(r,f.lessons[0].finalAssessment));assert.equal(final.progress.completed,true);assert.equal((await call('getProfile')).level.xp,120);
+   const copy=explorerCourse({courseId:'qa-explorer-copy'});assert.equal((await s.importBytes('copy',copy.archive)).status,'imported');let copySession=await call('openExplorer',modelRef(lessonReference(copy)));copySession=await finish(call,copySession);const repeated=await call('submitExplorerScenario',submission(copySession));assert.equal(repeated.attempt.passed,true);assert.deepEqual(repeated.progression.grants,[]);assert.equal((await call('getProfile')).level.xp,120,'copy farmed reward');
+ });
+ await check('missing authoritative source retains saved history and immutable rewards, recovery restores same session',async()=>{
+   const before=await ledger(call),history=await allAttempts(s.page,r);const ss=await call('openExplorer',modelRef(r));await s.close();
+   const db=new DatabaseSync(join(s.state.paths.database,'praxis.sqlite'),{readOnly:true});let fileId;
+   try{fileId=String(db.prepare('SELECT file_id FROM learning_revisions WHERE course_id=? AND revision_id=?').get(r.courseId,r.revisionId).file_id);}finally{db.close();}
+   const archive=join(s.state.paths.library,'praxis-courses',fileId+'.praxis-course'),moved=archive+'.qa-displaced';
+   await rename(archive,moved);let restored=false;
+   try{
+     await s.restart();const unavailable=await call('getExplorerSession',ss.id);assert.equal(unavailable.available,false);assert.equal(unavailable.status,'unavailable');assert.deepEqual(unavailable.frame,ss.frame);
+     await assert.rejects(call('commandExplorer',ss.id,ss.version,{kind:'reset'}));await assert.rejects(call('submitExplorerScenario',submission(ss)));
+     assert.deepEqual(await allAttempts(s.page,r),history);assert.deepEqual(await ledger(call),before);
+     await s.close();await rename(moved,archive);restored=true;await s.restart();const actual=await call('getExplorerSession',ss.id);assert.equal(actual.available,true);assert.deepEqual(actual.frame,ss.frame);assert.deepEqual(await ledger(call),before);
+   }finally{if(!restored){await s.close();await rename(moved,archive);await s.restart();}}
  });
  await check('native draft template configuration, validate/commit/preview, export/import excludes private state',async()=>{
    const a=authoredExplorer(),ts=await call('listModelTemplates'),t=ts.find(x=>x.type==='search-comparison');
