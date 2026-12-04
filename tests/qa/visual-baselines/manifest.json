@@ -6,7 +6,7 @@
   "studioReviewRun": 47311960877,
   "reviewedBy": "CHAT 04 — independent QA (successor)",
   "reviewedOn": "2026-12-04",
-  "reviewNote": "Manually inspected all 24 actual platform-specific captures, not generated substitutes. Home nav changes, Library draft and collection controls, Reader knowledge consultation (150% wraps without page clipping; Linux code scrolling local), actual Editor outline and preview, KB definition and stable Search count are intentional. Studio adds shared Lesson text TextArea: modal focus and both controls visible; full 200% form wraps without observed horizontal clipping. All 24 byte-identical to earlier real captures on same platform; exact per-item repeat provenance below. CHAT 02 reviewed the 20 non-Studio captures (issue #28 comment 7408109871); Studio peer review requested. Future changed/missing captures remain blocking.",
+  "reviewNote": "Manually inspected all 24 actual platform-specific captures, not generated substitutes. Home nav changes, Library draft and collection controls, Reader knowledge consultation (150% wraps without page clipping; Linux code scrolling local), actual Editor outline and preview, KB definition and stable Search count are intentional. Studio adds shared Lesson text TextArea: modal focus and both controls visible; full 200% form wraps without observed horizontal clipping. All 24 byte-identical to earlier real captures on same platform; exact per-item repeat provenance below. CHAT 02 reviewed the 20 non-Studio captures (issue #28 comment 7408109871); Studio peer review independently approved all four captures (issue #28 comment 7408167808). Future changed/missing captures remain blocking.",
   "profiles": {
     "windows-2025": [
       {
@@ -204,5 +204,9 @@
         "reviewRun": 47311960877
       }
     ]
-  }
+  },
+  "peerReviewComments": [
+    7408109871,
+    7408167808
+  ]
 }
