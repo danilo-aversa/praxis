@@ -22,7 +22,7 @@ export interface ModelTemplate {type:ModelType;title:string;description:string;a
 export interface ModelCatalogItem {ref:ExplorerRef;title:string;description:string;modelType:ModelType;available:boolean;origin:'personal-demo'|'course';author:string;license:string}
 export interface ExplorerSession {id:string;version:number;ref:ExplorerRef;definition:ModelDefinition;config:ModelConfig;frame:ModelFrame;cursor:number;historyLength:number;maxHistory:number;available:boolean;status:'ready'|'unavailable'|'incompatible';updatedAt:string}
 export interface ExplorerScenarioSubmission {sessionId:string;version:number;submissionId:string;activityId:string;prediction:number}
-export interface ScenarioObservation {modelType:ModelType;schemaVersion:1;blockId:string;scenarioId:string;metric:ModelMetric;observed:number|null;prediction:number;predicateSatisfied:boolean;sessionId:string;sessionVersion:number}
+export interface ScenarioObservation {modelType:ModelType;schemaVersion:1;blockId:string;scenarioId:string;metric:ModelMetric;observed:number|null;prediction:number;predicateSatisfied:boolean;sessionId:string;sessionVersion:number;steps:number;definitionDigest:string;traceDigest:string}
 export interface ExplorerAPI {
  listModelTemplates():Promise<ModelTemplate[]>;
  listExplorerModels(query?:string,offset?:number,limit?:number):Promise<Page<ModelCatalogItem>>;

@@ -7,7 +7,8 @@ import {cpus,totalmem,platform,release,arch} from 'node:os';
 import {startExplorerSession,callForExplorer,templateRef,modelRef,explorerCourse,lessonReference,definition,commandSession,sequenceConfig,ledger,reportFor,closeReport} from './explorer-session.mjs';
 import {summary,measureReady,processMetrics,osCounters,normalizedIdle} from './performance-metrics.mjs';
 import {nav,heading,command,goLibrary,openCourse,openLesson} from './learning-ui-acceptance.mjs';
-import {conceptInput} from './content-session.mjs';
+import {pickArchive} from './learning-session.mjs';
+import {courseFixture} from './learning-fixture.mjs';
 const output=process.env.PRAXIS_QA_EXPLORER_PERF_OUTPUT??'qa-output/explorer-performance',report={...reportFor('performance'),environment:{os:platform(),release:release(),arch:arch(),cpu:cpus()[0]?.model,logicalCpus:cpus().length,ramBytes:totalmem(),runner:process.env.RUNNER_NAME??'local',power:'unknown',gpu:'not qualified',cache:'process warm; OS disk cache not flushed'},samples:{preview:[],state:[],step:[],configure:[],longTrace:[],uiStep:[],uiOpen:[],readerNavigation:[],readerConcurrent:[],idle:[],growth:[]}};
 let s;
 try{
@@ -48,8 +49,13 @@ try{
  // only when the operation is actually observed active, never infer from Promise.all.
  report.overlap=[];for(let i=0;i<20;i++){
    await command(root,'Reset model').click();await history(0).waitFor();
-   const t=performance.now(),work=call('saveConcept',conceptInput('QA D concurrent concept '+i));let finished=false;work.then(()=>{finished=true;},()=>{finished=true;});
-   const start=performance.now();const result=await measureReady(()=>command(root,'Step').click(),()=>history(1).waitFor());const overlap=!finished;await work;report.samples.readerConcurrent.push(result);report.overlap.push({cycle:i,elapsed:performance.now()-t,inputStarted:start-t,observedOverlap:overlap});
+   const corpus=courseFixture({courseId:'qa-d-work-'+i,long:true,mutateLesson:ls=>{const original=structuredClone(ls[0]);ls.splice(0,ls.length,...Array.from({length:20},(_,j)=>({...structuredClone(original),id:'lesson-'+j,title:'Concurrent lesson '+j})));}});
+   const path=join(s.dir,'concurrent-'+i+'.praxis-course');await writeFile(path,corpus.archive);await pickArchive(s.app,path);
+   const t=performance.now(),work=page.evaluate(async()=>{const p=window.praxis.importCourse();const operation=await window.praxis.getStorageOperation();return {operation,receipt:await p};});let finished=false;work.then(()=>{finished=true;},()=>{finished=true;});
+   // The actual storage-operation marker and unfinished request must both be
+   // present at input dispatch; no inference from Promise.all alone.
+   let operation=await call('getStorageOperation');for(let j=0;j<5&&!operation&&!finished;j++)operation=await call('getStorageOperation');
+   const start=performance.now(),overlap=!finished&&operation?.kind==='import-course';const result=await measureReady(()=>command(root,'Step').click(),()=>history(1).waitFor());const imported=await work;assert.equal(imported.receipt.status,'imported');report.samples.readerConcurrent.push(result);report.overlap.push({cycle:i,elapsed:performance.now()-t,inputStarted:start-t,observedOverlap:overlap,operation,importOperation:imported.operation});
  }
  // Playback actually starts; navigate away and assert no subsequent mutation.
  await command(root,'Reset model').click();await history(0).waitFor();await command(root,'Run').click();await history(1).waitFor();await nav(page,'Home').click();await heading(page,'Home').waitFor();await sleep(500);const stopped=await call('getExplorerSession',m.id);await sleep(1200);assert.deepEqual(await call('getExplorerSession',m.id),stopped);

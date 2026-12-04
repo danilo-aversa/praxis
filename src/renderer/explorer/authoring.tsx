@@ -54,14 +54,14 @@ export function ScenarioDefinitionEditor({value,blocks,objectives,onApply,onCanc
   const block=models.find(b=>b.id===blockId);
   const metrics=templates?.find(t=>t.type===block?.definition.config.type)?.metrics??[];
   const actualMetric=metric&&metrics.includes(metric)?metric:metrics[0];
-  const apply=()=>{setValidation('');try{if(!block||!objectives.some(o=>o.id===objectiveId)||!actualMetric)throw Error('Choose an existing model, objective and supported metric.');const number=integer(raw,'Predicate value',Number.MIN_SAFE_INTEGER,Number.MAX_SAFE_INTEGER);onApply({id:value?.id??'scenario-'+crypto.randomUUID(),blockId,objectiveId,metric:actualMetric,operator,value:number});}catch(e){setValidation(String(e));}};
+  const apply=()=>{setValidation('');try{if(!block||!objectives.some(o=>o.id===objectiveId)||!actualMetric)throw Error('Choose an existing model, objective and supported metric.');const number=integer(raw,'Predicate value');onApply({id:value?.id??'scenario-'+crypto.randomUUID(),blockId,objectiveId,metric:actualMetric,operator,value:number});}catch(e){setValidation(String(e));}};
   return <div className="px-model-form"><p>Scenario tasks assess an explicit observed numeric metric from the authored model inputs. They record theory/observation evidence, not practical code mastery. Final Assessment remains question-based.</p>
     {error&&<Notice kind="error">{error}</Notice>}{busy&&!templates&&<LoadingState>Loading supported metrics…</LoadingState>}
     <Select label="Scenario model" value={blockId} disabled={busy} options={[{value:'',label:'Choose a model'},...models.map(b=>({value:b.id,label:b.definition.title}))]} onChange={e=>{setBlockId(e.currentTarget.value);setMetric('');}}/>
     <Select label="Scenario objective" value={objectiveId} options={[{value:'',label:'Choose an objective'},...objectives.map(o=>({value:o.id,label:o.text}))]} onChange={e=>setObjectiveId(e.currentTarget.value)}/>
     <Select label="Observation metric" value={actualMetric??''} disabled={!metrics.length||busy} options={[{value:'',label:'Choose supported metric'},...metrics.map(m=>({value:m,label:metricLabels[m]}))]} onChange={e=>setMetric(e.currentTarget.value as ModelMetric)}/>
     <Select label="Predicate operator" value={operator} options={[{value:'eq',label:'Equals'},{value:'lte',label:'At most'},{value:'gte',label:'At least'}]} onChange={e=>setOperator(e.currentTarget.value as ScenarioDefinition['operator'])}/>
-    <TextField label="Predicate value" type="number" step={1} value={raw} onChange={e=>setRaw(e.currentTarget.value)}/>
+    <TextField label="Predicate value" type="number" step={1} min={-1000000} max={1000000} value={raw} onChange={e=>setRaw(e.currentTarget.value)}/>
     {validation&&<Notice kind="error">{validation}</Notice>}
     <Actions><Button variant="primary" disabled={busy||!block||!objectiveId||!actualMetric} onClick={apply}>{value?'Apply scenario configuration':'Add scenario task'}</Button>{error&&<Button onClick={()=>void load()}>Retry metrics</Button>}{onCancel&&<Button onClick={onCancel}>Cancel scenario creation</Button>}</Actions>
   </div>;
