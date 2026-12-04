@@ -25,7 +25,15 @@ export const requiredPaths=Object.freeze([
   "progression/skill-zoom150.png",
   "progression/class-light-1024.png",
   "progression/review-light-1024.png",
-  "progression/path-light-1024.png"
+  "progression/path-light-1024.png",
+  "explorer/catalog-light-1024.png",
+  "explorer/search-light-1024.png",
+  "explorer/search-zoom200.png",
+  "explorer/queue-light-1024.png",
+  "explorer/graph-light-1024.png",
+  "explorer/reader-inline-light-1024.png",
+  "explorer/scenario-light-1024.png",
+  "explorer/author-light-1024.png"
 ]);
 export async function compareVisual(profile,{referenceRoot=root,actualRoot='qa-output',required=[]}={}){
   const manifest=JSON.parse(await readFile(join(referenceRoot,'manifest.json'),'utf8'));
@@ -35,7 +43,7 @@ export async function compareVisual(profile,{referenceRoot=root,actualRoot='qa-o
   assert.ok(Array.isArray(items)&&items.length>0,'empty visual baseline profile');
   const results=[],seen=new Set();
   for(const item of items){
-    assert.match(item.path,/^(layout|studio|learning|content|progression)\/[a-zA-Z0-9-]+\.png$/);
+    assert.match(item.path,/^(layout|studio|learning|content|progression|explorer)\/[a-zA-Z0-9-]+\.png$/);
     assert.ok(!seen.has(item.path),'duplicate reviewed capture '+item.path);seen.add(item.path);
     const reference=await readFile(join(referenceRoot,profile,item.path));
     assert.equal(reference.length,item.size,'reference length mismatch '+item.path);

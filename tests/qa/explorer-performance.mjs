@@ -1,0 +1,63 @@
+import assert from 'node:assert/strict';
+import {writeFile} from 'node:fs/promises';
+import {join} from 'node:path';
+import {performance} from 'node:perf_hooks';
+import {setTimeout as sleep} from 'node:timers/promises';
+import {cpus,totalmem,platform,release,arch} from 'node:os';
+import {startExplorerSession,callForExplorer,templateRef,modelRef,explorerCourse,lessonReference,definition,commandSession,sequenceConfig,ledger,reportFor,closeReport} from './explorer-session.mjs';
+import {summary,measureReady,processMetrics,osCounters,normalizedIdle} from './performance-metrics.mjs';
+import {nav,heading,command,goLibrary,openCourse,openLesson} from './learning-ui-acceptance.mjs';
+import {conceptInput} from './content-session.mjs';
+const output=process.env.PRAXIS_QA_EXPLORER_PERF_OUTPUT??'qa-output/explorer-performance',report={...reportFor('performance'),environment:{os:platform(),release:release(),arch:arch(),cpu:cpus()[0]?.model,logicalCpus:cpus().length,ramBytes:totalmem(),runner:process.env.RUNNER_NAME??'local',power:'unknown',gpu:'not qualified',cache:'process warm; OS disk cache not flushed'},samples:{preview:[],state:[],step:[],configure:[],longTrace:[],uiStep:[],uiOpen:[],readerNavigation:[],readerConcurrent:[],idle:[],growth:[]}};
+let s;
+try{
+ s=await startExplorerSession({output});const call=callForExplorer(s);const baseline=await ledger(call);
+ const config={type:'search-comparison',values:Array.from({length:64},(_,i)=>i),target:63},def=definition(config),actions=Array.from({length:64},()=>({kind:'step'}));
+ const sample=async(key,fn,validate)=>{const t=performance.now(),v=await fn();report.samples[key].push(performance.now()-t);validate(v);return v;};
+ let session=await call('openExplorer',templateRef('search-comparison'));
+ for(let i=0;i<20;i++){
+   await sample('preview',()=>call('previewExplorer',def,actions),f=>{assert.equal(f.state.done,true);assert.equal(f.state.linear.found,63);assert.equal(f.state.binary.found,63);});
+   session=await sample('configure',()=>commandSession(call,session,{kind:'configure',config}),v=>assert.equal(v.cursor,0));
+   session=await sample('step',()=>commandSession(call,session,{kind:'step'}),v=>assert.equal(v.cursor,1));
+   await sample('state',()=>call('getExplorerSession',session.id),v=>assert.deepEqual(v.frame,session.frame));
+ }
+ const seq=sequenceConfig();const trace=Array.from({length:128},(_,i)=>i%2?{kind:'remove'}:{kind:'insert',value:i});for(let i=0;i<20;i++)await sample('longTrace',()=>call('previewExplorer',definition(seq),trace),v=>{assert.equal(v.step,128);assert.equal(v.state.operations,128);assert.deepEqual(v.state.values,[]);});
+ await assert.rejects(call('previewExplorer',definition(seq),[...trace,{kind:'remove'}]));
+ // Real model and ordinary Reader, same fixture with the long mixed lesson.
+ const f=explorerCourse({courseId:'qa-explorer-perf',long:true}),r=lessonReference(f);
+ assert.equal((await s.importBytes('perf',f.archive)).status,'imported');report.dataset={courseId:r.courseId,lessons:f.lessons.length,blocks:f.lessons.reduce((n,l)=>n+l.blocks.length,0),searchValues:64,traceActions:128};
+ const page=s.page;await page.emulateMedia({reducedMotion:'reduce'});await goLibrary(page);await openCourse(page,f.manifest.title);await openLesson(page,f.lessons[0].title);
+ const block=page.locator('[data-block-id="'+modelRef(r).blockId+'"]');await command(block,'Open model').click();const root=block.locator('.px-model');await command(root,'Step').waitFor();
+ let m=await call('openExplorer',modelRef(r));
+ const history=n=>root.getByText('History position '+n+'/'+n+' · limit 128 actions',{exact:false});
+ for(let i=0;i<20;i++){
+   await command(root,'Reset model').click();await history(0).waitFor();
+   report.samples.uiStep.push(await measureReady(()=>command(root,'Step').click(),()=>history(1).waitFor()));
+   assert.equal((await call('getExplorerSession',m.id)).cursor,1);
+ }
+ // Actual long-lived ordinary navigation/reopen, verify correct model state on each return.
+ for(let i=0;i<22;i++){
+   const toHome=await measureReady(()=>nav(page,'Home').click(),()=>heading(page,'Home').waitFor());
+   await goLibrary(page);await openCourse(page,f.manifest.title);
+   const toReader=await measureReady(()=>command(page,f.lessons[0].title).click(),()=>page.getByRole('article',{name:'Lesson content'}).waitFor());
+   const toModel=await measureReady(()=>command(block,'Open model').click(),()=>history(1).waitFor());
+   if(i>=2){report.samples.readerNavigation.push(toHome,toReader);report.samples.uiOpen.push(toModel);}
+   if([2,10,21].includes(i))report.samples.growth.push({cycle:i,...await processMetrics(s.app)});
+ }
+ // Real import/index writes concurrent with a visible model input. Report overlap
+ // only when the operation is actually observed active, never infer from Promise.all.
+ report.overlap=[];for(let i=0;i<20;i++){
+   await command(root,'Reset model').click();await history(0).waitFor();
+   const t=performance.now(),work=call('saveConcept',conceptInput('QA D concurrent concept '+i));let finished=false;work.then(()=>{finished=true;},()=>{finished=true;});
+   const start=performance.now();const result=await measureReady(()=>command(root,'Step').click(),()=>history(1).waitFor());const overlap=!finished;await work;report.samples.readerConcurrent.push(result);report.overlap.push({cycle:i,elapsed:performance.now()-t,inputStarted:start-t,observedOverlap:overlap});
+ }
+ // Playback actually starts; navigate away and assert no subsequent mutation.
+ await command(root,'Reset model').click();await history(0).waitFor();await command(root,'Run').click();await history(1).waitFor();await nav(page,'Home').click();await heading(page,'Home').waitFor();await sleep(500);const stopped=await call('getExplorerSession',m.id);await sleep(1200);assert.deepEqual(await call('getExplorerSession',m.id),stopped);
+ await sleep(5000);const before=await osCounters(await processMetrics(s.app));for(let i=0;i<12;i++){await sleep(5000);report.samples.idle.push(await processMetrics(s.app));}
+ report.normalizedIdleCpu=normalizedIdle(before,await osCounters(report.samples.idle.at(-1)));
+ report.summary=Object.fromEntries(Object.entries(report.samples).filter(([k])=>!['idle','growth'].includes(k)).map(([k,v])=>[k,summary(v)]));
+ report.summary.idlePssKiB=summary(report.samples.idle.map(x=>x.pssKiB).filter(Number.isFinite));report.summary.idlePrivateBytesKiB=summary(report.samples.idle.map(x=>x.privateBytesKiB).filter(Number.isFinite));
+ assert.deepEqual(await ledger(call),baseline);assert.deepEqual(s.errors,[]);assert.deepEqual(s.requests,[]);
+ console.log('PRAXIS_EXPLORER_PD15 '+JSON.stringify({dataset:report.dataset,summary:report.summary,normalizedIdleCpu:report.normalizedIdleCpu,observedOverlap:report.overlap.filter(x=>x.observedOverlap).length}));
+}catch(error){report.errors.push(String(error));console.error('EXPLORER PD15 FAILURE',error);throw error;}
+finally{await closeReport(s,output,'baseline',report);}
