@@ -1,3 +1,4 @@
+import type { ProgressReceipt } from './progression.ts';
 // Iteration A public contract. Study API never exposes authored keys; explicit author-owned draft API is separate.
 export const blockTypes=['heading','text','code','diagram','quiz'] as const;
 export type BlockType=typeof blockTypes[number];
@@ -23,7 +24,7 @@ export interface Submission extends LessonRef {submissionId:string;activityId:st
 export interface CriterionResult {questionId:string;objectiveId:string;selectedChoiceId:string;correct:boolean;earned:number;possible:number;critical:boolean;feedback:string}
 export interface Attempt extends LessonRef {id:string;activityId:string;kind:'core'|'advanced'|'final'|'practice';submittedAt:string;passed:boolean;earned:number;possible:number;percent:number;criteria:CriterionResult[];evaluatorVersion:1;assistance:'practice'|'unverified'}
 export interface Evidence {id:string;attemptId:string;questionId:string;objectiveId:string;kind:'theory';assistance:'unverified'}
-export interface SubmissionResult {attempt:Attempt;progress:LessonProgress;evidence:Evidence[];replayed:boolean}
+export interface SubmissionResult {attempt:Attempt;progress:LessonProgress;evidence:Evidence[];replayed:boolean;progression?:ProgressReceipt}
 export interface ImportResult {status:'imported'|'duplicate'|'conflict'|'rejected'|'cancelled'|'update-available';course?:CourseSummary;diagnostics:string[]}
 export interface Page<T> {items:T[];nextOffset:number|null}
 export interface LearningAPI {

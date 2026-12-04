@@ -1,3 +1,4 @@
+import { progressionMethods,progressionChannel } from '../shared/progression.ts';
 import { app, BrowserWindow, dialog, ipcMain } from 'electron';
 import { existsSync,mkdirSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -82,6 +83,10 @@ async function start(){
       return method==='rebuildSearch'?foreground('index-rebuild'):foreground(reads.has(method)?'content-read':'content-write',[method,...args]);
     });
   }
+  const progressionReads=new Set(['getProfile','listGrants','listLearningEvidence','listReviews','getLearningPath','listLearningPaths']);
+  for(const method of progressionMethods)ipcMain.handle(progressionChannel(method),(event,...args:unknown[])=>{
+    check(event);return foreground(progressionReads.has(method)?'progression-read':'progression-write',[method,...args]);
+  });
   ipcMain.handle(channels.storage,async event=>{check(event);await ready;return getStatus();});
   ipcMain.handle(channels.appearance,event=>{check(event);try{return readAppearance(appearanceFile);}catch(error){console.warn('Appearance recovery:',error);return defaultAppearance;}});
   ipcMain.handle(channels.setAppearance,(event,patch:unknown)=>{check(event);return writeAppearance(appearanceFile,patch);});
