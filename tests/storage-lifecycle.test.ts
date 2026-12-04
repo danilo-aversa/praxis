@@ -29,16 +29,16 @@ describe('persistent SQLite',()=>{
     const copy=new DatabaseSync(path,{readOnly:true});
     try{expect(copy.prepare('SELECT value FROM learner_records').get()?.value).toBe('progress');expect(copy.prepare('PRAGMA quick_check').get()?.quick_check).toBe('ok');}finally{copy.close();}
     db.close();const again=open(f.paths.database);
-    expect(again.prepare('PRAGMA user_version').get()?.user_version).toBe(4);
+    expect(again.prepare('PRAGMA user_version').get()?.user_version).toBe(5);
     expect(again.prepare('SELECT value FROM learner_records').get()?.value).toBe('progress');
   });
 });
 describe('backup recovery',()=>{
   it('migrates schema v1 and removes only recorded incomplete backups',()=>{
     const f=fixture(),db=open(f.paths.database);
-    db.exec('DROP TABLE content_index_pending; DROP TABLE content_search_docs; DROP TABLE content_compatible; DROP TABLE content_exact; DROP TABLE content_fts; DROP TABLE content_memberships; DROP TABLE content_collections; DROP TABLE kb_links; DROP TABLE kb_relations; DROP TABLE kb_memberships; DROP TABLE kb_concepts; DROP TABLE kb_topics; DROP TABLE content_draft_lessons; DROP TABLE content_drafts; DROP TABLE content_owned; DROP TABLE learning_resume; DROP TABLE learning_anchors; DROP TABLE learning_evidence; DROP TABLE learning_attempts; DROP TABLE learning_imports; DROP TABLE learning_revisions; DROP TABLE learning_courses; DROP TABLE backup_jobs; PRAGMA user_version=1');
+    db.exec('DROP TABLE progression_review_rewards; DROP TABLE progression_path_skips; DROP TABLE progression_paths; DROP TABLE progression_sessions; DROP TABLE progression_review_seen; DROP TABLE progression_reviews; DROP TABLE progression_objective_totals; DROP TABLE progression_observations; DROP TABLE progression_history_info; DROP TABLE progression_history; DROP TABLE progression_deferred; DROP TABLE progression_claims; DROP TABLE progression_reserved; DROP TABLE progression_unlocks; DROP TABLE progression_totals; DROP TABLE progression_allocations; DROP TABLE progression_grants; DROP TABLE content_index_pending; DROP TABLE content_search_docs; DROP TABLE content_compatible; DROP TABLE content_exact; DROP TABLE content_fts; DROP TABLE content_memberships; DROP TABLE content_collections; DROP TABLE kb_links; DROP TABLE kb_relations; DROP TABLE kb_memberships; DROP TABLE kb_concepts; DROP TABLE kb_topics; DROP TABLE content_draft_lessons; DROP TABLE content_drafts; DROP TABLE content_owned; DROP TABLE learning_resume; DROP TABLE learning_anchors; DROP TABLE learning_evidence; DROP TABLE learning_attempts; DROP TABLE learning_imports; DROP TABLE learning_revisions; DROP TABLE learning_courses; DROP TABLE backup_jobs; PRAGMA user_version=1');
     db.close();const migrated=open(f.paths.database);
-    expect(migrated.prepare('PRAGMA user_version').get()?.user_version).toBe(4);
+    expect(migrated.prepare('PRAGMA user_version').get()?.user_version).toBe(5);
     const id='00000000-0000-4000-8000-000000000001';
     migrated.prepare('INSERT INTO backup_jobs VALUES (?)').run(id);
     const partial=join(f.paths.backups,'praxis-'+id+'.sqlite.partial');

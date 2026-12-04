@@ -20,8 +20,12 @@ function regular(path:string){const s=lstatSync(path);insist(s.isFile()&&!s.isSy
 function digestFile(path:string,check:()=>void=()=>{}){const fd=openSync(path,'r');try{const initial=fstatSync(fd);insist(initial.isFile()&&initial.size<=zipLimits.archive,'Archive exceeds size bound');const hash=createHash('sha256'),buf=Buffer.alloc(64*1024);let done=0;while(done<initial.size){check();const n=readSync(fd,buf,0,Math.min(buf.length,initial.size-done),done);insist(n>0,'Archive truncated');hash.update(buf.subarray(0,n));done+=n;}insist(fstatSync(fd).size===initial.size,'Archive size changed');return hash.digest('hex');}finally{closeSync(fd);}}
 function syncFile(path:string){const fd=openSync(path,'r+');try{fsyncSync(fd);}finally{closeSync(fd);}}
 function syncDirectory(path:string){if(process.platform==='win32')return;const fd=openSync(path,'r');try{fsyncSync(fd);}finally{closeSync(fd);}}
+import { ProgressionService } from '../progression/service.ts';
 export class LearningService{
-  constructor(private readonly db:DatabaseSync,private readonly library:string,private readonly janitor:Janitor){}
+  readonly progression:ProgressionService;
+  // One bounded validated block-ID index, not a parsed lesson/content cache.
+  private lastAnchorIndex?:{fileId:string;lessonId:string;signature:string;blocks:Set<string>};
+  constructor(private readonly db:DatabaseSync,private readonly library:string,private readonly janitor:Janitor,private readonly clock:()=>number=Date.now){this.progression=new ProgressionService(db,this,clock);}
   private directory(){canonical(this.library);const dir=join(this.library,'praxis-courses');canonical(dir);return dir;}
   private path(fileId:string,partial=false){insist(fileId.length===36&&uuid.test(fileId),'Invalid managed file identity');return join(this.directory(),fileId+'.praxis-course'+(partial?'.partial':''));}
   revision(courseId:unknown,revisionId?:unknown):Revision{
@@ -37,7 +41,7 @@ export class LearningService{
   authored(r:Revision,lessonId:string):AuthoredLesson{
     const entry=this.manifest(r).modules.flatMap(m=>m.lessons).find(l=>l.id===lessonId);
     insist(entry,'Lesson not installed');const file=this.path(r.file_id);regular(file);
-    const zip=new CourseZip(file);try{return readLesson(zip,entry);}finally{zip.close();}
+    const zip=new CourseZip(file);try{const l=readLesson(zip,entry);const st=regular(file);this.lastAnchorIndex={fileId:r.file_id,lessonId,signature:JSON.stringify([st.dev,st.ino,st.size,st.mtimeMs,st.ctimeMs]),blocks:new Set(l.blocks.map(b=>b.id))};return l;}finally{zip.close();}
   }
   private successes(r:LessonRef){return new Set(this.db.prepare(`WITH RECURSIVE compatible(revision_id) AS (SELECT ? UNION SELECT c.source_revision FROM content_compatible c JOIN compatible x ON c.revision_id=x.revision_id WHERE c.course_id=? AND c.lesson_id=?) SELECT DISTINCT a.activity_id FROM learning_attempts a JOIN compatible x ON x.revision_id=a.revision_id WHERE a.course_id=? AND a.lesson_id=? AND a.passed=1`).all(r.revisionId,r.courseId,r.lessonId,r.courseId,r.lessonId).map(x=>String(x.activity_id)));}
   private progress(r:LessonRef,l:{tasks:{id:string;kind:'core'|'advanced'}[];finalAssessment:{id:string}},passed=this.successes(r)):LessonProgress{
@@ -76,18 +80,26 @@ export class LearningService{
       revisions:this.db.prepare('SELECT revision_id AS revisionId,version FROM learning_revisions WHERE course_id=? ORDER BY version DESC').all(r.course_id) as {revisionId:string;version:number}[]};
   }
   getLesson(input:unknown):Lesson{
-    const r=ref(input),revision=this.revision(r.courseId,r.revisionId),l=this.authored(revision,r.lessonId);
-    return {...r,...publicLesson(l),progress:this.progress(r,l),anchor:this.anchor(r)};
+    const start=performance.now(),r=ref(input),revision=this.revision(r.courseId,r.revisionId),resolved=performance.now(),l=this.authored(revision,r.lessonId),read=performance.now();
+    const result={...r,...publicLesson(l),progress:this.progress(r,l),anchor:this.anchor(r)};
+    if(process.env.PRAXIS_READER_TRACE==='1')console.log('PRAXIS_READER_STAGE '+JSON.stringify({operation:'getLesson',resolveMs:resolved-start,archiveMs:read-resolved,projectionMs:performance.now()-read,totalMs:performance.now()-start}));
+    return result;
   }
   saveAnchor(input:unknown,block:unknown):Anchor{
-    const r=ref(input),blockId=id(block),revision=this.revision(r.courseId,r.revisionId),l=this.authored(revision,r.lessonId);
-    insist(l.blocks.some(b=>b.id===blockId),'Unknown reading anchor');
+    const start=performance.now(),r=ref(input),blockId=id(block),revision=this.revision(r.courseId,r.revisionId),st=regular(this.path(revision.file_id));
+    const signature=JSON.stringify([st.dev,st.ino,st.size,st.mtimeMs,st.ctimeMs]),cached=this.lastAnchorIndex;
+    const hit=cached?.fileId===revision.file_id&&cached.lessonId===r.lessonId&&cached.signature===signature;
+    insist(hit?cached.blocks.has(blockId):this.authored(revision,r.lessonId).blocks.some(b=>b.id===blockId),'Unknown reading anchor');
+    const validated=performance.now();
     const previous=this.anchor(r),updatedAt=previous?.blockId===blockId?previous.updatedAt:new Date().toISOString();
-    return tx(this.db,()=>{
+    const resume=this.getResume();
+    if(previous?.blockId===blockId&&resume?.courseId===r.courseId&&resume.revisionId===r.revisionId&&resume.lessonId===r.lessonId){if(process.env.PRAXIS_READER_TRACE==='1')console.log('PRAXIS_READER_STAGE '+JSON.stringify({operation:'saveAnchor',indexHit:hit,noOp:true,validateMs:validated-start,totalMs:performance.now()-start}));return previous;}
+    const result=tx(this.db,()=>{
       this.db.prepare('INSERT INTO learning_anchors VALUES(?,?,?,?,?) ON CONFLICT(course_id,revision_id,lesson_id) DO UPDATE SET block_id=excluded.block_id,updated_at=excluded.updated_at').run(r.courseId,r.revisionId,r.lessonId,blockId,updatedAt);
       this.db.prepare('INSERT INTO learning_resume VALUES(1,?,?,?) ON CONFLICT(singleton) DO UPDATE SET course_id=excluded.course_id,revision_id=excluded.revision_id,lesson_id=excluded.lesson_id').run(r.courseId,r.revisionId,r.lessonId);
       return {...r,blockId,updatedAt};
     });
+    if(process.env.PRAXIS_READER_TRACE==='1')console.log('PRAXIS_READER_STAGE '+JSON.stringify({operation:'saveAnchor',indexHit:hit,noOp:false,validateMs:validated-start,durableMs:performance.now()-validated,totalMs:performance.now()-start}));return result;
   }
   getResume():Anchor|null{
     const a=this.db.prepare('SELECT course_id,revision_id,lesson_id FROM learning_resume WHERE singleton=1').get();
@@ -121,20 +133,22 @@ export class LearningService{
     for(const q of activity.questions)insist(q.choices.some(c=>c.id===answers[q.id]),'Unknown or missing choice');
     const normalized:Submission={...r,submissionId,activityId,answers:Object.fromEntries(activity.questions.map(q=>[q.id,String(answers[q.id])]))};
     const payload=JSON.stringify(normalized);
+    this.progression.reconcileHistory();
     return tx(this.db,()=>{
       const existing=this.db.prepare('SELECT payload,result FROM learning_attempts WHERE id=?').get(submissionId);
       if(existing){
         insist(existing.payload===payload,'Submission ID conflict');
-        return {attempt:JSON.parse(String(existing.result)) as Attempt,progress:this.progress(r,l),evidence:this.evidence(submissionId),replayed:true};
+        return {attempt:JSON.parse(String(existing.result)) as Attempt,progress:this.progress(r,l),evidence:this.evidence(submissionId),replayed:true,progression:this.progression.receipt(submissionId)};
       }
-      if(kind==='final')insist(this.progress(r,l).finalEligible,'Core Tasks must succeed before Final Assessment');
+      const prior=this.progress(r,l);
+      if(kind==='final')insist(prior.finalEligible,'Core Tasks must succeed before Final Assessment');
       const criteria=activity.questions.map(q=>{
         const selectedChoiceId=normalized.answers[q.id]!,correct=selectedChoiceId===q.correctChoiceId;
         return {questionId:q.id,objectiveId:q.objectiveId,selectedChoiceId,correct,earned:correct?q.weight:0,possible:q.weight,critical:q.critical,feedback:q.feedback};
       });
       const earned=criteria.reduce((n,c)=>n+c.earned,0),possible=criteria.reduce((n,c)=>n+c.possible,0);
       const passed=earned*100>=possible*activity.passPercent&&criteria.every(c=>!c.critical||c.correct);
-      const attempt:Attempt={...r,id:submissionId,activityId,kind,submittedAt:new Date().toISOString(),passed,earned,possible,percent:earned*100/possible,criteria,evaluatorVersion:1,assistance:kind==='practice'?'practice':'unverified'};
+      const attempt:Attempt={...r,id:submissionId,activityId,kind,submittedAt:new Date(this.clock()).toISOString(),passed,earned,possible,percent:earned*100/possible,criteria,evaluatorVersion:1,assistance:kind==='practice'?'practice':'unverified'};
       this.db.prepare('INSERT INTO learning_attempts VALUES(?,?,?,?,?,?,?,?)').run(submissionId,r.courseId,r.revisionId,r.lessonId,activityId,Number(passed),payload,JSON.stringify(attempt));
       if(passed&&kind!=='practice')for(const c of criteria.filter(c=>c.correct)){
         const already=this.db.prepare(`WITH RECURSIVE compatible(revision_id) AS (SELECT ? UNION SELECT c.source_revision FROM content_compatible c JOIN compatible x ON c.revision_id=x.revision_id WHERE c.course_id=? AND c.lesson_id=?) SELECT 1 FROM learning_evidence e JOIN compatible x ON x.revision_id=e.revision_id WHERE e.course_id=? AND e.lesson_id=? AND e.activity_id=? AND e.question_id=? LIMIT 1`).get(r.revisionId,r.courseId,r.lessonId,r.courseId,r.lessonId,activityId,c.questionId);
@@ -142,7 +156,8 @@ export class LearningService{
         const e:Evidence={id:randomUUID(),attemptId:submissionId,questionId:c.questionId,objectiveId:c.objectiveId,kind:'theory',assistance:'unverified'};
         this.db.prepare('INSERT OR IGNORE INTO learning_evidence VALUES(?,?,?,?,?,?,?,?)').run(e.id,e.attemptId,r.courseId,r.revisionId,r.lessonId,activityId,e.questionId,JSON.stringify(e));
       }
-      return {attempt,progress:this.progress(r,l),evidence:this.evidence(submissionId),replayed:false};
+      const progress=this.progress(r,l),progression=this.progression.finalize(attempt,l,activity,progress,prior);
+      return {attempt,progress,evidence:this.evidence(submissionId),replayed:false,progression};
     });
   }
   private evidence(attemptId:string):Evidence[]{return this.db.prepare('SELECT result FROM learning_evidence WHERE attempt_id=? ORDER BY question_id').all(attemptId).map(x=>JSON.parse(String(x.result)) as Evidence);}
