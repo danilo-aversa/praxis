@@ -63,10 +63,10 @@ it('native stack/queue preserves LIFO/FIFO and explicitly handles full/empty; BF
 });
 it('rejects unknown version, host fields, nonfinite/oversize inputs, malformed graphs, actions and scenario refs',()=>{
  const d=search([1,2],2);
- for(const invalid of [{...d,schemaVersion:9},{...d,script:'process.exit()'},{...d,config:{...d.config,host:'shell'}},search([NaN],1),search([1],Infinity),search(Array(65).fill(1),1)])expect(()=>definition(invalid)).toThrow();
+ for(const invalid of [{...d,schemaVersion:9},{...d,script:'process.exit()'},{...d,config:{...d.config,host:'shell'}},search([NaN],1),search([1],Infinity),search(Array(3),1),search(Array(65).fill(1),1)])expect(()=>definition(invalid)).toThrow();
  expect(()=>config({type:'stack-queue',mode:'stack',capacity:0,values:[]})).toThrow();
  expect(()=>config({type:'graph-traversal',nodes:['a'],edges:[{from:'a',to:'b'}],start:'a'})).toThrow();
- expect(()=>preview(d,[{kind:'remove'}])).toThrow();
+ expect(()=>preview(d,[{kind:'remove'}])).toThrow();expect(()=>preview(d,Array(1))).toThrow();
  expect(()=>preview(templates[1]!.defaultDefinition,Array(129).fill({kind:'remove'}))).toThrow();
  const l=sample();l.tasks[0]!.scenario!.blockId='missing';expect(()=>lesson(l)).toThrow('Unknown scenario');
  const bad=sample();bad.tasks[0]!.scenario!.metric='size';expect(()=>lesson(bad)).toThrow('incompatible');
@@ -100,7 +100,7 @@ it('authoring/import/export v2, explicit scenario finalization, rollback, replay
  const passed=req(1);f.db.exec("CREATE TRIGGER reject_explorer_grant BEFORE INSERT ON progression_grants BEGIN SELECT RAISE(ABORT,'Injected Explorer rollback'); END;");
  expect(()=>f.explorer.submitExplorerScenario(passed)).toThrow('Injected Explorer rollback');expect(f.learning.listAttempts(r).items).toHaveLength(2);expect(f.learning.progression.getProfile().level.xp).toBe(0);
  f.db.exec('DROP TRIGGER reject_explorer_grant');
- const result=f.explorer.submitExplorerScenario(passed);expect(result.attempt.passed).toBe(true);expect(result.progress.coreSucceeded).toContain('trace-task');expect(result.progression!.grants[0]).toMatchObject({kind:'core',xp:20});expect(result.evidence[0]?.modelObservation).toMatchObject({metric:'binary-index',observed:1,prediction:1,predicateSatisfied:true});
+ const result=f.explorer.submitExplorerScenario(passed);expect(result.attempt.passed).toBe(true);expect(result.progress.coreSucceeded).toContain('trace-task');expect(result.progression!.grants[0]).toMatchObject({kind:'core',xp:20});expect(result.evidence[0]?.modelObservation).toMatchObject({metric:'binary-index',observed:1,prediction:1,predicateSatisfied:true,steps:3});expect(result.evidence[0]?.modelObservation?.traceDigest).toMatch(/^[a-f0-9]{64}$/);
  expect(f.learning.progression.listLearningEvidence().items[0]?.modelObservation).toEqual(result.evidence[0]?.modelObservation);
  expect(f.explorer.submitExplorerScenario(req(1)).progression!.grants).toEqual([]);
  const complete=s;s=f.explorer.commandExplorer(s.id,s.version,{kind:'reset'});expect(f.explorer.submitExplorerScenario(passed).replayed).toBe(true);expect(()=>f.explorer.submitExplorerScenario({...passed,prediction:9})).toThrow('conflict');
@@ -119,6 +119,29 @@ it('authoring/import/export v2, explicit scenario finalization, rollback, replay
  const copied=f.explorer.openExplorer({...model,revisionId:next.revisionId});expect(copied.id).not.toBe(s.id);expect(copied.frame).toEqual(s.frame);expect(f.learning.getLesson({...r,revisionId:next.revisionId}).progress.completed).toBe(true);
  const fork=f.author.openRevisionDraft(c.id,next.revisionId,true),clone=(await f.author.commitDraft(token(fork))).course;let cloned=f.explorer.openExplorer({...model,courseId:clone.id,revisionId:clone.revisionId});cloned=advance(f.explorer,cloned);
  const before=f.learning.progression.getProfile().level.xp;expect(f.explorer.submitExplorerScenario({sessionId:cloned.id,version:cloned.version,submissionId:randomUUID(),activityId:'trace-task',prediction:1}).progression!.grants).toEqual([]);expect(f.learning.progression.getProfile().level.xp).toBe(before);
+},30000);
+it('evaluates actual graph and sequence scenario tasks; rejects changed config and invalid last operation',async()=>{
+ const f=setup(),doc=sample();
+ const sequence:ModelDefinition={schemaVersion:1,title:'Bounded stack',description:'Observe removal order',config:{type:'stack-queue',mode:'stack',capacity:2,values:[1,2]}};
+ const graph=templates[2]!.defaultDefinition;
+ doc.blocks.push({id:'sequence-model',type:'explorer',definition:sequence},{id:'graph-model',type:'explorer',definition:graph});
+ doc.tasks[1]={...doc.tasks[1]!,questions:[],passPercent:100,scenario:{id:'graph-observation',blockId:'graph-model',objectiveId:'cost',metric:'visited-count',operator:'eq',value:4}};
+ doc.tasks[2]={...doc.tasks[2]!,questions:[],passPercent:100,scenario:{id:'sequence-observation',blockId:'sequence-model',objectiveId:'trace',metric:'removed',operator:'eq',value:2}};
+ let d=f.author.createDraft({title:'Original sequence and graph scenarios',language:'en',author:'Praxis test',license:'CC0-1.0'});
+ d=f.author.saveDraftOutline(token(d),{...d.outline,summary:'Native model observations',modules:[{id:'m',title:'Models',lessons:[{id:'linear',title:doc.title}]}]});
+ d=f.author.saveDraftLesson(token(d),doc);expect(f.author.validateDraft(token(d)).valid).toBe(true);
+ const c=(await f.author.commitDraft(token(d))).course,r={kind:'lesson' as const,courseId:c.id,revisionId:c.revisionId,lessonId:'linear'},e=f.explorer;
+ let g=e.openExplorer({...r,blockId:'graph-model'});g=advance(e,g);
+ const grade=(s:ExplorerSession,activityId:string,prediction:number)=>e.submitExplorerScenario({sessionId:s.id,version:s.version,submissionId:randomUUID(),activityId,prediction});
+ expect(grade(g,'cost-task',4).progression!.grants[0]).toMatchObject({kind:'core',xp:20});
+ let q=e.openExplorer({...r,blockId:'sequence-model'});
+ q=e.commandExplorer(q.id,q.version,{kind:'configure',config:{type:'stack-queue',mode:'queue',capacity:2,values:[2,1]}});
+ q=e.commandExplorer(q.id,q.version,{kind:'remove'});expect(grade(q,'advanced-task',2).attempt.passed).toBe(false);
+ q=e.commandExplorer(q.id,q.version,{kind:'configure',config:sequence.config});
+ q=e.commandExplorer(q.id,q.version,{kind:'remove'});q=e.commandExplorer(q.id,q.version,{kind:'insert',value:3});
+ expect(grade(q,'advanced-task',2).attempt.passed).toBe(false);
+ q=e.commandExplorer(q.id,q.version,{kind:'back'});expect(grade(q,'advanced-task',2).progression!.grants[0]).toMatchObject({kind:'advanced',xp:30});
+ expect(f.learning.progression.getProfile().level.xp).toBe(50);
 },30000);
 it('migrates v5 with old v1 learning, progression and evidence intact; rejects v1 carrying model and v3 unsupported',async()=>{
  const f=setup();const old=writeFixture(join(f.root,'old.praxis-course'));expect((await f.learning.importCourse(old)).status).toBe('imported');
