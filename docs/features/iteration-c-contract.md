@@ -9,3 +9,9 @@ Profile's fixed registry uses indexed per-objective theoretical/retention counte
 Direct getLearningPath(id) returns exactly one selected path and current resource availability/completion. It does not scan the path list. Repeated references to one revision reuse a temporary per-path course projection; no persistent parsed-content cache.
 
 All attempted prompts (including incorrect graded attempts and formative self-checks) are marked seen; historical reconciliation considers all old attempted lessons, reserves only provable passing slots, and never claims a fresh variant while history is unresolved. Deferred candidates explicitly carry policy version 1 and are never silently regraded under a future policy. Replay returns the persisted result and the current actual grant receipt. No new write transaction is taken for an empty deferred queue.
+
+Historical reservation uses the existing proven compatible-revision ancestry (at the pre-C cutoff), including full completion assembled across compatible revisions. A shown review question is marked seen atomically with session creation, even if postponed before submission. No reward/evidence from merely opening the question.
+
+## Provisional simulation (original CC0 sample)
+
+Linear lesson: two core tasks + final + advanced + full = 220 XP (Algorithms 135, Computational reasoning 85). Binary lesson: two core + final = 140 XP, no advanced/full bonus (Algorithms 84, reasoning 56). Combined 360 XP = profile L3, 240 XP to L4. Developer projection floor(219×0.4+0×0.4+0×0.2)=87 XP/L1; Architect floor(219×0.4+141×0.6)=172 XP/L2; Tester floor(141×0.6+0×0.4)=84 XP/L1. Four objectives × five due successful reviews add at most 200 XP = 560/L3, not a practical credential. Exact threshold tests 0/99/100/299/300/599/600; initial balancing illustration, not calibrated proficiency.

@@ -32,11 +32,11 @@ jobs:
       - name: Independent C native IPC
         if: steps.build.outcome == 'success'
         run: |
-          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a -s "-screen 0 1920x1080x24" pnpm exec node tests/qa/progression-service-acceptance.mjs; else pnpm exec node tests/qa/progression-service-acceptance.mjs; fi
+          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a -s "-screen 0 1920x1080x24" node tests/qa/progression-service-acceptance.mjs; else node tests/qa/progression-service-acceptance.mjs; fi
       - name: Independent C native UI
         if: always() && steps.build.outcome == 'success'
         run: |
-          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a -s "-screen 0 1920x1080x24" pnpm exec node tests/qa/progression-ui-acceptance.mjs; else pnpm exec node tests/qa/progression-ui-acceptance.mjs; fi
+          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a -s "-screen 0 1920x1080x24" node tests/qa/progression-ui-acceptance.mjs; else node tests/qa/progression-ui-acceptance.mjs; fi
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:

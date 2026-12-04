@@ -12,7 +12,7 @@ import {token,conceptInput} from './content-session.mjs';
 async function editClosed(s,fn){await s.close();const db=new DatabaseSync(join(s.state.paths.database,'praxis.sqlite'));try{fn(db);}finally{db.close();}await s.restart();}
 const output=process.env.PRAXIS_QA_PROGRESSION_OUTPUT??'qa-output/progression';
 const report={schema:1,sourceSha:process.env.QA_PACKAGE_SHA??process.env.GITHUB_SHA??'local',harnessSha:process.env.GITHUB_SHA??'local',platform:process.platform,packaged:!!process.env.PRAXIS_QA_EXECUTABLE,scenarios:[],errors:[]};
-let s;const check=async(name,fn)=>{await fn();report.scenarios.push(name);console.log('PROGRESSION PASS '+name);};
+let s;const check=async(name,fn)=>{console.log('PROGRESSION BEGIN '+name);await fn();report.scenarios.push(name);console.log('PROGRESSION PASS '+name);};
 const f=makeProgressionCourse(),r=reference(f),l=f.lessons[0],r2=reference(f,1),l2=f.lessons[1];
 let accepted,coreInput,finalInput,path,concept,reviewItem;
 try{
@@ -81,6 +81,8 @@ try{
      for(const q of [...lesson.tasks.flatMap(a=>a.questions),...lesson.finalAssessment.questions,...lesson.blocks.filter(b=>b.type==='quiz').map(b=>b.question)])q.objectiveId='rekeyed';
      lesson.objectives.push({id:'extra',text:'Independent additional objective for regrouped credit.'});
      lesson.tasks[0].questions.push({...structuredClone(lesson.tasks[0].questions[0]),id:'extra-q',objectiveId:'extra',prompt:'Which additional condition is satisfied?'});
+     // Valid archive must assess every objective in the final, even though this test only submits Core.
+     lesson.finalAssessment.questions.push({...structuredClone(lesson.finalAssessment.questions[1]),id:'extra-final-q',objectiveId:'extra',prompt:'Which additional condition is retained?' });
    }});
    assert.equal((await s.importBytes('regrouped',rekeyed.archive)).status,'imported');
    const result=await submit(reference(rekeyed),rekeyed.lessons[0].tasks[0]);assert.equal(result.attempt.passed,true);assert.equal(result.progression.grants.length,0);
@@ -212,5 +214,5 @@ try{
  });
  assert.deepEqual(s.errors,[]);assert.deepEqual(s.requests,[]);
  console.log('PRAXIS_PROGRESSION_SERVICE_PASS '+JSON.stringify({platform:process.platform,packaged:report.packaged,scenarios:report.scenarios.length}));
-}catch(error){report.errors.push(String(error));throw error;}
+}catch(error){report.errors.push(String(error));console.error('PROGRESSION SERVICE FAILURE',error);throw error;}
 finally{if(s){try{report.pageErrors=s.errors;report.externalRequests=s.requests;await writeFile(join(output,'service.json'),JSON.stringify(report,null,2));}finally{await s.dispose();}}}
