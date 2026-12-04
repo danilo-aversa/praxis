@@ -19,7 +19,7 @@ const button=(name,root=main())=>root.getByRole('button',{name,exact:true});
 const field=(name,root=main())=>root.getByLabel(name,{exact:true});
 const heading=name=>main().getByRole('heading',{name,exact:true});
 const call=(method,...args)=>ipc(page,method,...args);
-const check=async(name,fn)=>{await fn();report.scenarios.push(name);console.log('PROGRESSION UX PASS '+name);};
+const check=async(name,fn)=>{console.log('PROGRESSION UX START '+name);await fn();report.scenarios.push(name);console.log('PROGRESSION UX PASS '+name);};
 const epoch=Date.UTC(2026,11,1,10);
 const clock=days=>writeFile(join(session.dir,'bootstrap','qa-clock-ms.txt'),String(epoch+days*86400000));
 const capture=async(name,width=1024,scale=1)=>{
@@ -44,10 +44,10 @@ const submitActivityUI=async(a,start)=>{
 const findAndAdd=async(query,kind,predicate)=>{
   await field('Find path resources').fill(query);await field('Resource type').selectOption(kind);await button('Search path resources').click();
   const actual=await call('searchContent',{query,kind,offset:0,limit:20});const h=actual.items.find(predicate);assert.ok(h,'Missing actual resource search hit: '+query);
-  await button('Add '+h.title).click();
+  await button('Add '+h.title).click();console.log('PATH added '+h.title);
 };
 try{
-  session=await startLearningSession({output});page=session.page;await clock(0);
+  session=await startLearningSession({output});page=session.page;page.setDefaultTimeout(10000);page.setDefaultNavigationTimeout(15000);await clock(0);
   const fixture=courseFixture({mutateLesson:lessons=>{lessons[0].objectives[0].text='Trace a linear search and determine the first matching index.';lessons[1].objectives[0].text='Maintain the sorted search interval and choose the correct half.';}});
   const imported=await session.importBytes('progression-ui',fixture.archive);assert.equal(imported.status,'imported');
   const concept=await call('saveConcept',{label:'Retrieval conditions',aliases:[],definition:'Conditions for recalling learned material.',explanation:'Original supplemental UI fixture.',topicIds:[],language:'en'});
@@ -89,14 +89,15 @@ try{
     await findAndAdd(names.course,'course',h=>h.locator.courseId===ids.course);
     await findAndAdd(concept.label,'concept',h=>h.locator.conceptId===concept.id);
     const rows=()=>main().locator('li[aria-label^="Step "]');assert.equal(await rows().count(),3);
-    await button('Move up',rows().nth(1)).click();await disclose('Step options',rows().nth(2));await field('Optional resource',rows().nth(2)).check();await field('Add prerequisite',rows().nth(2)).selectOption({index:1});
+    await button('Move up',rows().nth(1)).click();await disclose('Step options',rows().nth(2));console.log('PATH before native switch');const toggle=rows().nth(2).getByRole('switch',{name:'Optional resource'});await toggle.click();assert.equal(await toggle.isChecked(),true);console.log('PATH after native switch');await field('Add prerequisite',rows().nth(2)).selectOption({index:1});
     await nav('Settings').click();await main().getByText('Save or discard this learning path before leaving.',{exact:true}).waitFor();
-    await button('Save learning path').click();await heading('Review search fundamentals').waitFor();
+    console.log('PATH before save');await button('Save learning path').click();await heading('Review search fundamentals').waitFor();console.log('PATH saved');
     let path=(await call('listLearningPaths',0,20)).items[0];assert.deepEqual(path.steps.map(s=>s.resource.kind),['course','lesson','concept']);assert.equal(path.steps[2].optional,true);assert.equal(path.steps[2].prerequisites[0],path.steps[0].id);
     await button('Skip optional step').click();await main().getByText('Optional resource skipped.',{exact:true}).waitFor();path=(await call('listLearningPaths',0,20)).items[0];assert.equal(path.steps[2].skipped,true);
-    await button('Open '+concept.label).click();await heading('Knowledge Base').waitFor();await heading(concept.label).waitFor();await button('Return to profile').click();await heading('Review search fundamentals').waitFor();
-    await button('Open '+names.first).click();await main().getByRole('article',{name:'Lesson content'}).waitFor();await button('Return to profile').click();await heading('Review search fundamentals').waitFor();
+    console.log('PATH before concept return');await button('Open '+concept.label).click();await heading('Knowledge Base').waitFor();await heading(concept.label).waitFor();await button('Return to profile').click();await heading('Review search fundamentals').waitFor();
+    console.log('PATH before Reader return');await button('Open '+names.first).click();await main().getByRole('article',{name:'Lesson content'}).waitFor();await button('Return to profile').click();await heading('Review search fundamentals').waitFor();
     await capture('path-detail');
+    await session.restart();page=session.page;page.setDefaultTimeout(10000);await openProfile();await openTab('Learning paths');await button('Review search fundamentals').click();await heading('Review search fundamentals').waitFor();assert.equal((await call('getLearningPath',path.id)).steps[2].skipped,true);
   });
   await check('actual 200 percent geometry and explicit draft discard',async()=>{
     await nav('Settings').click();await field('Text scale').selectOption('2');await page.waitForFunction(async()=> (await window.praxis.getAppearance()).textScale===2);
@@ -107,4 +108,4 @@ try{
   });
   assert.deepEqual(session.errors,[]);assert.deepEqual(session.requests,[]);
   console.log('PROGRESSION_UX '+JSON.stringify({scenarios:report.scenarios,screens:report.screens.map(s=>({name:s.name,counts:s.counts}))}));
-}finally{await writeFile(join(output,'report.json'),JSON.stringify(report,null,2));await session?.dispose();}
+}catch(error){report.failure=String(error);console.error(error);if(page){try{report.failureText=(await page.locator('body').innerText({timeout:3000})).slice(0,12000);await page.screenshot({path:join(output,'failure.png'),timeout:5000});}catch{}}throw error;}finally{await writeFile(join(output,'report.json'),JSON.stringify(report,null,2));await session?.dispose();}

@@ -40,8 +40,9 @@ export class LearningService{
   private fileDigest(r:Revision){const path=this.path(r.file_id);const stat=regular(path);insist(stat.size<=zipLimits.archive,'Managed archive exceeds size limit');return digestFile(path);}
   authored(r:Revision,lessonId:string):AuthoredLesson{
     const entry=this.manifest(r).modules.flatMap(m=>m.lessons).find(l=>l.id===lessonId);
-    insist(entry,'Lesson not installed');const file=this.path(r.file_id);regular(file);
-    const zip=new CourseZip(file);try{const l=readLesson(zip,entry);const st=regular(file);this.lastAnchorIndex={fileId:r.file_id,lessonId,signature:JSON.stringify([st.dev,st.ino,st.size,st.mtimeMs,st.ctimeMs]),blocks:new Set(l.blocks.map(b=>b.id))};return l;}finally{zip.close();}
+    insist(entry,'Lesson not installed');const file=this.path(r.file_id),before=regular(file);
+    const signature=(st:ReturnType<typeof regular>)=>JSON.stringify([st.dev,st.ino,st.size,st.mtimeMs,st.ctimeMs]);
+    const zip=new CourseZip(file);try{const l=readLesson(zip,entry),st=regular(file);insist(signature(before)===signature(st),'Managed course changed during lesson read');this.lastAnchorIndex={fileId:r.file_id,lessonId,signature:signature(st),blocks:new Set(l.blocks.map(b=>b.id))};return l;}finally{zip.close();}
   }
   private successes(r:LessonRef){return new Set(this.db.prepare(`WITH RECURSIVE compatible(revision_id) AS (SELECT ? UNION SELECT c.source_revision FROM content_compatible c JOIN compatible x ON c.revision_id=x.revision_id WHERE c.course_id=? AND c.lesson_id=?) SELECT DISTINCT a.activity_id FROM learning_attempts a JOIN compatible x ON x.revision_id=a.revision_id WHERE a.course_id=? AND a.lesson_id=? AND a.passed=1`).all(r.revisionId,r.courseId,r.lessonId,r.courseId,r.lessonId).map(x=>String(x.activity_id)));}
   private progress(r:LessonRef,l:{tasks:{id:string;kind:'core'|'advanced'}[];finalAssessment:{id:string}},passed=this.successes(r)):LessonProgress{
@@ -92,8 +93,8 @@ export class LearningService{
     insist(hit?cached.blocks.has(blockId):this.authored(revision,r.lessonId).blocks.some(b=>b.id===blockId),'Unknown reading anchor');
     const validated=performance.now();
     const previous=this.anchor(r),updatedAt=previous?.blockId===blockId?previous.updatedAt:new Date().toISOString();
-    const resume=this.getResume();
-    if(previous?.blockId===blockId&&resume?.courseId===r.courseId&&resume.revisionId===r.revisionId&&resume.lessonId===r.lessonId){if(process.env.PRAXIS_READER_TRACE==='1')console.log('PRAXIS_READER_STAGE '+JSON.stringify({operation:'saveAnchor',indexHit:hit,noOp:true,validateMs:validated-start,totalMs:performance.now()-start}));return previous;}
+    const resume=this.db.prepare('SELECT course_id,revision_id,lesson_id FROM learning_resume WHERE singleton=1').get();
+    if(previous?.blockId===blockId&&resume?.course_id===r.courseId&&resume.revision_id===r.revisionId&&resume.lesson_id===r.lessonId){if(process.env.PRAXIS_READER_TRACE==='1')console.log('PRAXIS_READER_STAGE '+JSON.stringify({operation:'saveAnchor',indexHit:hit,noOp:true,validateMs:validated-start,totalMs:performance.now()-start}));return previous;}
     const result=tx(this.db,()=>{
       this.db.prepare('INSERT INTO learning_anchors VALUES(?,?,?,?,?) ON CONFLICT(course_id,revision_id,lesson_id) DO UPDATE SET block_id=excluded.block_id,updated_at=excluded.updated_at').run(r.courseId,r.revisionId,r.lessonId,blockId,updatedAt);
       this.db.prepare('INSERT INTO learning_resume VALUES(1,?,?,?) ON CONFLICT(singleton) DO UPDATE SET course_id=excluded.course_id,revision_id=excluded.revision_id,lesson_id=excluded.lesson_id').run(r.courseId,r.revisionId,r.lessonId);

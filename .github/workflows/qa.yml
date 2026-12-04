@@ -26,7 +26,11 @@ jobs:
       - run: pnpm typecheck
       - run: node tests/qa/design-system.mjs
       - run: pnpm build
+      - name: Unchanged shared stress audit
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a -s "-screen 0 1920x1080x24" pnpm exec node tests/ui/run-stress-audit.mjs; else pnpm exec node tests/ui/run-stress-audit.mjs; fi
       - name: Native progression UI acceptance
+        if: always()
         run: |
           if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a -s "-screen 0 1920x1080x24" pnpm exec node tests/ui/run-progression-ui.mjs; else pnpm exec node tests/ui/run-progression-ui.mjs; fi
       - name: Supplemental B regression
