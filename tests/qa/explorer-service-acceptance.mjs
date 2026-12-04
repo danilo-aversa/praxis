@@ -40,9 +40,9 @@ try{
  await check('native stack/queue LIFO/FIFO with explicit full/empty, mutation counts and deterministic state',async()=>{
    const actions=[{kind:'remove'},{kind:'insert',value:10},{kind:'insert',value:20},{kind:'insert',value:30},{kind:'remove'},{kind:'remove'},{kind:'remove'}];
    for(const mode of ['stack','queue']){
-     const expected=sequenceReference([],2,mode,actions);let operations=0;
-     for(let i=0;i<actions.length;i++){const a=expected[i],frame=await preview(sequenceConfig(mode),actions.slice(0,i+1));if(a.status==='ok')operations++;
-       assert.equal(frame.state.type,'stack-queue');assert.deepEqual(frame.state.values,a.items);assert.equal(frame.state.removed,a.output);assert.equal(frame.state.operations,operations);
+     const expected=sequenceReference([],2,mode,actions);let operations=0,lastRemoved=null;
+     for(let i=0;i<actions.length;i++){const a=expected[i],frame=await preview(sequenceConfig(mode),actions.slice(0,i+1));if(a.status==='ok'){operations++;if(actions[i].kind==='remove')lastRemoved=a.output;}
+       assert.equal(frame.state.type,'stack-queue');assert.deepEqual(frame.state.values,a.items);assert.equal(frame.state.removed,lastRemoved);assert.equal(frame.state.operations,operations);
        assert.equal(frame.state.message,a.status==='ok'?(actions[i].kind==='insert'?'inserted':'removed'):a.status);
        assert.equal(observation(frame,'size'),a.items.length);assert.deepEqual(await preview(sequenceConfig(mode),actions.slice(0,i+1)),frame);
      }
@@ -107,12 +107,15 @@ try{
    const lesson=await call('getLesson',r);assertPublicLesson(lesson);assert.equal(lesson.progress.completed,false);
    embedded=await call('openExplorer',modelRef(r));assert.equal(embedded.available,true);assert.deepEqual(embedded.ref,modelRef(r));
    await assert.rejects(call('submitActivity',{...r,submissionId:randomUUID(),activityId:'core',answers:{}}));
-   const incomplete=await call('submitExplorerScenario',submission(embedded)).catch(()=>null);if(incomplete)assert.equal(incomplete.attempt.passed,false);
    embedded=await finish(call,embedded);assert.deepEqual(embedded.frame,await preview(searchConfig,steps(6)));
    assert.deepEqual(await ledger(call),initialLedger);assert.equal((await call('getLesson',r)).progress.coreSucceeded.length,0);
    await call('saveAnchor',r,modelRef(r).blockId);await s.restart();const reopened=await call('openExplorer',modelRef(r));assert.equal(reopened.id,embedded.id);assert.deepEqual(reopened.frame,embedded.frame);assert.equal((await call('getLesson',r)).anchor.blockId,modelRef(r).blockId);embedded=reopened;
  });
  await check('qualifying numeric scenario, idempotent receipts, replay/restart/fork no duplicate grant or practical mastery',async()=>{
+   const initial=await call('openExplorer',templateRef('search-comparison'));await assert.rejects(call('submitExplorerScenario',submission(initial)));
+   embedded=await command(embedded,{kind:'reset'});const incomplete=await call('submitExplorerScenario',submission(embedded)).catch(()=>null);if(incomplete)assert.equal(incomplete.attempt.passed,false);assert.equal((await call('getProfile')).level.xp,0);
+   embedded=await command(embedded,{kind:'configure',config:{...searchConfig,target:7}});embedded=await finish(call,embedded);const changed=await call('submitExplorerScenario',submission(embedded,3)).catch(()=>null);if(changed)assert.equal(changed.attempt.passed,false);assert.equal((await call('getProfile')).level.xp,0);
+   embedded=await command(embedded,{kind:'configure',config:searchConfig});embedded=await finish(call,embedded);
    const wrong=await call('submitExplorerScenario',submission(embedded,4));assert.equal(wrong.attempt.passed,false);assert.equal((await call('getProfile')).level.xp,0);
    const payload=submission(embedded);accepted=await call('submitExplorerScenario',payload);assert.equal(accepted.attempt.passed,true);assert.equal(accepted.progression.grants.length,1);assert.equal(accepted.progression.grants[0].kind,'core');assert.equal(accepted.progression.grants[0].xp,20);
    assert.ok(accepted.evidence.some(e=>e.kind==='theory'&&e.objectiveId==='objective'));
