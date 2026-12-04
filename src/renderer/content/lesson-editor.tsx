@@ -24,6 +24,7 @@ function makeBlock(type:BlockType,objectiveId:string):EditableBlock{
     case 'code':return {id,type,language:'text',code:''};
     case 'diagram':return {id,type,description:'',nodes:[{id:newId('node'),label:''}],edges:[]};
     case 'quiz':return {id,type,question:question(objectiveId)};
+    case 'explorer':return {id,type,definition:{schemaVersion:1,title:'Search comparison',description:'Compare search probes.',config:{type:'search-comparison',values:[1,3,5],target:3}}};
   }
 }
 function replace<T>(items:readonly T[],index:number,next:T):T[]{return items.map((item,i)=>i===index?next:item);}
@@ -57,6 +58,7 @@ function BlockEditor({block,onChange,objectives}:{block:EditableBlock;onChange:(
   if(block.type==='text')return <TextArea label="Text" rows={5} value={block.text} maxLength={32000} onChange={e=>onChange({...block,text:e.currentTarget.value})}/>;
   if(block.type==='code')return <div className="px-author-stack"><TextField label="Language" maxLength={32} value={block.language} onChange={e=>onChange({...block,language:e.currentTarget.value})}/><TextArea label="Code" rows={6} value={block.code} maxLength={32000} onChange={e=>onChange({...block,code:e.currentTarget.value})}/></div>;
   if(block.type==='quiz')return <QuestionEditor value={block.question} objectives={objectives} onChange={question=>onChange({...block,question})}/>;
+  if(block.type==='explorer')return <p>Explorer editor is unavailable in this Development-only renderer.</p>;
   const options=block.nodes.map((n,i)=>({value:n.id,label:n.label||'Node '+(i+1)}));
   return <div className="px-author-stack">
     <TextArea label="Diagram description" rows={2} value={block.description} maxLength={4000} onChange={e=>onChange({...block,description:e.currentTarget.value})}/>

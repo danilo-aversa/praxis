@@ -52,6 +52,7 @@ export function SemanticBlock({block,onSubmit,busy,preview=false}:{block:Block;o
     case 'code':return <CodeExample language={block.language} code={block.code}/>;
     case 'diagram':return <Diagram nodes={block.nodes} edges={block.edges} description={block.description}/>;
     case 'quiz':return <ActivityForm key={block.id} kind="practice" activity={{id:block.id,title:'Self-check',instructions:'',questions:[block.question],passPercent:100}} busy={busy} onSubmit={onSubmit} preview={preview}/>;
+    case 'explorer':return <Notice kind="error">Explorer renderer is unavailable in this Development-only candidate.</Notice>;
     default:{const unknown:never=block;return <Notice kind="error">Unsupported lesson block: {String((unknown as Block).type)}</Notice>;}
   }
 }

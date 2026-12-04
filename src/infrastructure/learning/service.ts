@@ -2,7 +2,8 @@ import type { DatabaseSync } from 'node:sqlite';
 import { closeSync,copyFileSync,existsSync,fsyncSync,fstatSync,readSync,lstatSync,mkdirSync,openSync,renameSync,unlinkSync,constants } from 'node:fs';
 import { join } from 'node:path';
 import { createHash,randomUUID } from 'node:crypto';
-import type { Anchor,Attempt,CourseDetails,CourseSummary,Evidence,ImportResult,Lesson,LessonProgress,LessonRef,Page,Submission,SubmissionResult } from '../../shared/learning.ts';
+import type { ExplorerScenarioSubmission,ScenarioObservation,ModelDefinition } from '../../shared/explorer.ts';
+import type { Anchor,Attempt,CriterionResult,CourseDetails,CourseSummary,Evidence,ImportResult,Lesson,LessonProgress,LessonRef,Page,Submission,SubmissionResult } from '../../shared/learning.ts';
 import { canonical } from '../storage/config.ts';
 import type { Janitor } from '../storage/janitor.ts';
 import { CourseZip,zipLimits } from './zip.ts';
@@ -119,7 +120,7 @@ export class LearningService{
     const rows=this.db.prepare('SELECT result FROM learning_attempts WHERE course_id=? AND revision_id=? AND lesson_id=? ORDER BY rowid DESC LIMIT ? OFFSET ?').all(r.courseId,r.revisionId,r.lessonId,n+1,o);
     return {items:rows.slice(0,n).map(x=>JSON.parse(String(x.result)) as Attempt),nextOffset:rows.length>n?o+n:null};
   }
-  submit(input:unknown):SubmissionResult{
+  submit(input:unknown,verified?:{request:ExplorerScenarioSubmission;observation:ScenarioObservation;correct:boolean}):SubmissionResult{
     const s=obj(input,['courseId','revisionId','lessonId','submissionId','activityId','answers']);
     const r=ref({courseId:s.courseId,revisionId:s.revisionId,lessonId:s.lessonId}),activityId=id(s.activityId);
     insist(typeof s.submissionId==='string'&&s.submissionId.length===36&&uuid.test(s.submissionId),'Invalid submission UUID');const submissionId=s.submissionId.toLowerCase();
@@ -130,10 +131,12 @@ export class LearningService{
     else if(l.finalAssessment.id===activityId){kind='final';activity=l.finalAssessment;}
     else if(practice?.type==='quiz'){kind='practice';activity={id:activityId,title:'Practice',instructions:'Practice',questions:[practice.question],passPercent:100};}
     else throw Error('Unknown activity');
+    insist(!!task?.scenario===!!verified,'Scenario task requires native Explorer submission');
+    if(verified)insist(verified.observation.scenarioId===task?.scenario?.id&&verified.observation.blockId===task?.scenario?.blockId,'Scenario identity mismatch');
     const answers=obj(s.answers,activity.questions.map(q=>q.id));
     for(const q of activity.questions)insist(q.choices.some(c=>c.id===answers[q.id]),'Unknown or missing choice');
     const normalized:Submission={...r,submissionId,activityId,answers:Object.fromEntries(activity.questions.map(q=>[q.id,String(answers[q.id])]))};
-    const payload=JSON.stringify(normalized);
+    const payload=JSON.stringify(verified?{...normalized,explorer:verified.request}:normalized);
     this.progression.reconcileHistory();
     return tx(this.db,()=>{
       const existing=this.db.prepare('SELECT payload,result FROM learning_attempts WHERE id=?').get(submissionId);
@@ -143,10 +146,11 @@ export class LearningService{
       }
       const prior=this.progress(r,l);
       if(kind==='final')insist(prior.finalEligible,'Core Tasks must succeed before Final Assessment');
-      const criteria=activity.questions.map(q=>{
+      const criteria:CriterionResult[]=activity.questions.map(q=>{
         const selectedChoiceId=normalized.answers[q.id]!,correct=selectedChoiceId===q.correctChoiceId;
         return {questionId:q.id,objectiveId:q.objectiveId,selectedChoiceId,correct,earned:correct?q.weight:0,possible:q.weight,critical:q.critical,feedback:q.feedback};
       });
+      if(verified&&task?.scenario){criteria.push({questionId:task.scenario.id,objectiveId:task.scenario.objectiveId,selectedChoiceId:String(verified.request.prediction),correct:verified.correct,earned:Number(verified.correct),possible:1,critical:true,feedback:verified.correct?'Qualifying native model observation recorded.':'The recorded observation does not meet the scenario and submitted answer.',modelObservation:verified.observation});}
       const earned=criteria.reduce((n,c)=>n+c.earned,0),possible=criteria.reduce((n,c)=>n+c.possible,0);
       const passed=earned*100>=possible*activity.passPercent&&criteria.every(c=>!c.critical||c.correct);
       const attempt:Attempt={...r,id:submissionId,activityId,kind,submittedAt:new Date(this.clock()).toISOString(),passed,earned,possible,percent:earned*100/possible,criteria,evaluatorVersion:1,assistance:kind==='practice'?'practice':'unverified'};
@@ -154,12 +158,20 @@ export class LearningService{
       if(passed&&kind!=='practice')for(const c of criteria.filter(c=>c.correct)){
         const already=this.db.prepare(`WITH RECURSIVE compatible(revision_id) AS (SELECT ? UNION SELECT c.source_revision FROM content_compatible c JOIN compatible x ON c.revision_id=x.revision_id WHERE c.course_id=? AND c.lesson_id=?) SELECT 1 FROM learning_evidence e JOIN compatible x ON x.revision_id=e.revision_id WHERE e.course_id=? AND e.lesson_id=? AND e.activity_id=? AND e.question_id=? LIMIT 1`).get(r.revisionId,r.courseId,r.lessonId,r.courseId,r.lessonId,activityId,c.questionId);
         if(already)continue;
-        const e:Evidence={id:randomUUID(),attemptId:submissionId,questionId:c.questionId,objectiveId:c.objectiveId,kind:'theory',assistance:'unverified'};
+        const e:Evidence={id:randomUUID(),attemptId:submissionId,questionId:c.questionId,objectiveId:c.objectiveId,kind:'theory',assistance:'unverified',...(c.modelObservation?{modelObservation:c.modelObservation}:{})};
         this.db.prepare('INSERT OR IGNORE INTO learning_evidence VALUES(?,?,?,?,?,?,?,?)').run(e.id,e.attemptId,r.courseId,r.revisionId,r.lessonId,activityId,e.questionId,JSON.stringify(e));
       }
       const progress=this.progress(r,l),progression=this.progression.finalize(attempt,l,activity,progress,prior);
       return {attempt,progress,evidence:this.evidence(submissionId),replayed:false,progression};
     });
+  }
+  replayExplorer(request:ExplorerScenarioSubmission):SubmissionResult|undefined{
+    const existing=this.db.prepare('SELECT payload,result FROM learning_attempts WHERE id=?').get(request.submissionId);
+    if(!existing)return undefined;
+    const payload=JSON.parse(String(existing.payload));insist(JSON.stringify(payload.explorer)===JSON.stringify(request),'Submission ID conflict');
+    const attempt=JSON.parse(String(existing.result)) as Attempt,r=ref({courseId:attempt.courseId,revisionId:attempt.revisionId,lessonId:attempt.lessonId});
+    const lesson=this.authored(this.revision(r.courseId,r.revisionId),r.lessonId);
+    return {attempt,progress:this.progress(r,lesson),evidence:this.evidence(request.submissionId),replayed:true,progression:this.progression.receipt(request.submissionId)};
   }
   private evidence(attemptId:string):Evidence[]{return this.db.prepare('SELECT result FROM learning_evidence WHERE attempt_id=? ORDER BY question_id').all(attemptId).map(x=>JSON.parse(String(x.result)) as Evidence);}
   recoverImports(){
@@ -187,9 +199,9 @@ export class LearningService{
         // Existing staging path is positively registered by Janitor; write via its owned path.
         const {writeFileSync}=await import('node:fs');writeFileSync(staged,bytes);
         const digest=sha256(bytes);const zip=new CourseZip(staged);
-        let m:Manifest,progressDefinitions:Record<string,unknown>={};
+        let m:Manifest,progressDefinitions:Record<string,unknown>={};const models:{lessonId:string;blockId:string;definition:ModelDefinition}[]=[];
         try{
-          m=validatePackage(zip,check,l=>{progressDefinitions[l.id]={tasks:l.tasks.map(t=>({id:t.id,kind:t.kind})),finalAssessment:{id:l.finalAssessment.id}};});
+          m=validatePackage(zip,check,l=>{progressDefinitions[l.id]={tasks:l.tasks.map(t=>({id:t.id,kind:t.kind})),finalAssessment:{id:l.finalAssessment.id}};for(const b of l.blocks)if(b.type==='explorer')models.push({lessonId:l.id,blockId:b.id,definition:b.definition});});
         }finally{zip.close();}
         const existing=this.db.prepare('SELECT * FROM learning_revisions WHERE course_id=? AND revision_id=?').get(m.id,m.revisionId) as Revision|undefined;
         if(existing){
@@ -213,6 +225,7 @@ export class LearningService{
             this.db.prepare('INSERT INTO learning_revisions VALUES(?,?,?,?,?,?)').run(m.id,m.revisionId,m.version,digest,fileId,JSON.stringify({...m,progressDefinitions}));
             if(!latest)this.db.prepare('INSERT INTO learning_courses VALUES(?,?)').run(m.id,m.revisionId);
             if(!latest)this.db.prepare('INSERT INTO content_index_pending(scope) VALUES(?) ON CONFLICT(scope) DO UPDATE SET error=NULL').run('course:'+m.id);
+            for(const model of models){const payload=JSON.stringify(model.definition);this.db.prepare('INSERT INTO explorer_catalog VALUES(?,?,?,?,?,?,?,?)').run(m.id,m.revisionId,model.lessonId,model.blockId,payload,sha256(payload),model.definition.title,(model.definition.title+' '+model.definition.description+' '+model.definition.config.type+' '+m.title).normalize('NFKC').toLowerCase());}
             onInstall?.(m);
             this.db.prepare('DELETE FROM learning_imports WHERE file_id=?').run(fileId);
           });

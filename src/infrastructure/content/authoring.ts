@@ -3,7 +3,7 @@ import { copyFileSync,constants,existsSync,fsyncSync,openSync,closeSync,unlinkSy
 import { dirname,resolve } from 'node:path';
 import type { AuthoredLesson,CourseOutline,Draft,DraftSummary,ValidationReceipt,CommitReceipt,CourseCapabilities,ExportReceipt } from '../../shared/content.ts';
 import { LearningService,tx } from '../learning/service.ts';
-import { lesson,manifest,sha256 } from '../learning/schema.ts';
+import { lesson,manifest,sha256,hasExplorer } from '../learning/schema.ts';
 import type { Manifest } from '../learning/schema.ts';
 import { CourseZip,zipLimits } from '../learning/zip.ts';
 import { canonical } from '../storage/config.ts';
@@ -105,13 +105,13 @@ export class AuthoringService{
   private prepare(r:DraftRow,check:()=>void){
     this.requireBase(r);
     const outline=JSON.parse(r.outline) as CourseOutline,latest=this.latest(r.course_id),version=latest?Number(latest.version)+1:1;
-    const revisionId='r'+version+'-'+r.hash.slice(0,16),entries:{name:string;bytes:Buffer}[]=[];let total=0;
+    const revisionId='r'+version+'-'+r.hash.slice(0,16),entries:{name:string;bytes:Buffer}[]=[];let total=0,modelContent=false;
     const modules=outline.modules.map(m=>({id:m.id,title:m.title,lessons:m.lessons.map(l=>{
       check();const doc=lesson(this.getDraftLesson(r.id,l.id)),bytes=Buffer.from(JSON.stringify(doc)),path='lessons/'+l.id+'.json';
-      insist(doc.title===l.title,'Outline/lesson title mismatch');total+=bytes.length;insist(total<=zipLimits.expanded&&bytes.length<=zipLimits.entry,'Draft exceeds package size');
+      modelContent ||= hasExplorer(doc);insist(doc.title===l.title,'Outline/lesson title mismatch');total+=bytes.length;insist(total<=zipLimits.expanded&&bytes.length<=zipLimits.entry,'Draft exceeds package size');
       entries.push({name:path,bytes});return {...l,path,sha256:sha256(bytes)};
     })}));
-    const m=manifest({...outline,modules,schemaVersion:1,id:r.course_id,revisionId,version,parentRevisionId:r.base_revision});
+    const m=manifest({...outline,modules,schemaVersion:modelContent?2:1,id:r.course_id,revisionId,version,parentRevisionId:r.base_revision});
     return {m,bytes:encodeArchive([{name:'manifest.json',bytes:Buffer.from(JSON.stringify(m))},...entries])};
   }
   validateDraft(token:unknown,check:()=>void=()=>{}):ValidationReceipt{
