@@ -12,7 +12,7 @@ import {startExplorerSession,callForExplorer,templateRef,modelRef,explorerCourse
 const output=process.env.PRAXIS_QA_EXPLORER_OUTPUT??'qa-output/explorer',report={...reportFor('ui'),captures:[]};
 let s,active='startup',baseline,f,r;
 const check=async(name,fn)=>{active=name;console.log('EXPLORER UI BEGIN '+name);await fn();report.scenarios.push(name);console.log('EXPLORER UI PASS '+name);};
-const model=page=>page.locator('.px-model').filter({has:page.getByRole('heading',{name:'Current observation',exact:true})});
+const model=page=>page.locator('.px-model').filter({hasText:'Current observation'});
 const history=(root,c,h=c)=>root.getByText('History position '+c+'/'+h+' · limit 128 actions',{exact:false});
 const metric=(root,label)=>root.locator('dt').filter({hasText:new RegExp('^'+label+'$')}).locator('..').locator('dd');
 const catalog=async page=>{await nav(page,'Explorer').click();await heading(page,'Explorer').waitFor();await heading(page,'Model catalog').waitFor();};
@@ -31,7 +31,7 @@ async function capture(name,{zoom=1,scroll}={}){
  report.captures.push({name,zoom,errors:audit.counts.errors});if(zoom!==1)await win.evaluate(w=>w.webContents.setZoomFactor(1));
 }
 async function configureSearch(root,values,target){
- await root.getByText('Model inputs',{exact:true}).click();
+ if(!await field(root,'Sorted integer values').isVisible())await root.getByText('Model inputs',{exact:true}).click();
  await field(root,'Sorted integer values').fill(values);await field(root,'Target').fill(String(target));await command(root,'Apply inputs (reset history)').click();await history(root,0).waitFor();
 }
 async function stepUI(root,n){
