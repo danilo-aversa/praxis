@@ -19,7 +19,7 @@ export function openDatabase(directory:string):DatabaseSync {
   try{
     db.exec('PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000;');
     const version=Number(db.prepare('PRAGMA user_version').get()?.user_version);
-    if(version>4)throw new Error('Database was created by a newer Praxis version.');
+    if(version>5)throw new Error('Database was created by a newer Praxis version.');
     if(version===0){
       db.exec('BEGIN IMMEDIATE');
       try{
@@ -92,6 +92,31 @@ export function openDatabase(directory:string):DatabaseSync {
         `);
         db.exec('COMMIT');
       }catch(error){db.exec('ROLLBACK');throw error;}
+    }
+    if(version<5){
+      db.exec('BEGIN IMMEDIATE');
+      try{db.exec(`CREATE TABLE progression_grants(slot TEXT PRIMARY KEY,id TEXT NOT NULL UNIQUE,attempt_id TEXT NOT NULL,kind TEXT NOT NULL,xp INTEGER NOT NULL CHECK(xp>=0 AND xp<=100),created TEXT NOT NULL,payload TEXT NOT NULL);
+          CREATE INDEX progression_grants_attempt ON progression_grants(attempt_id);
+          CREATE TABLE progression_allocations(slot TEXT NOT NULL REFERENCES progression_grants(slot),skill_id TEXT NOT NULL,xp INTEGER NOT NULL CHECK(xp>=0),PRIMARY KEY(slot,skill_id));
+          CREATE TABLE progression_totals(id TEXT PRIMARY KEY,xp INTEGER NOT NULL CHECK(xp>=0));
+          CREATE TABLE progression_unlocks(id TEXT PRIMARY KEY,created TEXT NOT NULL,source_id TEXT NOT NULL);
+          CREATE TABLE progression_reserved(slot TEXT PRIMARY KEY);
+          CREATE TABLE progression_history(course_id TEXT NOT NULL,revision_id TEXT NOT NULL,lesson_id TEXT NOT NULL,PRIMARY KEY(course_id,revision_id,lesson_id));
+          CREATE TABLE progression_history_info(singleton INTEGER PRIMARY KEY CHECK(singleton=1),attempts INTEGER NOT NULL,cutoff INTEGER NOT NULL);
+          INSERT INTO progression_history_info SELECT 1,count(*),coalesce(max(rowid),0) FROM learning_attempts;
+          INSERT INTO progression_history SELECT DISTINCT course_id,revision_id,lesson_id FROM learning_attempts WHERE passed=1;
+          CREATE TABLE progression_observations(id TEXT PRIMARY KEY,objective_key TEXT NOT NULL,kind TEXT NOT NULL,payload TEXT NOT NULL);
+          CREATE INDEX progression_observations_objective ON progression_observations(objective_key,kind);
+          CREATE TABLE progression_reviews(id TEXT PRIMARY KEY,course_id TEXT NOT NULL,revision_id TEXT NOT NULL,lesson_id TEXT NOT NULL,objective_id TEXT NOT NULL,label TEXT NOT NULL,due INTEGER NOT NULL,stage INTEGER NOT NULL,cycle INTEGER NOT NULL,reason TEXT NOT NULL,last_result TEXT);
+          CREATE INDEX progression_reviews_due ON progression_reviews(due,id);
+          CREATE TABLE progression_review_seen(review_id TEXT NOT NULL,variant TEXT NOT NULL,PRIMARY KEY(review_id,variant));
+          CREATE TABLE progression_sessions(id TEXT PRIMARY KEY,review_id TEXT NOT NULL,cycle INTEGER NOT NULL,started INTEGER NOT NULL,payload TEXT NOT NULL,result TEXT,choice_id TEXT);
+          CREATE UNIQUE INDEX progression_sessions_cycle ON progression_sessions(review_id,cycle);
+          CREATE TABLE progression_paths(id TEXT PRIMARY KEY,version INTEGER NOT NULL,payload TEXT NOT NULL);
+          CREATE TABLE progression_path_skips(path_id TEXT NOT NULL REFERENCES progression_paths(id) ON DELETE CASCADE,step_id TEXT NOT NULL,PRIMARY KEY(path_id,step_id));
+          CREATE INDEX learning_evidence_attempt ON learning_evidence(attempt_id);
+          PRAGMA user_version=5;`);db.exec('COMMIT');}
+      catch(error){db.exec('ROLLBACK');throw error;}
     }
     return db;
   }catch(error){db.close();throw error;}
