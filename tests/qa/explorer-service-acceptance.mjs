@@ -90,14 +90,14 @@ try{
    seq=await command(seq,{kind:'reset'});assert.equal(seq.historyLength,0);assert.deepEqual(await ledger(call),initialLedger);
  });
  await check('actual v1 progress survives v5-to-v6 migration with exact C ledger and history',async()=>{
-   const m=courseFixture({courseId:'qa-pre-d-v1'});fresh=await startExplorerSession({output:join(output,'v5')});const c=callForExplorer(fresh),ref=lessonReference(m);
+   const m=courseFixture({courseId:'qa-pre-d-v1'});await s.close();fresh=await startExplorerSession({output:join(output,'v5')});const c=callForExplorer(fresh),ref=lessonReference(m);
    assert.equal((await fresh.importBytes('legacy-v1',m.archive)).status,'imported');
    const receipt=await c('submitActivity',inputFor(ref,m.lessons[0].tasks[0]));assert.equal(receipt.attempt.passed,true);
    const old=await allAttempts(fresh.page,ref),before=await ledger(c);assert.equal(before.level.xp,20);
    await fresh.close();const db=new DatabaseSync(join(fresh.state.paths.database,'praxis.sqlite'));try{dropExplorerSchema(db);}finally{db.close();}
    await fresh.restart();assert.deepEqual(await ledger(c),before);assert.deepEqual(await allAttempts(fresh.page,ref),old);
    const upgraded=new DatabaseSync(join(fresh.state.paths.database,'praxis.sqlite'),{readOnly:true});try{assert.equal(upgraded.prepare('PRAGMA user_version').get().user_version,6);assert.equal(upgraded.prepare('PRAGMA integrity_check').get().integrity_check,'ok');}finally{upgraded.close();}
-   assert.equal((await c('listModelTemplates')).length,3);assert.deepEqual(fresh.errors,[]);assert.deepEqual(fresh.requests,[]);await fresh.dispose();fresh=null;
+   assert.equal((await c('listModelTemplates')).length,3);assert.deepEqual(fresh.errors,[]);assert.deepEqual(fresh.requests,[]);await fresh.dispose();fresh=null;await s.restart();
  });
  await check('old v1 content remains usable; invalid v2 references, predicates and active data rejected without import',async()=>{
    const legacy=courseFixture({courseId:'qa-d-old-v1'});assert.equal((await s.importBytes('old-v1',legacy.archive)).status,'imported');assertPublicLesson(await call('getLesson',lessonReference(legacy)));
@@ -131,7 +131,7 @@ try{
    const wrong=await call('submitExplorerScenario',submission(embedded,4));assert.equal(wrong.attempt.passed,false);assert.equal((await call('getProfile')).level.xp,0);
    const payload=submission(embedded);accepted=await call('submitExplorerScenario',payload);assert.equal(accepted.attempt.passed,true);assert.equal(accepted.progression.grants.length,1);assert.equal(accepted.progression.grants[0].kind,'core');assert.equal(accepted.progression.grants[0].xp,20);
    assert.ok(accepted.evidence.some(e=>e.kind==='theory'&&e.objectiveId==='objective'));
-   const detail=accepted.attempt.criteria.find(c=>c.modelObservation)?.modelObservation;assert.ok(detail,'missing persisted scenario observation');assert.equal(detail.metric,'binary-index');assert.equal(detail.observed,5);assert.equal(detail.prediction,5);assert.equal(detail.predicateSatisfied,true);
+   const detail=accepted.attempt.criteria.find(c=>c.modelObservation)?.modelObservation;assert.ok(detail,'missing persisted scenario observation');assert.equal(detail.metric,'binary-index');assert.equal(detail.observed,5);assert.equal(detail.prediction,5);assert.equal(detail.predicateSatisfied,true);assert.equal(detail.steps,6);assert.match(detail.definitionDigest,/^[a-f0-9]{64}$/);assert.match(detail.traceDigest,/^[a-f0-9]{64}$/);
    const first=await ledger(call);assert.equal(first.level.xp,20);assert.equal(first.grants.length,1);
    const replay=await call('submitExplorerScenario',payload);assert.equal(replay.replayed,true);assert.equal(replay.attempt.id,accepted.attempt.id);assert.deepEqual(await ledger(call),first);
    await assert.rejects(call('submitExplorerScenario',{...payload,prediction:0}));

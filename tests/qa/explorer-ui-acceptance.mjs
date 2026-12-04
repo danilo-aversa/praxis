@@ -14,7 +14,7 @@ let s,active='startup',baseline,f,r;
 const check=async(name,fn)=>{active=name;console.log('EXPLORER UI BEGIN '+name);await fn();report.scenarios.push(name);console.log('EXPLORER UI PASS '+name);};
 const model=page=>page.locator('.px-model').filter({hasText:'Current observation'});
 const history=(root,c,h=c)=>root.getByText('History position '+c+'/'+h+' · limit 128 actions',{exact:false});
-const metric=(root,label)=>root.locator('dt').filter({hasText:new RegExp('^'+label+'$')}).locator('..').locator('dd');
+const metric=(root,label)=>root.locator('dt').filter({hasText:new RegExp('^'+label+'$')}).locator('..').locator('dd:visible');
 const catalog=async page=>{await nav(page,'Explorer').click();await heading(page,'Explorer').waitFor();await heading(page,'Model catalog').waitFor();};
 const backCatalog=async page=>{await command(page,'Back to models').click();await heading(page,'Model catalog').waitFor();};
 const openTemplate=async(page,title)=>{await command(page,'Open '+title).click();await model(page).waitFor();return model(page);};
