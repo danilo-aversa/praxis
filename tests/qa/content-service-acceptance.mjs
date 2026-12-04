@@ -3,6 +3,7 @@ import { randomUUID,createHash } from 'node:crypto';
 import { readFile,writeFile,rename,stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { dropProgressionSchema } from './progression-migration.mjs';
 import { startContentSession,callFor,token,contentInput,authoredFixture,keywords,pickExport,topicInput,conceptInput,searchAll } from './content-session.mjs';
 import { allAttempts,assertPublicLesson } from './learning-session.mjs';
 import { courseFixture,ids } from './learning-fixture.mjs';
@@ -20,13 +21,13 @@ try{
    const old=courseFixture();assert.equal((await s.importBytes('legacy',old.archive)).status,'imported');
    const prior={courseId:ids.course,revisionId:ids.r1,lessonId:ids.first};
    await submit(call,prior,old.lessons[0].tasks[0]);const attempts=await allAttempts(s.page,prior);
-   const p=join(s.state.paths.database,'praxis.sqlite');await s.close();
+   const p=join(s.state.paths.database,'praxis.sqlite');await s.close();let version;
    const db=new DatabaseSync(p);try{
-     assert.equal(db.prepare('PRAGMA user_version').get().user_version,4);
+     version=db.prepare('PRAGMA user_version').get().user_version;assert.ok([4,5].includes(version));if(version===5)dropProgressionSchema(db);
      db.exec('DROP TABLE content_draft_lessons; DROP TABLE content_drafts; DROP TABLE content_compatible; DROP TABLE content_search_docs; DROP TABLE content_owned; DROP TABLE kb_memberships; DROP TABLE kb_topics; DROP TABLE kb_concepts; DROP TABLE kb_relations; DROP TABLE kb_links; DROP TABLE content_memberships; DROP TABLE content_collections; DROP TABLE content_fts; DROP TABLE content_exact; DROP TABLE content_index_pending; PRAGMA user_version=3;');
    }finally{db.close();}
    await s.restart();assert.deepEqual(await allAttempts(s.page,prior),attempts);assert.equal((await call('getLesson',prior)).progress.coreSucceeded.length,1);
-   const upgraded=new DatabaseSync(p,{readOnly:true});try{assert.equal(upgraded.prepare('PRAGMA user_version').get().user_version,4);assert.equal(upgraded.prepare('PRAGMA integrity_check').get().integrity_check,'ok');}finally{upgraded.close();}
+   const upgraded=new DatabaseSync(p,{readOnly:true});try{assert.equal(upgraded.prepare('PRAGMA user_version').get().user_version,version);assert.equal(upgraded.prepare('PRAGMA integrity_check').get().integrity_check,'ok');}finally{upgraded.close();}
    assert.deepEqual((await call('listDrafts')).items,[]);assert.ok((await searchAll(call,{query:old.manifest.title,kind:'course'})).items.some(x=>x.locator.courseId===ids.course));
  });
  await check('empty draft invalid; no installed or searchable draft; stale token cannot overwrite',async()=>{

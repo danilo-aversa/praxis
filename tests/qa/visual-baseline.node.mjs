@@ -19,6 +19,8 @@ test('reviewed baseline cannot silently approve changed or missing captures',asy
     assert.equal((await compareVisual(profile,options)).results[0].status,'missing');
     await writeFile(join(actualRoot,'layout','home.png'),bytes);
     assert.equal((await compareVisual(profile,options)).pass,true);
+    const missing=await compareVisual(profile,{...options,required:['layout/home.png','progression/profile.png']});
+    assert.equal(missing.pass,false);assert.equal(missing.results[1].status,'reference-missing');
     await writeFile(join(actualRoot,'layout','home.png'),'changed image');
     assert.equal((await compareVisual(profile,options)).results[0].status,'review-required');
     await assert.rejects(compareVisual('unknown',options),/unknown visual/);
