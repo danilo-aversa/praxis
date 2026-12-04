@@ -42,7 +42,7 @@ export async function allAttempts(page,ref){
   assert.equal(new Set(result.map(x=>x.id)).size,result.length,'duplicate historical attempt IDs');
   return result;
 }
-export async function startLearningSession({prefix='praxis-qa-learning-',output='qa-output/learning',configured=true}={}){
+export async function startLearningSession({prefix='praxis-qa-learning-',output='qa-output/learning',configured=true,qaClock}={}){
   if(process.env.PRAXIS_QA_NET_PARENT){
     const namespace=readlinkSync('/proc/self/ns/net');
     assert.notEqual(namespace,process.env.PRAXIS_QA_NET_PARENT,'network namespace is not isolated');
@@ -51,6 +51,9 @@ export async function startLearningSession({prefix='praxis-qa-learning-',output=
   }
   const dir=await mkdtemp(join(tmpdir(),prefix));
   const env={...process.env,PRAXIS_BOOTSTRAP_DIR:join(dir,'bootstrap')};
+  let clockMs=qaClock;
+  const setClock=async ms=>{assert.ok(qaClock!==undefined&&Number.isSafeInteger(ms)&&ms>=0,'invalid explicit QA clock');await mkdir(env.PRAXIS_BOOTSTRAP_DIR,{recursive:true});await writeFile(join(env.PRAXIS_BOOTSTRAP_DIR,'qa-clock-ms.txt'),String(ms));clockMs=ms;};
+  if(qaClock!==undefined){env.PRAXIS_QA_CLOCK='1';await setClock(qaClock);}
   const data=join(dir,'custom data'),overrides={library:join(dir,'library override')};
   const errors=[],requests=[];
   let app,page,state;
@@ -72,7 +75,7 @@ export async function startLearningSession({prefix='praxis-qa-learning-',output=
       assert.equal(state.root,data);assert.deepEqual(state.overrides,overrides);
       assert.equal(state.paths.library,join(overrides.library,'Praxis-library'));
     }
-    const result={dir,env,data,overrides,errors,requests,output,get app(){return app;},get page(){return page;},get state(){return state;},close,open,dispose};
+    const result={dir,env,data,overrides,errors,requests,output,get app(){return app;},get page(){return page;},get state(){return state;},get clockMs(){return clockMs;},setClock,close,open,dispose};
     result.restart=async()=>{await close();await open();const current=await ipc(page,'getStorage');assert.equal(current.configured,true);assert.equal(current.restartRequired,false);assert.equal(current.recoveryError,undefined);return current;};
     result.importBytes=async(name,bytes)=>{
       const path=join(dir,name+'.praxis-course');await writeFile(path,bytes);

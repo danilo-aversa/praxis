@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { readFile,writeFile,rm,stat,rename } from 'node:fs/promises';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { dropProgressionSchema } from './progression-migration.mjs';
 import { startLearningSession,lessonRef,ipc,pickArchive,assertPublicLesson,allAttempts } from './learning-session.mjs';
 import { snapshot } from './storage-fixture.mjs';
 import { courseFixture,courseCases,ids,names } from './learning-fixture.mjs';
@@ -22,7 +23,7 @@ try{
   const submit=input=>call('submitActivity',input);
   const current=async()=>{const v=await get();assertPublicLesson(v);return v.progress;};
   const schemaVersion=await (async()=>{const db=new DatabaseSync(join(s.state.paths.database,'praxis.sqlite'),{readOnly:true});try{return db.prepare('PRAGMA user_version').get().user_version;}finally{db.close();}})();
-  assert.ok([3,4].includes(schemaVersion));
+  assert.ok([3,4,5].includes(schemaVersion));
   await check('real startup migrates a disposable Foundation v2 database without losing legacy data',async()=>{
     // Reconstruct the prior schema from the fresh configured root, before any learner data exists.
     // No production path or migration function is patched; real app startup performs v2->v3.
@@ -30,7 +31,8 @@ try{
     const db=new DatabaseSync(dbPath);
     try{
       assert.equal(db.prepare('PRAGMA user_version').get().user_version,schemaVersion);
-      if(schemaVersion===4)db.exec('DROP TABLE content_draft_lessons; DROP TABLE content_drafts; DROP TABLE content_compatible; DROP TABLE content_search_docs; DROP TABLE content_owned; DROP TABLE kb_memberships; DROP TABLE kb_topics; DROP TABLE kb_concepts; DROP TABLE kb_relations; DROP TABLE kb_links; DROP TABLE content_memberships; DROP TABLE content_collections; DROP TABLE content_fts; DROP TABLE content_exact; DROP TABLE content_index_pending;');
+      if(schemaVersion===5)dropProgressionSchema(db);
+      if(schemaVersion>=4)db.exec('DROP TABLE content_draft_lessons; DROP TABLE content_drafts; DROP TABLE content_compatible; DROP TABLE content_search_docs; DROP TABLE content_owned; DROP TABLE kb_memberships; DROP TABLE kb_topics; DROP TABLE kb_concepts; DROP TABLE kb_relations; DROP TABLE kb_links; DROP TABLE content_memberships; DROP TABLE content_collections; DROP TABLE content_fts; DROP TABLE content_exact; DROP TABLE content_index_pending;');
       db.exec('DROP TABLE learning_resume; DROP TABLE learning_anchors; DROP TABLE learning_evidence; DROP TABLE learning_attempts; DROP TABLE learning_imports; DROP TABLE learning_revisions; DROP TABLE learning_courses; PRAGMA user_version=2;');
       db.prepare('INSERT INTO learner_records VALUES (?,?)').run('legacy-qa','prior Foundation data');
     }finally{db.close();}
