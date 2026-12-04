@@ -34,3 +34,7 @@ The curated Praxis Knowledge Base provides versioned glossary definitions, stand
 ## First slice
 
 Offline Reader with semantic text/code/diagram/quiz, meaningful Core Tasks and deterministic Final Assessment, automatic Completed and Full Completion, persisted attempts/task results/evidence and navigation anchors. No AI, full skill/class progression, terminal or Git dependency is required to prove the core model (PD-14).
+
+## Iteration C implementation
+
+Iteration C local learning paths are optional ordered references to exact installed course/lesson revisions or personal concepts. Prerequisite references validate acyclic graphs but never lock browsing; missing targets explicit, optional steps may be skipped, actual lesson/course progress determines completion, concepts remain study suggestions. Goal and order editable with version conflict protection.

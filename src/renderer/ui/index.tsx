@@ -107,18 +107,20 @@ export function AppearanceControls({ appearance, children, extended=false }: { a
     <Select label="Color mode" value={appearance.mode} onChange={e => appearance.setMode(e.currentTarget.value as ThemeMode)}><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></Select>{extended&&<><Select label="Text scale" value={appearance.textScale} onChange={e=>appearance.setTextScale(Number(e.currentTarget.value))}>{[...new Set([.8,1,1.25,1.5,1.75,2,appearance.textScale])].sort((a,b)=>a-b).map(n=><option key={n} value={n}>{Math.round(n*100)}%</option>)}</Select><Switch label="Resource saver" checked={appearance.resourceSaver} onChange={appearance.setResourceSaver}/></>}{children}
   </div>;
 }
-export function Icon({ name }: { name: 'home' | 'settings' | 'library' | 'knowledge' | 'search' | 'folder' | 'knowledge' | 'search' }) {
+export type NavigationArea='home'|'library'|'knowledge'|'search'|'profile'|'settings';
+export function Icon({ name }: { name: NavigationArea|'folder' }) {
   return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-    {name === 'home' ? <path d="M3 10.5 12 3l9 7.5V21h-6v-7H9v7H3z"/> : name === 'knowledge' ? <><path d="M4 5h7v15H4zM13 5h7v15h-7z"/><path d="M6 9h3m6 0h3M6 13h3m6 0h3"/></> : name === 'search' ? <><circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/></> : name === 'folder' ? <path d="M3 6h7l2 3h9v12H3z"/> : <><path d="M4 6h16M4 12h16M4 18h16"/><path d="M8 3v6m8 0v6m-6 0v6"/></>}
+    {name === 'home' ? <path d="M3 10.5 12 3l9 7.5V21h-6v-7H9v7H3z"/> : name === 'knowledge' ? <><path d="M4 5h7v15H4zM13 5h7v15h-7z"/><path d="M6 9h3m6 0h3M6 13h3m6 0h3"/></> : name === 'search' ? <><circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/></> : name === 'profile' ? <><circle cx="12" cy="7.5" r="3.5"/><path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2z"/></> : name === 'folder' ? <path d="M3 6h7l2 3h9v12H3z"/> : <><path d="M4 6h16M4 12h16M4 18h16"/><path d="M8 3v6m8 0v6m-6 0v6"/></>}
   </svg>;
 }
-export function AppFrame({ area, onNavigate, navigationDisabled = false, children }: { area?: 'home' | 'settings' | 'library' | 'knowledge' | 'search'; onNavigate?: (area: 'home' | 'settings' | 'library' | 'knowledge' | 'search') => void; navigationDisabled?: boolean; children: ReactNode }) {
+export function AppFrame({ area, onNavigate, navigationDisabled = false, children }: { area?: NavigationArea; onNavigate?: (area: NavigationArea) => void; navigationDisabled?: boolean; children: ReactNode }) {
   return <div className="px-frame"><header className="px-header"><span className="px-mark" aria-hidden="true">P</span><h1>Praxis</h1></header>
     <div className="px-workspace">{area && onNavigate && <nav aria-label="Main navigation" className="px-activity" data-area={area}>
       <Button disabled={navigationDisabled} variant="quiet" title="Home" aria-label="Home" aria-current={area === 'home' ? 'page' : undefined} onClick={() => onNavigate('home')}><Icon name="home"/></Button>
       <Button disabled={navigationDisabled} variant="quiet" title="Library" aria-label="Library" aria-current={area === 'library' ? 'page' : undefined} onClick={() => onNavigate('library')}><Icon name="folder"/></Button>
       <Button disabled={navigationDisabled} variant="quiet" title="Knowledge Base" aria-label="Knowledge Base" aria-current={area==='knowledge'?'page':undefined} onClick={()=>onNavigate('knowledge')}><Icon name="knowledge"/></Button>
       <Button disabled={navigationDisabled} variant="quiet" title="Search" aria-label="Search" aria-current={area==='search'?'page':undefined} onClick={()=>onNavigate('search')}><Icon name="search"/></Button>
+      <Button disabled={navigationDisabled} variant="quiet" title="Profile" aria-label="Profile" aria-current={area==='profile'?'page':undefined} onClick={()=>onNavigate('profile')}><Icon name="profile"/></Button>
       <Button disabled={navigationDisabled} variant="quiet" title="Settings" aria-label="Settings" aria-current={area === 'settings' ? 'page' : undefined} onClick={() => onNavigate('settings')}><Icon name="settings"/></Button>
     </nav>}<main className="px-main">{children}</main></div></div>;
 }
@@ -161,4 +163,10 @@ export function CodeExample({language,code}:{language?:string;code:string}){
 }
 export function CompletionLabel({completed,fullCompletion}:{completed:boolean;fullCompletion:boolean}){
   return <span className={'px-completion'+(completed?' px-completion--done':'')}>{fullCompletion?'Full Completion':completed?'Completed':'In progress'}</span>;
+}
+
+/** A native read-only indicator; values originate in the owning domain service. */
+export function ProgressMeter({label,value,max=1,description}:{label:string;value:number;max?:number;description?:string}){
+  const id=useId();
+  return <div className="px-progress-meter"><label htmlFor={id}>{label}</label><progress id={id} value={value} max={max} aria-describedby={description?id+'-description':undefined}/>{description&&<span className="px-field-hint" id={id+'-description'}>{description}</span>}</div>;
 }

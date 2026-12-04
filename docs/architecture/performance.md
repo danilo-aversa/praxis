@@ -103,3 +103,26 @@ Iteration A service implementation uses bounded ZIP sizes/count, one validated l
 ## Iteration B implementation note
 
 Iteration B: paginated outlines/metadata, one draft lesson per save/read, bounded v1 bytes, no full content preload or persistent parsed lesson cache. Existing single worker handles archive encode/import/export and FTS index. Dirty scopes transactional; query processes at most four pending scopes, explicit rebuild batches scope IDs. FTS exact lookup uses indexed normalized terms and rowid locator mapping, no full index scan for exact term; results bounded. 500-concept synthetic unit benchmark logs PRAXIS_CONTENT_INDEX_PROFILE; packaged smoke logs PRAXIS_CONTENT_PROFILE with actual IPC save/commit/export/rebuild and 20 exact search samples. These are service diagnostics, not calibrated reference hardware or full Editor/Reader latency. #18 remains open.
+
+## Iteration C implementation
+
+Iteration C targets the observed Reader navigation tail: getLesson validates the archive entry as before, retains only one bounded block-ID set with file identity/size/mtime/ctime signature, and saveAnchor reuses it only for that same validated file and lesson. Unchanged anchor plus resume returns without redundant SQLite write; new anchor remains durable. No parsed content cache or worker idle lifetime increase. Host PRAXIS_READER_TRACE=1 emits getLesson resolve/archive/projection and saveAnchor validation/durability stages for diagnostics, disabled normally. Fixed registry/summary projections avoid eager ledger scans; explicit rebuild and migration batches, bounded result pages. Actual packaged comparison and #18 remain open; no PD-15 change.
+
+### Iteration C — paired installed B/C diagnostic (2026-12-04)
+
+Same runner, same B Reader/Home workload, exact accepted B package 02f5e494 (47309362719) versus Reader-equivalent C backend 07f8b3bd (47348366353), checksummed packages and trace disabled for UI measurement; separate 40-sample direct IPC diagnostic with trace enabled. Windows [47349461119](https://github.com/danilo-aversa/praxis/actions/runs/47349461119), Linux [47348696872](https://github.com/danilo-aversa/praxis/actions/runs/47348696872) completed per-platform comparisons. Initial Windows diagnostic harness failed to produce its baseline report; corrected invocation retained on validation-only branch.
+
+| p95 metric (ms unless noted) | Windows B → C | Linux B → C |
+|---|---:|---:|
+| Reader navigation | 70.23 → 61.35 | 65.96 → 65.89 |
+| First lesson open | 111.35 → 107.44 | 81.40 → 80.89 |
+| Ordinary Reader input | 32.11 → 32.19 | 34.89 → 34.42 |
+| Concurrent Reader input | 66.62 → 49.03 | 34.30 → 44.99 |
+| Process-cold Home ready | 428.91 → 498.80 | 1826.47 → 1824.03 |
+| Changed anchor IPC | 8.10 → 7.65 | 4.05 → 3.76 |
+| Unchanged anchor IPC | 3.14 → 2.55 | 1.98 → 2.07 |
+| Lesson IPC | 5.37 → 6.10 | 5.50 → 6.36 |
+| Reader idle PSS (MiB) | not available | 441.38 → 435.58 |
+| Home idle PSS (MiB) | not available | 371.26 → 370.41 |
+
+Post-idle inspection + database backup (one combined observation, not isolated worker startup) Windows 116.74 → 6463.08 ms, Linux 30.35 → 32.03 ms. Preserve the adverse Windows outlier; no confirmed causal attribution to worker wake or progression. Trace records: 120 candidate stages per OS (B does not emit C trace). No claim of OS-cold/cache-free tests, native FUSE, battery, calibrated low-end hardware or private-resident Windows memory. Linux startup uses extract-and-run AppImage. B→C ordered sequential execution, not randomized; same-runner evidence reduces but does not remove contention/cache/time-order variation. No numeric threshold or test workload changes. #18 remains open: Linux PSS exceeds 300 MiB and concurrent input/wake tails remain variable. No speculative worker-lifetime change, filesystem cache, or durability tradeoff in final integration.
