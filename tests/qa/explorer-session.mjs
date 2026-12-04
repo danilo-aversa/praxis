@@ -10,7 +10,7 @@ export const methods=['listModelTemplates','listExplorerModels','previewExplorer
 export const definition=(config,title='QA model')=>({schemaVersion:1,title,description:'Original deterministic QA model.',config});
 export const searchConfig={type:'search-comparison',values:[1,3,5,7,9,11,13],target:11};
 export const sequenceConfig=(mode='queue')=>({type:'stack-queue',mode,capacity:2,values:[]});
-export const graphConfig={type:'graph-traversal',nodes:['A','B','C','D','E','F'],edges:[{from:'A',to:'C'},{from:'A',to:'B'},{from:'C',to:'D'},{from:'B',to:'D'},{from:'D',to:'A'},{from:'D',to:'E'}],start:'A'};
+export const graphConfig={type:'graph-traversal',nodes:['a','b','c','d','e','f'],edges:[{from:'a',to:'c'},{from:'a',to:'b'},{from:'c',to:'d'},{from:'b',to:'d'},{from:'d',to:'a'},{from:'d',to:'e'}],start:'a'};
 export const blockId='qa-search-model',activityId='core';
 export const block=()=>({id:blockId,type:'explorer',definition:definition(searchConfig,'QA search comparison')});
 export function decorateLesson(l){

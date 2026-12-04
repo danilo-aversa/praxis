@@ -49,7 +49,7 @@ try{
    }
  });
  await check('directed BFS follows edge order, visits cycle once and excludes disconnected nodes',async()=>{
-   for(const config of [graphConfig,{...graphConfig,start:'F'},{type:'graph-traversal',nodes:['A'],edges:[],start:'A'}]){
+   for(const config of [graphConfig,{...graphConfig,start:'f'},{type:'graph-traversal',nodes:['a'],edges:[],start:'a'}]){
      const pairs=config.edges.map(e=>[e.from,e.to]),expected=graphReference(config.nodes,pairs,config.start,'bfs',{directed:true});
      for(let i=0;i<=expected.length;i++){
        const frame=await preview(config,steps(i));assert.equal(frame.state.type,'graph-traversal');assert.deepEqual(frame.state.visited,expected.slice(0,i));
@@ -62,7 +62,7 @@ try{
    const invalid=[
     {...searchConfig,values:[2,1]}, {...searchConfig,values:[NaN]}, {...searchConfig,target:Infinity}, {...searchConfig,values:[1.5]}, {...searchConfig,target:1000001}, {...searchConfig,values:Array.from({length:65},(_,i)=>i)},
     {...sequenceConfig(),capacity:0},{...sequenceConfig(),capacity:33},{...sequenceConfig(),capacity:1,values:[1,2]},
-    {...graphConfig,start:'missing'},{...graphConfig,nodes:['A','A']},{...graphConfig,edges:[{from:'A',to:'missing'}]},{...graphConfig,edges:[graphConfig.edges[0],graphConfig.edges[0]]},
+    {...graphConfig,start:'missing'},{...graphConfig,nodes:['a','a']},{...graphConfig,edges:[{from:'a',to:'missing'}]},{...graphConfig,edges:[graphConfig.edges[0],graphConfig.edges[0]]},
     {...graphConfig,nodes:Array.from({length:25},(_,i)=>'n'+i),start:'n0',edges:[]},{type:'script',code:'throw new Error("never execute")'},{...searchConfig,script:'process.exit(1)'}
    ];
    for(const config of invalid)await assert.rejects(preview(config),JSON.stringify(config));
