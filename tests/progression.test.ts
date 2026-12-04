@@ -34,6 +34,7 @@ const input=(activityId:string,answers:Record<string,string>,r:LessonRef=ref)=>(
 const core=(r:LessonRef=ref)=>input('trace-task',{'core-trace':'choice-2'},r);
 async function install(f:ReturnType<typeof setup>){expect((await f.learning.importCourse(writeFixture(join(f.root,'original.praxis-course')))).status).toBe('imported');}
 const sum=(v:{xp:number}[])=>v.reduce((n,x)=>n+x.xp,0);
+const makeV4=(db:DatabaseSync)=>{db.exec('DROP TABLE progression_review_rewards; DROP TABLE progression_path_skips; DROP TABLE progression_paths; DROP TABLE progression_sessions; DROP TABLE progression_review_seen; DROP TABLE progression_reviews; DROP TABLE progression_objective_totals; DROP TABLE progression_observations; DROP TABLE progression_history_info; DROP TABLE progression_history; DROP TABLE progression_deferred; DROP TABLE progression_claims; DROP TABLE progression_reserved; DROP TABLE progression_unlocks; DROP TABLE progression_totals; DROP TABLE progression_allocations; DROP TABLE progression_grants; DROP INDEX learning_evidence_attempt; PRAGMA user_version=4');};
 it('simulates provisional levels, weighted class normalization, allocation rounding and safe overflow',()=>{
   expect([0,99,100,299,300,599,600].map(x=>level(x).level)).toEqual([1,1,2,2,3,3,4]);
   expect(level(99)).toMatchObject({threshold:0,nextThreshold:100,remaining:1,fraction:.99});
@@ -74,6 +75,16 @@ it('rolls back attempt, evidence, schedule and ledger together, then earns once 
 },15000);
 it('blocks repeat rewards on fork, changed IDs, overlapping objective groups and compatible revisions; materially new objective can earn',async()=>{
   const f=setup();await install(f);f.learning.submit(core());
+  const clone=writeFixture(join(f.root,'clone.praxis-course'),{mutate:(m:{id:string},docs:Map<string,AuthoredLesson>)=>{
+    m.id='cloned-course';const l=docs.get('linear')!,trace=l.objectives.find(o=>o.id==='trace')!;trace.id='renamed-trace';
+    for(const q of [...l.tasks.flatMap(t=>t.questions),...l.finalAssessment.questions,...l.blocks.flatMap(b=>b.type==='quiz'?[b.question]:[])])if(q.objectiveId==='trace')q.objectiveId='renamed-trace';
+    l.tasks[0]!.id='renamed-task';l.tasks[0]!.questions[0]!.id='renamed-question';
+    l.tasks.push({id:'overlapping-task',title:'Mixed review',instructions:'Answer both',kind:'core',passPercent:100,questions:[{...l.tasks[0]!.questions[0]!,id:'mixed-trace'},{...l.tasks[1]!.questions[0]!,id:'mixed-cost'}]});
+  }});
+  expect((await f.learning.importCourse(clone)).status).toBe('imported');
+  const cloneRef={...ref,courseId:'cloned-course'};
+  expect(f.learning.submit(input('renamed-task',{'renamed-question':'choice-2'},cloneRef)).progression!.grants).toEqual([]);
+  expect(f.learning.submit(input('overlapping-task',{'mixed-trace':'choice-2','mixed-cost':'choice-3'},cloneRef)).progression!.grants).toEqual([]);
   const a=f.author.openRevisionDraft(ref.courseId,ref.revisionId,true),token={id:a.id,hash:a.hash};
   let l=f.author.getDraftLesson(a.id,'linear');l.title='Retitled identical lesson';l.blocks.reverse();
   const saved=f.author.saveDraftLesson(token,l),fork=(await f.author.commitDraft({id:saved.id,hash:saved.hash})).course;
@@ -103,7 +114,7 @@ it('real delayed retrieval freezes question, reschedules voluntarily, resets aft
   expect(Date.parse(postponed.dueAt)).toBe(f.clock()+2*dayMs);expect(()=>f.p.submitReview(stale.id,answerKey.get(stale.question.id))).toThrow('not found');
   let item=postponed;
   for(let i=0;i<7;i++){
-    f.setTime(Date.parse(item.dueAt));const s=f.p.startReview(row.id);
+    f.setTime(Date.parse(item.dueAt));const s=f.p.startReview(row.id);if(i===0)expect(s.freshVariant).toBe(false);
     const result=f.p.submitReview(s.id,answerKey.get(s.question.id));expect(result.correct).toBe(true);
     expect(sum(result.progression.grants)).toBe(i<5?10:0);
     expect(result.evidence?.assistance).toBe('unverified');
@@ -118,7 +129,7 @@ it('real delayed retrieval freezes question, reschedules voluntarily, resets aft
 it('migrates real v4-shaped historical evidence without grants and defers new rewards until missing history is restored',async()=>{
   const f=setup();await install(f);const historic=f.learning.submit(core());
   const archive=f.learning.verifiedArchive(ref.courseId,ref.revisionId).path;
-  f.db.exec('DROP TABLE progression_review_rewards; DROP TABLE progression_path_skips; DROP TABLE progression_paths; DROP TABLE progression_sessions; DROP TABLE progression_review_seen; DROP TABLE progression_reviews; DROP TABLE progression_objective_totals; DROP TABLE progression_observations; DROP TABLE progression_history_info; DROP TABLE progression_history; DROP TABLE progression_deferred; DROP TABLE progression_claims; DROP TABLE progression_reserved; DROP TABLE progression_unlocks; DROP TABLE progression_totals; DROP TABLE progression_allocations; DROP TABLE progression_grants; DROP INDEX learning_evidence_attempt; PRAGMA user_version=4');
+  makeV4(f.db);
   f.db.close();renameSync(archive,archive+'.missing');
   const migrated=f.open();expect(migrated.db.prepare('PRAGMA user_version').get()?.user_version).toBe(5);
   expect(migrated.p.getProfile()).toMatchObject({historicalAttempts:1,historicalPending:1,level:{xp:0}});
@@ -135,6 +146,21 @@ it('migrates real v4-shaped historical evidence without grants and defers new re
   expect(migrated.learning.listAttempts(ref).items).toHaveLength(2);expect(migrated.p.listLearningEvidence().items.some(e=>e.id===historic.evidence[0]?.id)).toBe(true);
   expect(migrated.p.rebuildProgression().level.xp).toBe(20);
 },15000);
+it('reserves provable historical full completion through compatible ancestry without historical grants',async()=>{
+  const f=setup();await install(f);
+  const draft=f.author.openRevisionDraft(ref.courseId,ref.revisionId,true),original=(await f.author.commitDraft({id:draft.id,hash:draft.hash})).course;
+  const r={...ref,courseId:original.id,revisionId:original.revisionId};
+  f.learning.submit(core(r));f.learning.submit(input('cost-task',{'core-cost':'choice-3'},r));
+  let edit=f.author.openRevisionDraft(r.courseId,r.revisionId);const doc=f.author.getDraftLesson(edit.id,'linear');
+  edit=f.author.saveDraftLesson({id:edit.id,hash:edit.hash},{...doc,title:'Compatible retitle'});
+  const next=(await f.author.commitDraft({id:edit.id,hash:edit.hash})).course,r2={...r,revisionId:next.revisionId};
+  f.learning.submit(input('final',answers,r2));expect(f.learning.submit(input('advanced-task',{'advanced-trace':'choice-3'},r2)).progress.fullCompletion).toBe(true);
+  makeV4(f.db);f.db.close();const migrated=f.open();expect(migrated.p.rebuildProgression()).toMatchObject({historicalPending:0,level:{xp:0}});
+  const fork=migrated.author.openRevisionDraft(r2.courseId,r2.revisionId,true),copy=(await migrated.author.commitDraft({id:fork.id,hash:fork.hash})).course,cr={...ref,courseId:copy.id,revisionId:copy.revisionId};
+  migrated.learning.submit(core(cr));migrated.learning.submit(input('cost-task',{'core-cost':'choice-3'},cr));migrated.learning.submit(input('final',answers,cr));
+  expect(migrated.learning.submit(input('advanced-task',{'advanced-trace':'choice-3'},cr)).progress.fullCompletion).toBe(true);
+  expect(migrated.p.getProfile().level.xp).toBe(0);
+},30000);
 it('keeps ordered paths advisory, validates prerequisites and optional skip, exposes missing reference without retarget',async()=>{
   const f=setup();await install(f);
   const concept=f.kb.saveConcept({label:'Search',aliases:[],definition:'Find an element',explanation:'',topicIds:[],language:'en'});
