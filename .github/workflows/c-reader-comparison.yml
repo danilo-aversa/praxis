@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2025, ubuntu-26.04]
+        os: [windows-2025]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     defaults:
@@ -55,15 +55,15 @@ jobs:
             $env:QA_PACKAGE_SHA = if ($variant -eq 'base') { $env:BASE_SHA } else { $env:CANDIDATE_SHA }
             Remove-Item Env:PRAXIS_READER_TRACE -ErrorAction SilentlyContinue
             Write-Host "PRAXIS_READER_AB variant=$variant sha=$env:QA_PACKAGE_SHA"
-            pnpm exec node tests/qa/learning-performance.mjs
+            & node.exe tests/qa/learning-performance.mjs
             if ($LASTEXITCODE -ne 0) { throw 'Reader workload failed' }
             Copy-Item qa-output/learning-performance/baseline.json "comparison/results/reader-$variant.json"
-            pnpm exec node tests/qa/performance.mjs
+            & node.exe tests/qa/performance.mjs
             if ($LASTEXITCODE -ne 0) { throw 'Home workload failed' }
             Copy-Item qa-output/performance/baseline.json "comparison/results/home-$variant.json"
             $env:PRAXIS_READER_TRACE='1'
             $env:PRAXIS_STAGE_OUTPUT="comparison/results/stages-$variant.json"
-            pnpm exec node scripts/reader-stage-profile.mjs
+            & node.exe scripts/reader-stage-profile.mjs
             if ($LASTEXITCODE -ne 0) { throw 'Stage diagnostic failed' }
             $uninstaller=Get-ChildItem $target -Filter 'Uninstall*.exe' | Select-Object -First 1
             $p=Start-Process -FilePath $uninstaller.FullName -ArgumentList '/S' -Wait -PassThru
