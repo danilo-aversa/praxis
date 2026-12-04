@@ -1,20 +1,25 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { Activity, Anchor, Attempt, Block, CourseDetails, Lesson, LessonProgress, LessonRef, Question, Submission, SubmissionResult } from '../../shared/learning.ts';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { ExplorerScenarioSubmission, ScenarioDefinition } from '../../shared/explorer.ts';
+import type { Activity, Anchor, Attempt, Block, CourseDetails, Lesson, LessonProgress, LessonRef, Question, Submission, SubmissionResult, Task } from '../../shared/learning.ts';
 import { Actions, Button, ChoiceGroup, CodeExample, CompletionLabel, Content, Disclosure, LoadingState, Notice, PageHeading, Panel, Select } from '../ui/index.tsx';
 import { ReceiptSummary } from '../progression/presentation.tsx';
 import { Diagram } from './diagram.tsx';
 import type { LearningRun, LearningOperation } from './operations.ts';
 import './learning.css';
 
-type ActivityProps={preview?:boolean;activity:Activity;kind:'core'|'advanced'|'final'|'practice';succeeded?:boolean;eligible?:boolean;busy:boolean;onSubmit:(activityId:string,answers:Record<string,string>,submissionId:string)=>Promise<SubmissionResult|undefined>};
+const DurableModel=lazy(()=>import('../explorer/model.tsx').then(m=>({default:m.DurableModel})));
+const PreviewModel=lazy(()=>import('../explorer/model.tsx').then(m=>({default:m.PreviewModel})));
+type ExplorerBlock=Extract<Block,{type:'explorer'}>;
+
+type ActivityProps={preview?:boolean;activity:Activity&{scenario?:ScenarioDefinition};onScenarioStart?:()=>void;kind:'core'|'advanced'|'final'|'practice';succeeded?:boolean;eligible?:boolean;busy:boolean;onSubmit:(activityId:string,answers:Record<string,string>,submissionId:string)=>Promise<SubmissionResult|undefined>};
 const answerKey=(answers:Record<string,string>)=>JSON.stringify(Object.entries(answers).sort(([a],[b])=>a.localeCompare(b)));
 function AttemptResult({attempt,questions}:{attempt:Attempt;questions?:Question[]}){
   return <div className="px-study-stack">
     <Notice kind={attempt.passed?'success':'error'}>{attempt.passed?'Passed':'Not passed'} · {Math.round(attempt.percent*10)/10}% ({attempt.earned}/{attempt.possible})</Notice>
-    <ul className="px-result-list">{attempt.criteria.map(c=><li key={c.questionId}><strong>{c.correct?'Correct':'Incorrect'}{c.critical?' · Essential':''}</strong>{questions&&<p>{questions.find(q=>q.id===c.questionId)?.prompt??c.questionId}</p>}<p>{c.feedback}</p><span className="px-study-meta">{c.earned}/{c.possible} points</span></li>)}</ul>
+    <ul className="px-result-list">{attempt.criteria.map(c=><li key={c.questionId}><strong>{c.correct?'Correct':'Incorrect'}{c.critical?' · Essential':''}</strong>{questions&&<p>{questions.find(q=>q.id===c.questionId)?.prompt??c.questionId}</p>}<p>{c.feedback}</p>{c.modelObservation&&<p>Model observation: {c.modelObservation.metric} · {c.modelObservation.observed??'Unavailable'} · submitted {c.modelObservation.prediction} · {c.modelObservation.steps} actions · {c.modelObservation.predicateSatisfied?'predicate satisfied':'predicate not satisfied'}</p>}<span className="px-study-meta">{c.earned}/{c.possible} points</span></li>)}</ul>
   </div>;
 }
-export function ActivityForm({activity,kind,succeeded,eligible=true,busy,onSubmit,preview=false}:ActivityProps){
+export function ActivityForm({activity,kind,succeeded,eligible=true,busy,onSubmit,onScenarioStart,preview=false}:ActivityProps){
   const [answers,setAnswers]=useState<Record<string,string>>({});
   const [result,setResult]=useState<SubmissionResult>();
   const [pending,setPending]=useState(false);
@@ -31,6 +36,7 @@ export function ActivityForm({activity,kind,succeeded,eligible=true,busy,onSubmi
     finally{setPending(false);}
   };
   const retry=()=>{setResult(undefined);setAnswers({});submission.current=undefined;};
+  if(activity.scenario)return <section className="px-study-activity" aria-label={activity.title}><div className="px-study-task-heading"><h4>{activity.title}</h4><span className="px-study-meta">{succeeded?'Succeeded':'Available'} · Explorer observation</span></div>{activity.instructions&&<p>{activity.instructions}</p>}{preview?<p className="px-study-meta">Scenario preview is ungraded. Open the model block to explore.</p>:<Actions><Button disabled={busy||!onScenarioStart} onClick={onScenarioStart}>{succeeded?'Revisit scenario':'Start scenario'}</Button></Actions>}</section>;
   return <section className="px-study-activity" aria-label={activity.title}>
     {kind!=='practice'&&<div className="px-study-task-heading"><h4>{activity.title}</h4><span className="px-study-meta">{succeeded?'Succeeded':!eligible?'Locked':'Available'}</span></div>}
     {activity.instructions&&<p>{activity.instructions}</p>}
@@ -44,6 +50,18 @@ export function ActivityForm({activity,kind,succeeded,eligible=true,busy,onSubmi
     </>}
   </section>;
 }
+function PreviewBlock({block}:{block:ExplorerBlock}){
+  const [open,setOpen]=useState(false);
+  return <div className="px-study-stack"><h4>{block.definition.title}</h4>{block.definition.description&&<p>{block.definition.description}</p>}<Actions><Button onClick={()=>setOpen(v=>!v)}>{open?'Close model preview':'Open model preview'}</Button></Actions>{open&&<Suspense fallback={<LoadingState>Loading model preview…</LoadingState>}><PreviewModel key={JSON.stringify(block.definition)} definition={block.definition}/></Suspense>}</div>;
+}
+function InlineExplorer({block,lesson,expanded,busy,onExpand,onReturn,task,onScenario,onEndScenario}:{block:ExplorerBlock;lesson:LessonRef;expanded:boolean;busy:boolean;onExpand:()=>void;onReturn:()=>void;task?:Task;onScenario:(input:ExplorerScenarioSubmission)=>Promise<SubmissionResult|undefined>;onEndScenario:()=>void}){
+  const [open,setOpen]=useState(false);
+  useEffect(()=>{if(expanded)setOpen(true);},[expanded]);
+  return <section aria-label={'Explorer model '+block.definition.title} className="px-study-stack">{!open&&!expanded&&<><h4>{block.definition.title}</h4><p>{block.definition.description}</p></>}
+    <Actions>{expanded?<Button disabled={busy} onClick={onReturn}>Return to lesson</Button>:<><Button disabled={busy} onClick={()=>setOpen(v=>!v)}>{open?'Close model':'Open model'}</Button><Button disabled={busy} onClick={onExpand}>Expand model</Button></>}{task&&<Button disabled={busy} variant="quiet" onClick={onEndScenario}>Close scenario</Button>}</Actions>
+    {(open||expanded)&&<Suspense fallback={<LoadingState>Loading Explorer model…</LoadingState>}><DurableModel modelRef={{kind:'lesson',...lesson,blockId:block.id}} task={task} onScenario={onScenario} disabled={busy}/></Suspense>}
+  </section>;
+}
 type Submit=(activityId:string,answers:Record<string,string>,submissionId:string)=>Promise<SubmissionResult|undefined>;
 export function SemanticBlock({block,onSubmit,busy,preview=false}:{block:Block;onSubmit:Submit;busy:boolean;preview?:boolean}){
   switch(block.type){
@@ -51,8 +69,8 @@ export function SemanticBlock({block,onSubmit,busy,preview=false}:{block:Block;o
     case 'text':return <p className="px-study-text">{block.text}</p>;
     case 'code':return <CodeExample language={block.language} code={block.code}/>;
     case 'diagram':return <Diagram nodes={block.nodes} edges={block.edges} description={block.description}/>;
+    case 'explorer':return preview?<PreviewBlock block={block}/>:<Notice>Open the model from its committed lesson.</Notice>;
     case 'quiz':return <ActivityForm key={block.id} kind="practice" activity={{id:block.id,title:'Self-check',instructions:'',questions:[block.question],passPercent:100}} busy={busy} onSubmit={onSubmit} preview={preview}/>;
-    case 'explorer':return <Notice kind="error">Explorer renderer is unavailable in this Development-only candidate.</Notice>;
     default:{const unknown:never=block;return <Notice kind="error">Unsupported lesson block: {String((unknown as Block).type)}</Notice>;}
   }
 }
@@ -63,6 +81,9 @@ function StudyDocument({lesson,course,operation,run,failure,onLesson,onBack,onKn
   const [historyOpen,setHistoryOpen]=useState(false);
   const [outline,setOutline]=useState('');
   const [focusMode,setFocusMode]=useState(false);
+  const [expandedModel,setExpandedModel]=useState<string>();
+  const [activeScenario,setActiveScenario]=useState<string>();
+  const returnBlock=useRef<string|undefined>(undefined);
   const busy=operation!==null;
   const blocks=lesson.blocks;
   const ordered=course.modules.flatMap(m=>m.lessons);
@@ -97,10 +118,17 @@ function StudyDocument({lesson,course,operation,run,failure,onLesson,onBack,onKn
     if(id&&anchorNodes.current.has(id)){if(initialAnchor||lesson.anchor)jump(id);else {pendingAnchor.current=id;setOutline(id);window.scrollTo(0,0);}}
     else{window.scrollTo(0,0);pendingAnchor.current=blocks[0]?.id??'';}
   },[]);
+  useLayoutEffect(()=>{const id=expandedModel??returnBlock.current;if(id){jump(id,true);returnBlock.current=undefined;}},[expandedModel]);
+  const expandModel=async(id:string,taskId?:string)=>{
+    if(!blocks.some(b=>b.id===id&&b.type==='explorer'))return;
+    pendingAnchor.current=id;setOutline(id);
+    if(await flush()){setActiveScenario(taskId);setExpandedModel(id);}
+  };
+  const returnToLesson=()=>{returnBlock.current=expandedModel;setExpandedModel(undefined);};
   useEffect(()=>{
     // Debounce real scroll events; no persistent observer/polling while idle.
     const saveVisible=()=>{
-      if(!mounted.current)return;
+      if(!mounted.current||expandedModel)return;
       if(explicitJump.current){explicitJump.current=false;return;}
       const threshold=window.innerHeight*.32;
       let chosen=blocks[0]?.id??'';
@@ -114,7 +142,7 @@ function StudyDocument({lesson,course,operation,run,failure,onLesson,onBack,onKn
     const scroll=()=>{clearTimeout(timer.current);timer.current=setTimeout(saveVisible,650);};
     window.addEventListener('scroll',scroll,{passive:true});
     return()=>{window.removeEventListener('scroll',scroll);clearTimeout(timer.current);};
-  },[flush,blocks]);
+  },[flush,blocks,expandedModel]);
   const submit:Submit=async(activityId,answers,submissionId)=>{
     clearTimeout(timer.current);
     return run('learning-write',async()=>{
@@ -125,6 +153,14 @@ function StudyDocument({lesson,course,operation,run,failure,onLesson,onBack,onKn
       return receipt;
     });
   };
+  const submitScenario=async(input:ExplorerScenarioSubmission)=>{
+    clearTimeout(timer.current);
+    return run('learning-write',async()=>{
+      const receipt=await window.praxis.submitExplorerScenario(input);
+      setProgress(receipt.progress);if(historyOpen){setHistoryOpen(false);setHistory(undefined);setHistoryNext(null);}
+      return receipt;
+    });
+  };
   const loadHistory=(offset=0)=>void run('learning-read',async()=>{
     const page=await window.praxis.listAttempts(ref,offset,20);setHistory(prev=>offset===0?page.items:[...(prev??[]),...page.items]);setHistoryNext(page.nextOffset);setHistoryOpen(true);
   });
@@ -132,16 +168,16 @@ function StudyDocument({lesson,course,operation,run,failure,onLesson,onBack,onKn
   const core=lesson.tasks.filter(t=>t.kind==='core'),advanced=lesson.tasks.filter(t=>t.kind==='advanced');
   const allOutline=blocks.map((b,i)=>({value:b.id,label:(i+1)+'. '+(b.type==='heading'?b.text:b.type==='code'?'Code · '+b.language:b.type==='diagram'?'Diagram · '+b.description:b.type==='quiz'?'Self-check · '+b.question.prompt:b.type==='explorer'?'Explorer · '+b.definition.title:b.text).slice(0,120)}));
   const selected=allOutline.some(o=>o.value===outline)?outline:allOutline[0]?.value??'';
-  return <><PageHeading title={lesson.title} eyebrow={course.title} motif="dots" focused/><Content focused stationary>
-    <Actions><Button disabled={busy} onClick={()=>void (async()=>{if(await flush())onBack();})()}>{backLabel??'Back to library'}</Button><Button disabled={busy||lessonIndex<=0} onClick={()=>void changeLesson(ordered[lessonIndex-1].id)}>Previous lesson</Button><Button disabled={busy||lessonIndex<0||lessonIndex>=ordered.length-1} onClick={()=>void changeLesson(ordered[lessonIndex+1].id)}>Next lesson</Button><Button variant="quiet" aria-pressed={focusMode} onClick={()=>setFocusMode(v=>!v)}>{focusMode?'Show study controls':'Focus reading'}</Button><Button variant="quiet" disabled={busy} onClick={onKnowledge}>Consult knowledge</Button></Actions>
+  return <><PageHeading title={lesson.title} eyebrow={course.title} motif="dots" focused/><Content focused={!expandedModel} stationary>
+    {!expandedModel&&<Actions><Button disabled={busy} onClick={()=>void (async()=>{if(await flush())onBack();})()}>{backLabel??'Back to library'}</Button><Button disabled={busy||lessonIndex<=0} onClick={()=>void changeLesson(ordered[lessonIndex-1].id)}>Previous lesson</Button><Button disabled={busy||lessonIndex<0||lessonIndex>=ordered.length-1} onClick={()=>void changeLesson(ordered[lessonIndex+1].id)}>Next lesson</Button><Button variant="quiet" aria-pressed={focusMode} onClick={()=>setFocusMode(v=>!v)}>{focusMode?'Show study controls':'Focus reading'}</Button><Button variant="quiet" disabled={busy} onClick={onKnowledge}>Consult knowledge</Button></Actions>}
     {failure&&<div className="px-study-stack"><Notice kind="error">{failure}</Notice></div>}
-    {!focusMode&&<Panel title="Overview"><div className="px-study-task-heading"><CompletionLabel completed={progress.completed} fullCompletion={progress.fullCompletion}/><span className="px-study-meta">Lesson {lessonIndex+1} of {ordered.length}</span></div><ul className="px-objectives">{lesson.objectives.map(o=><li key={o.id}>{o.text}</li>)}</ul>
+    {!focusMode&&!expandedModel&&<Panel title="Overview"><div className="px-study-task-heading"><CompletionLabel completed={progress.completed} fullCompletion={progress.fullCompletion}/><span className="px-study-meta">Lesson {lessonIndex+1} of {ordered.length}</span></div><ul className="px-objectives">{lesson.objectives.map(o=><li key={o.id}>{o.text}</li>)}</ul>
       <dl className="px-study-metrics"><div><dt>Core Tasks</dt><dd>{progress.coreSucceeded.length}/{core.length}</dd></div>{advanced.length>0&&<div><dt>Advanced Tasks</dt><dd>{progress.advancedSucceeded.length}/{advanced.length}</dd></div>}</dl>
       <div className="px-study-stack"><Select label="Lesson" value={lesson.lessonId} disabled={busy} options={ordered.map(l=>({value:l.id,label:l.title}))} onChange={e=>void changeLesson(e.currentTarget.value)}/>{allOutline.length>0&&<Select label="Reading outline" value={selected} disabled={busy} options={allOutline} onChange={e=>{jump(e.currentTarget.value,true);void flush();}}/>}</div>
     </Panel>}
-    <article aria-label="Lesson content" className="px-study-document">{blocks.map(block=><section className="px-study-block" data-block-id={block.id} key={block.id} ref={node=>{if(node)anchorNodes.current.set(block.id,node);else anchorNodes.current.delete(block.id);}} tabIndex={-1}><SemanticBlock block={block} onSubmit={submit} busy={busy}/></section>)}</article>
-    <div className="px-study-stack" hidden={focusMode}><Panel title="Core Tasks">{core.map(t=><ActivityForm key={t.id} kind="core" activity={t} succeeded={progress.coreSucceeded.includes(t.id)} busy={busy} onSubmit={submit}/>)}</Panel>
-    {advanced.length>0&&<Panel title="Advanced Tasks">{advanced.map(t=><ActivityForm key={t.id} kind="advanced" activity={t} succeeded={progress.advancedSucceeded.includes(t.id)} busy={busy} onSubmit={submit}/>)}</Panel>}
+    <article aria-label="Lesson content" className="px-study-document">{blocks.map(block=><section className="px-study-block" hidden={!!expandedModel&&expandedModel!==block.id} data-block-id={block.id} key={block.id} ref={node=>{if(node)anchorNodes.current.set(block.id,node);else anchorNodes.current.delete(block.id);}} tabIndex={-1}>{block.type==='explorer'?<InlineExplorer block={block} lesson={ref} expanded={expandedModel===block.id} busy={busy} onExpand={()=>void expandModel(block.id)} onReturn={returnToLesson} task={lesson.tasks.find(t=>t.id===activeScenario&&t.scenario?.blockId===block.id)} onScenario={submitScenario} onEndScenario={()=>setActiveScenario(undefined)}/>:<SemanticBlock block={block} onSubmit={submit} busy={busy}/>}</section>)}</article>
+    <div className="px-study-stack" hidden={focusMode||!!expandedModel}><Panel title="Core Tasks">{core.map(t=><ActivityForm key={t.id} kind="core" activity={t} succeeded={progress.coreSucceeded.includes(t.id)} busy={busy} onSubmit={submit} onScenarioStart={t.scenario?()=>void expandModel(t.scenario!.blockId,t.id):undefined}/>)}</Panel>
+    {advanced.length>0&&<Panel title="Advanced Tasks">{advanced.map(t=><ActivityForm key={t.id} kind="advanced" activity={t} succeeded={progress.advancedSucceeded.includes(t.id)} busy={busy} onSubmit={submit} onScenarioStart={t.scenario?()=>void expandModel(t.scenario!.blockId,t.id):undefined}/>)}</Panel>}
     <Panel title="Final Assessment"><ActivityForm kind="final" activity={lesson.finalAssessment} succeeded={progress.finalPassed} eligible={progress.finalEligible} busy={busy} onSubmit={submit}/></Panel>
     <Panel title="Results"><CompletionLabel completed={progress.completed} fullCompletion={progress.fullCompletion}/>{progress.completed?<p>{progress.fullCompletion?'All required and advanced objectives are satisfied.':'Required objectives satisfied. Optional advanced tasks remain.'}</p>:<p>{progress.finalEligible?'Pass the Final Assessment to complete the lesson.':'Complete the Core Tasks before the Final Assessment.'}</p>}
       <Actions><Button disabled={busy} onClick={onProfile}>View profile</Button><Button disabled={busy} onClick={onReview}>Open review queue</Button><Button disabled={busy} onClick={()=>historyOpen?setHistoryOpen(false):loadHistory()}>{historyOpen?'Hide attempt history':'Attempt history'}</Button></Actions>

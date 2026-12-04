@@ -178,7 +178,7 @@ try{
    assert.equal((await s.importBytes('legacy',migrated.archive)).status,'imported');
    const oldInput=inputFor(mr,ml.tasks[0]);const a=await call('submitActivity',oldInput);assert.equal(a.attempt.passed,true);
    const before=await allAttempts(s.page,mr),original=a.evidence.map(x=>x.id).sort();
-   await editClosed(s,db=>{assert.equal(db.prepare('PRAGMA user_version').get().user_version,5);dropProgressionSchema(db);db.exec('PRAGMA user_version=4;');});
+   await editClosed(s,db=>{assert.equal(db.prepare('PRAGMA user_version').get().user_version,6);dropProgressionSchema(db);db.exec('PRAGMA user_version=4;');});
    const reconstructed=await call('rebuildProgression');assert.equal(reconstructed.level.xp,0);assert.equal(reconstructed.historicalAttempts,before.length);assert.equal(reconstructed.historicalPending,0);
    assert.deepEqual(await allAttempts(s.page,mr),before);
    const after=await auditProfile(call);assert.equal(after.grants.length,0);assert.deepEqual(after.evidence.map(x=>x.id).sort(),original);
@@ -186,7 +186,7 @@ try{
    const copy=makeProgressionCourse({courseId:'qa-migration-duplicate'});assert.equal((await s.importBytes('duplicate',copy.archive)).status,'imported');
    await submit(reference(copy),copy.lessons[0].tasks[0]);assert.equal((await call('getProfile')).level.xp,0,'legacy reserved slot farmed');
    const newResult=await submit(reference(copy,1),copy.lessons[1].tasks[0]);assert.equal(newResult.progression.grants.length,1);assert.equal((await call('getProfile')).level.xp,20);
-   const db=new DatabaseSync(join(s.state.paths.database,'praxis.sqlite'),{readOnly:true});try{assert.equal(db.prepare('PRAGMA user_version').get().user_version,5);assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check,'ok');}finally{db.close();}
+   const db=new DatabaseSync(join(s.state.paths.database,'praxis.sqlite'),{readOnly:true});try{assert.equal(db.prepare('PRAGMA user_version').get().user_version,6);assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check,'ok');}finally{db.close();}
  });
  await check('historical archive unavailable defers qualifying XP durably, then restores exactly one grant',async()=>{
    await s.dispose();s=null;s=await startProgressionSession({output:join(output,'deferred')});
