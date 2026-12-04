@@ -94,3 +94,7 @@ Iteration A implements v1 weighted deterministic single-choice evaluator: score 
 ## Iteration C implementation
 
 Iteration C adds delayed review from actual weak or studied objectives, frozen native single-choice variant and deterministic grading, due intervals 1/3/7/14/30 days, failure reset, postpone without penalty, five lifetime reward slots per objective. Fresh distinct prompt when unused, explicit reused variant otherwise, assistance remains unverified. Correct and incorrect retrieval observations retained independently from XP, no practical certification. See [contract](iteration-c-contract.md).
+
+## Iteration D implementation
+
+Iteration D supports scenario-only Core/Advanced tasks (no questions, 100% threshold, explicit model block/objective/metric predicate) with native verified observation, exact source/session/version and numeric answer. A real failure/attempt uses the existing transaction; ordinary submitActivity cannot bypass a scenario. Final remains authored MCQ covering all objectives. Evidence is theory/unverified with modelObservation, not practical or unaided mastery. See [contract](iteration-d-contract.md).

@@ -72,3 +72,7 @@ Explorer models are reusable resources linked to concepts, skills, courses and t
 ## Accepted decisions and deferred detail
 
 The maintainer accepted Explorer, reusable native model families, embedded and independent use, constrained authoring/AI configuration, deterministic step and comparison behavior, free exploration versus qualifying assessment, explicit simplified-model boundaries and progressive catalog delivery. Exact supported type IDs, payloads, limits, initial model set, session retention and visual details remain to specify/qualify; no model engine or new runtime has been implemented. PD-08 covers real executable practice.
+
+## Iteration D implementation
+
+Iteration D implements the native v1 registry: sorted integer linear/binary first-match comparison, bounded stack/queue, directed BFS. Versioned persisted actions and cursor, exact course/block identity or personal-demo template, pure preview, native course v2 authoring/validation and export. Explicit scenario-only task uses an actual qualifying model observation and numeric answer through Assessment/Progression, not independent code-writing mastery. See [contract](iteration-d-contract.md).

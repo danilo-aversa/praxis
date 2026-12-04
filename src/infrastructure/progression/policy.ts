@@ -47,7 +47,7 @@ export const classes=[
   {id:'tester',label:'Tester',description:'Evaluate behavior and edge cases.',members:[{skillId:'reasoning',weight:60,core:true},{skillId:'git',weight:40,core:false}]},
 ] as const;
 export function objectiveKeys(l:AuthoredLesson,a?:AuthoredActivity){
-  const ids=a?new Set(a.questions.map(q=>q.objectiveId)):null;
+  const ids=a?new Set([...a.questions.map(q=>q.objectiveId),...('scenario' in a&&a.scenario?[String((a.scenario as {objectiveId:string}).objectiveId)]:[])]):null;
   return [...new Set(l.objectives.filter(o=>!ids||ids.has(o.id)).map(o=>objectiveKey(o.text)))].sort();
 }
 export const rewardSlot=(kind:RewardKind,keys:string[],cycle=0)=>sha256(JSON.stringify([kind,[...new Set(keys)].sort(),cycle]));

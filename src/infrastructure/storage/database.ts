@@ -19,7 +19,7 @@ export function openDatabase(directory:string):DatabaseSync {
   try{
     db.exec('PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000;');
     const version=Number(db.prepare('PRAGMA user_version').get()?.user_version);
-    if(version>5)throw new Error('Database was created by a newer Praxis version.');
+    if(version>6)throw new Error('Database was created by a newer Praxis version.');
     if(version===0){
       db.exec('BEGIN IMMEDIATE');
       try{
@@ -123,6 +123,12 @@ export function openDatabase(directory:string):DatabaseSync {
           CREATE INDEX learning_evidence_attempt ON learning_evidence(attempt_id);
           PRAGMA user_version=5;`);db.exec('COMMIT');}
       catch(error){db.exec('ROLLBACK');throw error;}
+    }
+    if(version<6){
+      db.exec('BEGIN IMMEDIATE');
+      try{db.exec(`CREATE TABLE explorer_catalog(course_id TEXT NOT NULL,revision_id TEXT NOT NULL,lesson_id TEXT NOT NULL,block_id TEXT NOT NULL,definition TEXT NOT NULL,digest TEXT NOT NULL,title TEXT NOT NULL,search_text TEXT NOT NULL,PRIMARY KEY(course_id,revision_id,lesson_id,block_id),FOREIGN KEY(course_id,revision_id) REFERENCES learning_revisions(course_id,revision_id));
+        CREATE TABLE explorer_sessions(id TEXT PRIMARY KEY,ref_key TEXT NOT NULL UNIQUE,version INTEGER NOT NULL,digest TEXT NOT NULL,payload TEXT NOT NULL,updated TEXT NOT NULL);
+        PRAGMA user_version=6;`);db.exec('COMMIT');}catch(error){db.exec('ROLLBACK');throw error;}
     }
     return db;
   }catch(error){db.close();throw error;}
