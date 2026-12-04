@@ -130,3 +130,30 @@ Post-idle inspection + database backup (one combined observation, not isolated w
 ## Iteration D implementation
 
 D uses bounded state and a maximum 128-action history; deterministic replay recomputes only the current prefix. One verified source signature per worker, no full-content cache, no eager registry/session load at Home. Renderer owns offscreen playback cancellation. Dev smoke measures actual worker/IPC model transitions; independent comparable UI/Reader/profile and packaged resource tests remain required. No PD-15 change.
+
+### D final qualification: measured queue contention
+
+Exact delivered integrated package 934296f5 / 47376322900 PASS Windows/Linux. Installed IPC p95 Win/Linux ms: 64-step long search 7.13/2.76, 22 interleaved Reader requests 11.01/4.25, 20 sequence operations 5.87/2.16. This is not a proven long-import overlap or renderer input metric. Independent stage diagnostic 47376620829 (validation-only instrumentation; actual 20 overlapping imports each OS) shows:
+
+| Stage p95, ms | Windows | Linux |
+|---|---:|---:|
+| Import installation | 72.07 | 38.57 |
+| FTS refresh | 1257.37 | 189.60 |
+| Main import | 1305.14 | 214.15 |
+| Step queue wait | 1259.20 | 176.85 |
+| Active Step main execution | 14.90 | 2.42 |
+| Actual click to pending DOM | 0.80 | 0.80 |
+| Actual click to confirmed DOM | 1270.50 | 179.50 |
+
+Index refresh dominates FIFO wait, not model transitions. Pending feedback retains last confirmed history; not a paint or durable response metric.
+
+Paired validation-only 47377418727 (9cc9a4bb), same runner ordered baseline→candidate, same 20 long imports/actual overlaps each. Only reuse the three existing SQLite INSERT prepared statements within one index scope. No persistent cache, no schema, SQL semantic, savepoint, validation, operation queue or cancellation change.
+
+| p95 ms | Windows baseline → candidate | Linux baseline → candidate |
+|---|---:|---:|
+| Index refresh | 2135.43 → 1522.16 | 180.24 → 115.78 |
+| Step queue wait | 2153.02 → 1537.08 | 157.43 → 86.60 |
+| Actual confirmed DOM | 2163.60 → 1548.60 | 160.50 → 89.20 |
+| Pending DOM | 0.80 → 0.70 | 0.80 → 0.80 |
+
+Index p95 reduced approximately 29%/36%; Windows index maximum worsened 2317.40→2420.19 ms, import-install p95 also varied materially 172.01→50.35ms without changes to install logic. Same-runner ordered comparison does not isolate all machine/cache variability. Actual typecheck, 61 unit/integration tests and paired workload passed both OS. Adopt only scope-local statement reuse; add injected rollback regression (partial writes restored, dirty scope hidden, successful refresh and separate concept scope verified). No speculative worker/transaction rewrite. Exact updated integrated build and independent tests still required. #18 remains open with prior C and D adverse tails and Linux memory excess. No relaxed budget or calibrated hardware qualification.

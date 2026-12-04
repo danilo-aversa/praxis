@@ -1,8 +1,7 @@
-name: Independent QA
+name: D final independent source and package qualification (validation only)
 on:
-  pull_request:
   push:
-    branches: [main, 'qa/validation-*']
+    branches: ['qa/validation-d-combined']
   workflow_dispatch:
     inputs:
       package_run_id:
@@ -19,6 +18,76 @@ concurrency:
   group: independent-qa-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  reviewed-references:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      - name: Fetch exact approved and independent full-run captures
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api repos/$GITHUB_REPOSITORY/actions/runs/47376722974 --jq .head_sha)" = c3bdd4797d0a9424f89ec4555afcf323b68a5eaa07015e4815421225f1dd1bb5
+          test "$(gh api repos/$GITHUB_REPOSITORY/actions/runs/47376722974 --jq .conclusion)" = success
+          test "$(gh api repos/$GITHUB_REPOSITORY/actions/runs/47376342926 --jq .head_sha)" = 1696ab506f407902bd25f950a0a9d6bd3f21c64a9c238726c89ae5cb1fc0208f
+          for profile in windows-2025 ubuntu-26.04; do
+            gh run download 47376722974 -n "d-visual-repeat-$profile" -D "review/$profile"
+            gh run download 47376342926 -n "qa-desktop-$profile" -D "full/$profile"
+          done
+      - name: Verify frozen UI-approved hashes and independent byte identity
+        run: |
+          set -euo pipefail
+          cat > reviewed-manifest.json <<'EOF'
+          {"schema":1,"sourceSha":"1696ab506f407902bd25f950a0a9d6bd3f21c64a9c238726c89ae5cb1fc0208f","sourceRun":47376342926,"reviewRun":47376722974,"reviewedBy":"CHAT 02 — UI/UX (manual); CHAT 04 — exact byte verification","reviewedOn":"2026-12-04","reviewNote":"UI owner manually approved all 54 exact repeat PNGs in #42 comment 7417641924, conditional on byte equality to full run 47376342926. Verify both archives against frozen logged SHA256 and size for all 54 paths before publishing. No substitution; permanent comparator retained for updated production candidate.","profiles":{"windows-2025":[{"path":"layout/home-light-1024.png","size":19193,"sha256":"521701f5fe7fc48552322ce3c93b812844a774d007438efd72db85d840da99e2"},{"path":"layout/home-dark-1024.png","size":19182,"sha256":"7348c4bc11098b7677e2b382035017a43ea3d53f09818fd6b759c559cf5a2281"},{"path":"learning/library-light-1024.png","size":36769,"sha256":"d4e67d7cd332c7a26b7afbd7e1b1090d93e1816942b4d91e4906802ada4b769f"},{"path":"learning/reader-light-1024.png","size":141612,"sha256":"5cf9dbda0dc076f30bd11283fdc5b89e829b56d8643b60cd34fc6852c7225c38"},{"path":"learning/reader-long-light-1024.png","size":55845,"sha256":"8de44a070eaf65befa705b2a87d23ad5ec4a43c273a9008070ffca2ebbaab229"},{"path":"learning/reader-long-zoom150.png","size":58082,"sha256":"dcd44a6d03278ed369d7a8891fc4b84387d3e8e1a0791255cd51e3c76f61be33"},{"path":"content/editor-outline-light-1024.png","size":44926,"sha256":"b240957f7a3a4a8cb1edf749f4602f4232ce74331817de4287196e997c040941"},{"path":"content/editor-preview-light-1024.png","size":49649,"sha256":"9549d0f5525c9dd7656bd21c24fe4195004c4fb9822871e194b476626f7c8360"},{"path":"content/knowledge-light-1024.png","size":42204,"sha256":"8238b7a301688d80271ec9f324761b67ffb8a55bf24ae1115de480947d8822f2"},{"path":"content/search-light-1024.png","size":35281,"sha256":"0328019b624ff099a5c28197ca45c2ca670c19cf5036669a72d75aabcd5af9aa"},{"path":"studio/dialog-dark-640.png","size":38076,"sha256":"f12509cf2f63c6cbf7ac298c9b2ee1c4829e32e7b473db60e25cc64fb53f17e0"},{"path":"studio/text-scale-200-dark-640.png","size":135062,"sha256":"7f64c3596574ed18d6b55858e4805f130aa5adab50d0cc9f81bc5534f6d2043d"},{"path":"progression/result-light-1024.png","size":52611,"sha256":"5490e05f06c57067e60be94cdf697d3c0b5450800beaaf9a3a53bcdbc56dd244"},{"path":"progression/profile-light-1024.png","size":51236,"sha256":"bc877abecacdeaf9a399c61b3bc980bd29902c152bab9f0b1bc6903f0d3e807f"},{"path":"progression/skill-light-1024.png","size":52568,"sha256":"14a288982961db094db156e0779e1e6d13711ca581710c6f59545a6a2822af96"},{"path":"progression/skill-zoom150.png","size":50860,"sha256":"54811f684de1f31d6659fa02b3c0d5021ead1b24207c0893fd6c61607cf12b74"},{"path":"progression/class-light-1024.png","size":63440,"sha256":"8c15ddcc968eaba0d6c0a1326359f053d859c34ec1fbd9a31de8c9f4819a7dae"},{"path":"progression/review-light-1024.png","size":43878,"sha256":"7724804b0be4f66cf627d76461d146b60b8d94bf5ee9ce2eceba30ff222466e9"},{"path":"progression/path-light-1024.png","size":58296,"sha256":"7ad64201d035bb9638232369215ed2df67d5c1f1692d085f2d31c88157855410"},{"path":"explorer/catalog-light-1024.png","size":57661,"sha256":"34be04aac8acd97bf2890f07c8883b95aaa63ee7c65e34afda572fb1dc9265b6"},{"path":"explorer/search-light-1024.png","size":54820,"sha256":"dea03fc55725a0710cf15ef0c2e41d5859beaf55a8f253abb74a985a6184e35b"},{"path":"explorer/search-zoom200.png","size":56854,"sha256":"ceec30eea69eed33713669f4b8f3a99e10fcd1feb586c326ccad41229b209826"},{"path":"explorer/queue-light-1024.png","size":48767,"sha256":"b7a63dbf8cb67c8ee131674ffd2a42fdf9614a9ca612eb4b10d1b37318beb676"},{"path":"explorer/graph-light-1024.png","size":47149,"sha256":"6ed1235bf83d5828a8bbe6123ef0eafed8e05b22014aec3b11cc391f73db15b2"},{"path":"explorer/reader-inline-light-1024.png","size":65161,"sha256":"58220173b4fe60b10f9380d09f3fa004c169ac3ce84c0cd876c6ae9ac8d09943"},{"path":"explorer/scenario-light-1024.png","size":59177,"sha256":"39824b31457cc228998da93108fd4a6a2f7379a66eb48b7d471c7b0c9c055d54"},{"path":"explorer/author-light-1024.png","size":56578,"sha256":"4dfde9943b5ddefb24bbf0c2aed2e58320c0f1112256ff65c84e92cc1f9a408b"}],"ubuntu-26.04":[{"path":"layout/home-light-1024.png","size":20374,"sha256":"5b0c1ab7208e8d01a3aec350c5a3d8c04f7e6933296bb19e9034ca021ff0a6df"},{"path":"layout/home-dark-1024.png","size":20430,"sha256":"278ffdaa317b0924555bc5aab8aedc68c2c4d6ba064cca4a4406e79f2a42b344"},{"path":"learning/library-light-1024.png","size":40279,"sha256":"b8352fcab58fec2a9d866a969923d051f4150389b54da59ea35f209b56b1a7aa"},{"path":"learning/reader-light-1024.png","size":163008,"sha256":"0a5e0a002035b02a34ee2d8f2e8236bd5028e3279833d783ab87c882af2040b9"},{"path":"learning/reader-long-light-1024.png","size":62618,"sha256":"fc572ad89beef137088174f0213611f4ababfe06ff816ef02bce54a893ca9628"},{"path":"learning/reader-long-zoom150.png","size":64203,"sha256":"63a355b4a14afb00226f926e7d85b262836e69caa01944aaf6ac4a8652e6dbdc"},{"path":"content/editor-outline-light-1024.png","size":49512,"sha256":"273c4bddf854456461fc182480b7f9f9f326c25b6314f137b6de66b3cab486c0"},{"path":"content/editor-preview-light-1024.png","size":55742,"sha256":"110b55377c5df91c7b4d03b7eea9b457a871a65d573850b9ba93e1863861c7a9"},{"path":"content/knowledge-light-1024.png","size":46346,"sha256":"ca25a17f8753a96ad9c69d0e063637a3cb4961398b40bfa34339bd44a2550ff9"},{"path":"content/search-light-1024.png","size":38800,"sha256":"06573502ae79cdba780e7aed455377d40eb08221562df3f2d253adbdaa790404"},{"path":"studio/dialog-dark-640.png","size":41157,"sha256":"98176f62602e4c80a53c889a9b31a09137158721f197fe4c67ca12f1caab5496"},{"path":"studio/text-scale-200-dark-640.png","size":156556,"sha256":"b34c57ebc9795bd5a37903c229201b018d4689722d7c2ed8babbc76a89a5919d"},{"path":"progression/result-light-1024.png","size":60586,"sha256":"47767bf48013fcc472006250ea4eb5b9836511b2892405e842f87570790ffcbb"},{"path":"progression/profile-light-1024.png","size":57046,"sha256":"fd938fd526377adc3bbf1f8a670bc21e76c1c8b1ebf0f8f5c03559cc7681f8a7"},{"path":"progression/skill-light-1024.png","size":58943,"sha256":"2b2f7976da3e126ba5429cc0880270d8259f2c5a861eb47d08baedc6e29df5d7"},{"path":"progression/skill-zoom150.png","size":55833,"sha256":"6df1e5f4dbcb0c7d1c5fb666673ca849f1bb6c5df8fddecea6ac4ead616d2d80"},{"path":"progression/class-light-1024.png","size":72434,"sha256":"fcca29ebe5160c3815f17ccb08c6ea8bc0d46e5ef64070460a51f14e14f4ee32"},{"path":"progression/review-light-1024.png","size":49085,"sha256":"7e84c8d50d94845fc68cb966fdff1b82f3a8708a70002fdc4650eef0aa16bf2d"},{"path":"progression/path-light-1024.png","size":65684,"sha256":"a86571eaaee8f25bb1232d80d914249332ae707c9811c3eb85290e1ae396c17a"},{"path":"explorer/catalog-light-1024.png","size":65918,"sha256":"00834c2dc2c3ffa1a4be755397d56637ffb73269d6d2d1077c3f7be116a4d160"},{"path":"explorer/search-light-1024.png","size":60913,"sha256":"b727ba2d560f43ce301d565aa0ed1dd693ed65f5de3e5a470e2e9bfac656c047"},{"path":"explorer/search-zoom200.png","size":64893,"sha256":"20ee014b55a2b6cd6b79534a871c51848775f4766fd62bfd0106fa2fb4848c13"},{"path":"explorer/queue-light-1024.png","size":53545,"sha256":"702c0f3b049705a377a5fe431c84deb393ebf36a434fa3464f1621d3e8ec880f"},{"path":"explorer/graph-light-1024.png","size":51263,"sha256":"0bde6b20455773ed0082b6ea680a8e4a41a8903d0d111c7b85f7e8680d155b1e"},{"path":"explorer/reader-inline-light-1024.png","size":73743,"sha256":"5780e4cfc1c7723c6ba8b75e1e58fd25d92af1ecd3931dc524aeec8bd9179165"},{"path":"explorer/scenario-light-1024.png","size":68135,"sha256":"d43cc34a08c99d6230b88c6375be2d00e6ec8f855a6a4ee11674287e3edc08e7"},{"path":"explorer/author-light-1024.png","size":63675,"sha256":"eb198710186a1ab697bb0c436d56160c4d73a33c1897e738fcc119a035b4444c"}]}}
+          EOF
+          python - <<'PY'
+          import hashlib, json, pathlib
+          m=json.loads(pathlib.Path("reviewed-manifest.json").read_text())
+          root=pathlib.Path("verified-references")
+          count=0
+          for profile, items in m["profiles"].items():
+              assert len(items)==27 and len({x["path"] for x in items})==27
+              repeat=json.loads(pathlib.Path("review",profile,"visual/repeat.json").read_text())
+              assert repeat==items, ("manifest mismatch",profile)
+              for x in items:
+                  p=pathlib.Path(x["path"])
+                  assert not p.is_absolute() and ".." not in p.parts and p.suffix==".png"
+                  a=pathlib.Path("review",profile,p).read_bytes()
+                  b=pathlib.Path("full",profile,p).read_bytes()
+                  assert len(a)==x["size"] and hashlib.sha256(a).hexdigest()==x["sha256"]
+                  assert a==b, ("different actual full-run capture",profile,str(p))
+                  dest=root/profile/p
+                  dest.parent.mkdir(parents=True,exist_ok=True)
+                  dest.write_bytes(a)
+                  count+=1
+          assert count==54
+          (root/"manifest.json").write_text(json.dumps(m,indent=2)+"\n")
+          print("D_REVIEWED_REFERENCE_IDENTITY_PASS 54/54")
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: d-verified-reviewed-references
+          path: verified-references/
+          if-no-files-found: error
+      - name: Publish only verified references to existing QA PR
+        run: |
+          set -euo pipefail
+          git fetch origin refs/heads/qa/iteration-d-interactive
+          test "$(git rev-parse FETCH_HEAD)" = 24d1e3b462e64dc0ba2be23dd2928703b1f9080167ae3768f98f373d8b5937df
+          git worktree add --detach "$RUNNER_TEMP/qa-reference-publish" FETCH_HEAD
+          cp -a verified-references/. "$RUNNER_TEMP/qa-reference-publish/tests/qa/visual-baselines/"
+          cd "$RUNNER_TEMP/qa-reference-publish"
+          git config user.name "Praxis QA"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add tests/qa/visual-baselines
+          test "$(git diff --cached --name-only | grep -vc '^tests/qa/visual-baselines/' || true)" = 0
+          git commit -m "QA: commit 54 reviewed and independently byte-matched D references"
+          git push origin HEAD:refs/heads/qa/iteration-d-interactive
+          echo "D_REVIEWED_REFERENCE_COMMIT $(git rev-parse HEAD)"
   design-system:
     runs-on: ubuntu-26.04
     timeout-minutes: 10
@@ -36,6 +105,7 @@ jobs:
       - run: node --test tests/qa/design-system.node.mjs tests/qa/visual-baseline.node.mjs
       - run: node tests/qa/design-system.mjs
   desktop:
+    needs: reviewed-references
     strategy:
       fail-fast: false
       matrix:
@@ -117,6 +187,12 @@ jobs:
         if: always()
         run: |
           if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a -s "-screen 0 1920x1080x24" pnpm exec node tests/qa/explorer-performance.mjs; else pnpm exec node tests/qa/explorer-performance.mjs; fi
+      - name: Load verified reviewed references
+        if: always()
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: d-verified-reviewed-references
+          path: tests/qa/visual-baselines
       - name: Reviewed visual baseline
         if: always()
         run: node tests/qa/visual-baseline.mjs "${{ matrix.os }}"
@@ -133,7 +209,6 @@ jobs:
           retention-days: 7
           if-no-files-found: warn
   package-acceptance:
-    if: inputs.package_run_id != ''
     permissions:
       contents: read
       actions: read
@@ -147,8 +222,8 @@ jobs:
       run:
         shell: bash
     env:
-      QA_PACKAGE_RUN_ID: ${{ inputs.package_run_id }}
-      QA_PACKAGE_SHA: ${{ inputs.package_sha }}
+      QA_PACKAGE_RUN_ID: 47378353789
+      QA_PACKAGE_SHA: c80ee524ad0b86bb0a52fe0a1dbd784ffb679761736de0c6594447870c9fa79b
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
@@ -171,8 +246,28 @@ jobs:
         with:
           name: praxis-${{ matrix.os }}-x64
           path: qa-package
-          run-id: ${{ inputs.package_run_id }}
+          run-id: 47378353789
           github-token: ${{ github.token }}
+      - name: Verify exact delivered installer/AppImage checksum
+        run: |
+          set -euo pipefail
+          if [ "$RUNNER_OS" = Linux ]; then
+            file=$(find qa-package -maxdepth 1 -name '*.AppImage' -print -quit)
+            expected=9d1ec98a980ad04df50ac18979210dd5c66a06da3b620ac7ca030c8e24a89e4e
+          else
+            file=$(find qa-package -maxdepth 1 -name '*-setup-x64.exe' -print -quit)
+            expected=9175093a7eb3406ba24657367f0b3958392b94d054d3441a4a4c30c04a3f4e34
+          fi
+          test -f "$file"
+          printf '%s  %s\n' "$expected" "$file" | sha256sum -c -
+      - name: Repeat actual Linux packaged long-search and interleaved Reader tail
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          file=$(find qa-package -maxdepth 1 -name '*.AppImage' -print -quit)
+          chmod +x "$file"
+          export PRAXIS_EXECUTABLE="$(realpath "$file")" APPIMAGE_EXTRACT_AND_RUN=1 PRAXIS_REQUIRE_PACKAGED=1
+          xvfb-run -a pnpm smoke
       - name: Independent packaged acceptance
         run: |
           if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a -s "-screen 0 1920x1080x24" pnpm exec node tests/qa/package-acceptance.mjs qa-package; else pnpm exec node tests/qa/package-acceptance.mjs qa-package; fi

@@ -9,36 +9,42 @@ import { insist,obj,text,lang,pagination,normalized } from './validation.ts';
 export class SearchService{
   constructor(private readonly db:DatabaseSync,private readonly learning:LearningService){}
   private clear(scope:string){this.db.prepare('DELETE FROM content_fts WHERE rowid IN (SELECT rowid FROM content_search_docs WHERE scope=?)').run(scope);this.db.prepare('DELETE FROM content_search_docs WHERE scope=?').run(scope);this.db.prepare('DELETE FROM content_exact WHERE scope=?').run(scope);}
-  private add(scope:string,locator:SearchLocator,language:string,title:string,identifiers:string[],body:string,terms:string[]){
-    const loc=JSON.stringify(locator);
-    const rowid=this.db.prepare('INSERT INTO content_search_docs(scope,locator) VALUES(?,?)').run(scope,loc).lastInsertRowid;
-    this.db.prepare('INSERT INTO content_fts(rowid,scope,locator,language,title,identifiers,body) VALUES(?,?,?,?,?,?,?)').run(rowid,scope,loc,language,title,identifiers.join(' '),body);
-    const insert=this.db.prepare('INSERT OR IGNORE INTO content_exact VALUES(?,?,?)');
-    for(const term of new Set(terms.map(normalized).filter(Boolean)))insert.run(term,loc,scope);
+  // Statements live for this index scope only: same rows, same SAVEPOINT,
+  // no cache across scopes, worker retirement or database connections.
+  private scopeWriter(scope:string){
+    const doc=this.db.prepare('INSERT INTO content_search_docs(scope,locator) VALUES(?,?)');
+    const fts=this.db.prepare('INSERT INTO content_fts(rowid,scope,locator,language,title,identifiers,body) VALUES(?,?,?,?,?,?,?)');
+    const exact=this.db.prepare('INSERT OR IGNORE INTO content_exact VALUES(?,?,?)');
+    return (locator:SearchLocator,language:string,title:string,identifiers:string[],body:string,terms:string[])=>{
+      const loc=JSON.stringify(locator),rowid=doc.run(scope,loc).lastInsertRowid;
+      fts.run(rowid,scope,loc,language,title,identifiers.join(' '),body);
+      for(const term of new Set(terms.map(normalized).filter(Boolean)))exact.run(term,loc,scope);
+    };
   }
   private index(scope:string,check:()=>void){
     this.db.exec('SAVEPOINT content_scope');
     try{
       this.clear(scope);
+      const add=this.scopeWriter(scope);
       const sep=scope.indexOf(':'),kind=scope.slice(0,sep),cid=scope.slice(sep+1);
       if(kind==='concept'){
         const row=this.db.prepare('SELECT payload FROM kb_concepts WHERE id=?').get(cid);
-        if(row){const c=JSON.parse(String(row.payload)) as ConceptInput;this.add(scope,{kind:'concept',conceptId:cid},c.language,c.label,[cid,...c.aliases],c.definition+'\n'+c.explanation,[cid,c.label,...c.aliases]);}
+        if(row){const c=JSON.parse(String(row.payload)) as ConceptInput;add({kind:'concept',conceptId:cid},c.language,c.label,[cid,...c.aliases],c.definition+'\n'+c.explanation,[cid,c.label,...c.aliases]);}
       }else if(kind==='course'){
         const installed=this.db.prepare('SELECT active_revision FROM learning_courses WHERE id=?').get(cid);
         if(installed){
           const revisionId=String(installed.active_revision),r=this.learning.revision(cid,revisionId),m=JSON.parse(r.manifest) as Manifest;
           const archive=this.learning.verifiedArchive(cid,revisionId,check),zip=new CourseZip(archive.path);
           try{
-            this.add(scope,{kind:'course',courseId:cid,revisionId},m.language,m.title,[cid,revisionId],m.summary,[cid,m.title]);
+            add({kind:'course',courseId:cid,revisionId},m.language,m.title,[cid,revisionId],m.summary,[cid,m.title]);
             for(const module of m.modules)for(const entry of module.lessons){
               check();const l=readLesson(zip,entry),base={kind:'lesson' as const,courseId:cid,revisionId,lessonId:l.id};
-              this.add(scope,{...base,blockId:null},m.language,l.title,[l.id],module.title+' '+l.objectives.map(o=>o.text).join(' '),[l.id,l.title]);
+              add({...base,blockId:null},m.language,l.title,[l.id],module.title+' '+l.objectives.map(o=>o.text).join(' '),[l.id,l.title]);
               for(const block of l.blocks){
                 check();if(block.type==='quiz')continue;
                 const body=block.type==='code'?block.code:block.type==='diagram'?block.description+' '+block.nodes.map(n=>n.label).join(' ')+' '+block.edges.map(e=>e.label??'').join(' '):block.type==='explorer'?block.definition.title+' '+block.definition.description+' '+block.definition.config.type:block.text;
                 const technical=block.type==='code'?(body.match(/[A-Za-z_$][\w$]*(?:(?:\.|::)[A-Za-z_$][\w$]*)+/g)??[]).slice(0,256):[];
-                this.add(scope,{...base,blockId:block.id},m.language,block.type==='heading'?block.text:block.type==='explorer'?block.definition.title:l.title,[block.id,...technical],body,[block.id,...technical,...(block.type==='heading'?[block.text]:[])]);
+                add({...base,blockId:block.id},m.language,block.type==='heading'?block.text:block.type==='explorer'?block.definition.title:l.title,[block.id,...technical],body,[block.id,...technical,...(block.type==='heading'?[block.text]:[])]);
               }
             }
           }finally{zip.close();}
