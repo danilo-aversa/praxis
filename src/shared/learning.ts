@@ -1,4 +1,4 @@
-// Iteration A public contract. Authored keys never cross the renderer bridge.
+// Iteration A public contract. Study API never exposes authored keys; explicit author-owned draft API is separate.
 export const blockTypes=['heading','text','code','diagram','quiz'] as const;
 export type BlockType=typeof blockTypes[number];
 export interface Choice { id:string; text:string }

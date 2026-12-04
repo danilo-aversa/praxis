@@ -5,7 +5,7 @@ import { Diagram } from './diagram.tsx';
 import type { LearningRun, LearningOperation } from './operations.ts';
 import './learning.css';
 
-type ActivityProps={activity:Activity;kind:'core'|'advanced'|'final'|'practice';succeeded?:boolean;eligible?:boolean;busy:boolean;onSubmit:(activityId:string,answers:Record<string,string>,submissionId:string)=>Promise<SubmissionResult|undefined>};
+type ActivityProps={preview?:boolean;activity:Activity;kind:'core'|'advanced'|'final'|'practice';succeeded?:boolean;eligible?:boolean;busy:boolean;onSubmit:(activityId:string,answers:Record<string,string>,submissionId:string)=>Promise<SubmissionResult|undefined>};
 const answerKey=(answers:Record<string,string>)=>JSON.stringify(Object.entries(answers).sort(([a],[b])=>a.localeCompare(b)));
 function AttemptResult({attempt,questions}:{attempt:Attempt;questions?:Question[]}){
   return <div className="px-study-stack">
@@ -13,7 +13,7 @@ function AttemptResult({attempt,questions}:{attempt:Attempt;questions?:Question[
     <ul className="px-result-list">{attempt.criteria.map(c=><li key={c.questionId}><strong>{c.correct?'Correct':'Incorrect'}{c.critical?' · Essential':''}</strong>{questions&&<p>{questions.find(q=>q.id===c.questionId)?.prompt??c.questionId}</p>}<p>{c.feedback}</p><span className="px-study-meta">{c.earned}/{c.possible} points</span></li>)}</ul>
   </div>;
 }
-function ActivityForm({activity,kind,succeeded,eligible=true,busy,onSubmit}:ActivityProps){
+export function ActivityForm({activity,kind,succeeded,eligible=true,busy,onSubmit,preview=false}:ActivityProps){
   const [answers,setAnswers]=useState<Record<string,string>>({});
   const [result,setResult]=useState<SubmissionResult>();
   const [pending,setPending]=useState(false);
@@ -22,7 +22,7 @@ function ActivityForm({activity,kind,succeeded,eligible=true,busy,onSubmit}:Acti
   const resultRef=useRef<HTMLDivElement>(null);
   const complete=activity.questions.every(q=>Object.hasOwn(answers,q.id));
   const submit=async()=>{
-    if(!complete||pending||busy||!eligible)return;
+    if(preview||!complete||pending||busy||!eligible)return;
     const key=answerKey(answers);
     if(!submission.current||submission.current.key!==key)submission.current={id:crypto.randomUUID(),key};
     setPending(true);
@@ -38,23 +38,23 @@ function ActivityForm({activity,kind,succeeded,eligible=true,busy,onSubmit}:Acti
       {kind!=='practice'&&!expanded&&!result?<Actions><Button variant={kind==='final'?'primary':'secondary'} disabled={busy} onClick={()=>setExpanded(true)}>{kind==='final'?'Start Final Assessment':succeeded?'Practice again':'Start task'}</Button></Actions>:
       <>
         {result?<div className="px-study-stack" ref={resultRef} tabIndex={-1} aria-label="Attempt result"><AttemptResult attempt={result.attempt} questions={activity.questions}/>{result.evidence.length>0&&<p className="px-study-meta">Recorded evidence: {result.evidence.length} criteria · local, unverified assistance</p>}<Actions><Button disabled={busy} onClick={retry}>Retry</Button></Actions></div>:
-        <div className="px-study-stack">{activity.questions.map(q=><div key={q.id} className="px-study-question">{q.critical&&<p className="px-study-meta">Essential criterion</p>}<ChoiceGroup label={q.prompt} choices={q.choices.map(c=>({id:c.id,label:c.text}))} value={answers[q.id]} disabled={busy||pending} onChange={value=>setAnswers(prev=>({...prev,[q.id]:value}))}/></div>)}<Actions><Button variant="primary" disabled={!complete||(busy&&!pending)} busy={pending} onClick={()=>void submit()}>{kind==='practice'?'Check answer':'Submit answers'}</Button></Actions></div>}
+        <div className="px-study-stack">{activity.questions.map(q=><div key={q.id} className="px-study-question">{q.critical&&<p className="px-study-meta">Essential criterion</p>}<ChoiceGroup label={q.prompt} choices={q.choices.map(c=>({id:c.id,label:c.text}))} value={answers[q.id]} disabled={busy||pending} onChange={value=>setAnswers(prev=>({...prev,[q.id]:value}))}/></div>)}<Actions><Button variant="primary" disabled={preview||!complete||(busy&&!pending)} busy={pending} onClick={()=>void submit()}>{kind==='practice'?'Check answer':'Submit answers'}</Button></Actions></div>}
       </>}
     </>}
   </section>;
 }
 type Submit=(activityId:string,answers:Record<string,string>,submissionId:string)=>Promise<SubmissionResult|undefined>;
-function SemanticBlock({block,onSubmit,busy}:{block:Block;onSubmit:Submit;busy:boolean}){
+export function SemanticBlock({block,onSubmit,busy,preview=false}:{block:Block;onSubmit:Submit;busy:boolean;preview?:boolean}){
   switch(block.type){
     case 'heading':return block.level===2?<h3>{block.text}</h3>:<h4>{block.text}</h4>;
     case 'text':return <p className="px-study-text">{block.text}</p>;
     case 'code':return <CodeExample language={block.language} code={block.code}/>;
     case 'diagram':return <Diagram nodes={block.nodes} edges={block.edges} description={block.description}/>;
-    case 'quiz':return <ActivityForm key={block.id} kind="practice" activity={{id:block.id,title:'Self-check',instructions:'',questions:[block.question],passPercent:100}} busy={busy} onSubmit={onSubmit}/>;
+    case 'quiz':return <ActivityForm key={block.id} kind="practice" activity={{id:block.id,title:'Self-check',instructions:'',questions:[block.question],passPercent:100}} busy={busy} onSubmit={onSubmit} preview={preview}/>;
     default:{const unknown:never=block;return <Notice kind="error">Unsupported lesson block: {String((unknown as Block).type)}</Notice>;}
   }
 }
-function StudyDocument({lesson,course,operation,run,failure,onLesson,onBack,registerFlush,initialAnchor,savedBlockId}:{lesson:Lesson;course:CourseDetails;operation:LearningOperation|null;run:LearningRun;failure?:string;onLesson:(ref:LessonRef,course:CourseDetails)=>void;onBack:()=>void;registerFlush:(flush:(()=>Promise<boolean>)|null)=>void;initialAnchor?:Anchor;savedBlockId:string}){
+function StudyDocument({lesson,course,operation,run,failure,onLesson,onBack,onKnowledge,registerFlush,initialAnchor,savedBlockId}:{lesson:Lesson;course:CourseDetails;operation:LearningOperation|null;run:LearningRun;failure?:string;onLesson:(ref:LessonRef,course:CourseDetails)=>void;onBack:()=>void;onKnowledge:()=>void;registerFlush:(flush:(()=>Promise<boolean>)|null)=>void;initialAnchor?:Anchor;savedBlockId:string}){
   const [progress,setProgress]=useState(lesson.progress);
   const [history,setHistory]=useState<Attempt[]>();
   const [historyNext,setHistoryNext]=useState<number|null>(null);
@@ -131,7 +131,7 @@ function StudyDocument({lesson,course,operation,run,failure,onLesson,onBack,regi
   const allOutline=blocks.map((b,i)=>({value:b.id,label:(i+1)+'. '+(b.type==='heading'?b.text:b.type==='code'?'Code · '+b.language:b.type==='diagram'?'Diagram · '+b.description:b.type==='quiz'?'Self-check · '+b.question.prompt:b.text).slice(0,120)}));
   const selected=allOutline.some(o=>o.value===outline)?outline:allOutline[0]?.value??'';
   return <><PageHeading title={lesson.title} eyebrow={course.title} motif="dots" focused/><Content focused stationary>
-    <Actions><Button disabled={busy} onClick={()=>void (async()=>{if(await flush())onBack();})()}>Back to library</Button><Button disabled={busy||lessonIndex<=0} onClick={()=>void changeLesson(ordered[lessonIndex-1].id)}>Previous lesson</Button><Button disabled={busy||lessonIndex<0||lessonIndex>=ordered.length-1} onClick={()=>void changeLesson(ordered[lessonIndex+1].id)}>Next lesson</Button><Button variant="quiet" aria-pressed={focusMode} onClick={()=>setFocusMode(v=>!v)}>{focusMode?'Show study controls':'Focus reading'}</Button></Actions>
+    <Actions><Button disabled={busy} onClick={()=>void (async()=>{if(await flush())onBack();})()}>Back to library</Button><Button disabled={busy||lessonIndex<=0} onClick={()=>void changeLesson(ordered[lessonIndex-1].id)}>Previous lesson</Button><Button disabled={busy||lessonIndex<0||lessonIndex>=ordered.length-1} onClick={()=>void changeLesson(ordered[lessonIndex+1].id)}>Next lesson</Button><Button variant="quiet" aria-pressed={focusMode} onClick={()=>setFocusMode(v=>!v)}>{focusMode?'Show study controls':'Focus reading'}</Button><Button variant="quiet" disabled={busy} onClick={onKnowledge}>Consult knowledge</Button></Actions>
     {failure&&<div className="px-study-stack"><Notice kind="error">{failure}</Notice></div>}
     {!focusMode&&<Panel title="Overview"><div className="px-study-task-heading"><CompletionLabel completed={progress.completed} fullCompletion={progress.fullCompletion}/><span className="px-study-meta">Lesson {lessonIndex+1} of {ordered.length}</span></div><ul className="px-objectives">{lesson.objectives.map(o=><li key={o.id}>{o.text}</li>)}</ul>
       <dl className="px-study-metrics"><div><dt>Core Tasks</dt><dd>{progress.coreSucceeded.length}/{core.length}</dd></div>{advanced.length>0&&<div><dt>Advanced Tasks</dt><dd>{progress.advancedSucceeded.length}/{advanced.length}</dd></div>}</dl>
@@ -147,7 +147,7 @@ function StudyDocument({lesson,course,operation,run,failure,onLesson,onBack,regi
     </Panel></div>
   </Content></>;
 }
-export default function ReaderView({target,initialAnchor,curriculum,run,operation,failure,onLesson,onBack,registerFlush}:{target:LessonRef;initialAnchor?:Anchor;curriculum?:CourseDetails;run:LearningRun;operation:LearningOperation|null;failure?:string;onLesson:(ref:LessonRef,course:CourseDetails)=>void;onBack:()=>void;registerFlush:(flush:(()=>Promise<boolean>)|null)=>void}){
+export default function ReaderView({target,initialAnchor,curriculum,run,operation,failure,onLesson,onBack,onKnowledge,registerFlush}:{target:LessonRef;initialAnchor?:Anchor;curriculum?:CourseDetails;run:LearningRun;operation:LearningOperation|null;failure?:string;onLesson:(ref:LessonRef,course:CourseDetails)=>void;onBack:()=>void;onKnowledge:()=>void;registerFlush:(flush:(()=>Promise<boolean>)|null)=>void}){
   const [data,setData]=useState<{lesson:Lesson;course:CourseDetails;savedBlockId:string}>();
   const load=()=>void run('learning-open',async()=>{
     setData(undefined);
@@ -160,5 +160,5 @@ export default function ReaderView({target,initialAnchor,curriculum,run,operatio
   });
   useEffect(()=>{load();},[]);
   if(!data)return <><PageHeading title="Reader" focused/><Content focused stationary>{failure?<><Notice kind="error">{failure}</Notice><Actions><Button onClick={load}>Retry</Button><Button onClick={onBack}>Back to library</Button></Actions></>:<LoadingState>Loading lesson…</LoadingState>}</Content></>;
-  return <StudyDocument {...data} initialAnchor={initialAnchor} run={run} operation={operation} failure={failure} onLesson={onLesson} onBack={onBack} registerFlush={registerFlush}/>;
+  return <StudyDocument {...data} initialAnchor={initialAnchor} run={run} operation={operation} failure={failure} onLesson={onLesson} onBack={onBack} onKnowledge={onKnowledge} registerFlush={registerFlush}/>;
 }

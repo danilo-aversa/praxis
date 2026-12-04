@@ -8,18 +8,23 @@ import { databaseName,openDatabase,backupDatabase,recoverBackupJobs } from '../i
 import { Janitor } from '../infrastructure/storage/janitor.ts';
 import { applyRelocation } from '../infrastructure/storage/relocation.ts';
 import { LearningService } from '../infrastructure/learning/service.ts';
+import { AuthoringService } from '../infrastructure/content/authoring.ts';
+import { KnowledgeService } from '../infrastructure/content/knowledge.ts';
+import { SearchService } from '../infrastructure/content/search.ts';
+import { CollectionsService } from '../infrastructure/content/collections.ts';
 const port=parentPort!;
 const data=workerData as {file:string;databaseReady:string;config:StorageConfig;relocation:boolean};
 let db:DatabaseSync|undefined,janitor:Janitor|undefined;
 let paths:ReturnType<typeof pathsFor>|undefined;
 let running=false;
-let learning:LearningService|undefined;
+let learning:LearningService|undefined,authoring:AuthoringService|undefined,knowledge:KnowledgeService|undefined,search:SearchService|undefined,collections:CollectionsService|undefined;
 function openConfigured(){
   loadConfig(data.file);
   paths=pathsFor(data.config);
   if(existsSync(data.databaseReady)&&!existsSync(join(paths.database,databaseName)))throw new Error('Previously initialized SQLite database is missing. Restore it before restarting Praxis.');
   db=openDatabase(paths.database);
   janitor=new Janitor(db,paths);learning=new LearningService(db,paths.library,janitor);
+  authoring=new AuthoringService(db,learning,janitor);knowledge=new KnowledgeService(db,learning);search=new SearchService(db,learning);collections=new CollectionsService(db,learning);
 }
 
 port.on('message',async (message:{id:number;kind:string;args:unknown[];cancel:SharedArrayBuffer})=>{
@@ -52,7 +57,7 @@ port.on('message',async (message:{id:number;kind:string;args:unknown[];cancel:Sh
         case 'clean':result=janitor.sweep(Date.now(),typeof args[0]==='number'?args[0]:Infinity);break;
         case 'retention':janitor.setRetention(args[0] as DisposableCategory,args[1] as Retention);result=janitor.inspect();break;
         case 'backup':result=await backupDatabase(db,paths.backups);break;
-        case 'import-course':result=await learning!.importCourse(String(args[0]),check);break;
+        case 'import-course':{const receipt=await learning!.importCourse(String(args[0]),check);result=receipt;if(receipt.status==='imported'&&receipt.course)search!.refresh('course:'+receipt.course.id);break;}
         case 'learning-read':{
           switch(args[0]){
             case 'list':result=learning!.listCourses(args[1],args[2]);break;
@@ -67,8 +72,47 @@ port.on('message',async (message:{id:number;kind:string;args:unknown[];cancel:Sh
           switch(args[0]){
             case 'anchor':result=learning!.saveAnchor(args[1],args[2]);break;
             case 'submit':result=learning!.submit(args[1]);break;
-            case 'activate':result=learning!.activateRevision(args[1],args[2]);break;
+            case 'activate':{const course=learning!.activateRevision(args[1],args[2]);result=course;search!.refresh('course:'+course.id);break;}
             default:throw Error('Unknown learning write');
+          }break;
+        }
+        case 'export-course':result=authoring!.exportCourse(args[0],args[1],String(args[2]),check);break;
+        case 'index-rebuild':result=search!.rebuild(check);break;
+        case 'content-read':case 'content-write':{
+          switch(args[0]){
+            case 'getCourseCapabilities':result=authoring!.getCourseCapabilities(args[1]);break;
+            case 'createDraft':result=authoring!.createDraft(args[1]);break;
+            case 'openRevisionDraft':result=authoring!.openRevisionDraft(args[1],args[2],args[3]);break;
+            case 'listDrafts':result=authoring!.listDrafts(args[1],args[2]);break;
+            case 'getDraft':result=authoring!.getDraft(args[1]);break;
+            case 'getDraftLesson':result=authoring!.getDraftLesson(args[1],args[2]);break;
+            case 'saveDraftOutline':result=authoring!.saveDraftOutline(args[1],args[2]);break;
+            case 'saveDraftLesson':result=authoring!.saveDraftLesson(args[1],args[2]);break;
+            case 'discardDraft':result=authoring!.discardDraft(args[1]);break;
+            case 'validateDraft':result=authoring!.validateDraft(args[1],check);break;
+            case 'commitDraft':{const receipt=await authoring!.commitDraft(args[1],check);result=receipt;search!.refresh('course:'+receipt.course.id);break;}
+            case 'listTopics':result=knowledge!.listTopics(args[1],args[2]);break;
+            case 'saveTopic':result=knowledge!.saveTopic(args[1],args[2]);break;
+            case 'deleteTopic':result=knowledge!.deleteTopic(args[1],args[2]);break;
+            case 'listConcepts':result=knowledge!.listConcepts(args[1],args[2],args[3]);break;
+            case 'getConcept':result=knowledge!.getConcept(args[1]);break;
+            case 'saveConcept':{const concept=knowledge!.saveConcept(args[1],args[2]);result=concept;search!.refresh('concept:'+concept.id);break;}
+            case 'deleteConcept':result=knowledge!.deleteConcept(args[1],args[2]);search!.refresh('concept:'+String(args[1]));break;
+            case 'listRelations':result=knowledge!.listRelations(args[1],args[2],args[3]);break;
+            case 'addRelation':result=knowledge!.addRelation(args[1]);break;
+            case 'deleteRelation':result=knowledge!.deleteRelation(args[1]);break;
+            case 'listConceptLinks':result=knowledge!.listConceptLinks(args[1],args[2],args[3]);break;
+            case 'addConceptLink':result=knowledge!.addConceptLink(args[1],args[2],args[3]);break;
+            case 'deleteConceptLink':result=knowledge!.deleteConceptLink(args[1]);break;
+            case 'listCollections':result=collections!.listCollections(args[1],args[2]);break;
+            case 'saveCollection':result=collections!.saveCollection(args[1],args[2]);break;
+            case 'deleteCollection':result=collections!.deleteCollection(args[1],args[2]);break;
+            case 'listCollectionItems':result=collections!.listCollectionItems(args[1],args[2],args[3]);break;
+            case 'setCollectionItem':result=collections!.setCollectionItem(args[1],args[2],args[3]);break;
+            case 'listFavorites':result=collections!.listFavorites(args[1],args[2]);break;
+            case 'setFavorite':result=collections!.setFavorite(args[1],args[2]);break;
+            case 'searchContent':result=search!.search(args[1]);break;
+            default:throw Error('Unknown content operation');
           }break;
         }
         default:throw new Error('Unknown storage operation.');
