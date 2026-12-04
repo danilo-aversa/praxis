@@ -34,7 +34,7 @@ const input=(activityId:string,answers:Record<string,string>,r:LessonRef=ref)=>(
 const core=(r:LessonRef=ref)=>input('trace-task',{'core-trace':'choice-2'},r);
 async function install(f:ReturnType<typeof setup>){expect((await f.learning.importCourse(writeFixture(join(f.root,'original.praxis-course')))).status).toBe('imported');}
 const sum=(v:{xp:number}[])=>v.reduce((n,x)=>n+x.xp,0);
-const makeV4=(db:DatabaseSync)=>{db.exec('DROP TABLE progression_review_rewards; DROP TABLE progression_path_skips; DROP TABLE progression_paths; DROP TABLE progression_sessions; DROP TABLE progression_review_seen; DROP TABLE progression_reviews; DROP TABLE progression_objective_totals; DROP TABLE progression_observations; DROP TABLE progression_history_info; DROP TABLE progression_history; DROP TABLE progression_deferred; DROP TABLE progression_claims; DROP TABLE progression_reserved; DROP TABLE progression_unlocks; DROP TABLE progression_totals; DROP TABLE progression_allocations; DROP TABLE progression_grants; DROP INDEX learning_evidence_attempt; PRAGMA user_version=4');};
+const makeV4=(db:DatabaseSync)=>{db.exec('DROP TABLE explorer_sessions; DROP TABLE explorer_catalog; DROP TABLE progression_review_rewards; DROP TABLE progression_path_skips; DROP TABLE progression_paths; DROP TABLE progression_sessions; DROP TABLE progression_review_seen; DROP TABLE progression_reviews; DROP TABLE progression_objective_totals; DROP TABLE progression_observations; DROP TABLE progression_history_info; DROP TABLE progression_history; DROP TABLE progression_deferred; DROP TABLE progression_claims; DROP TABLE progression_reserved; DROP TABLE progression_unlocks; DROP TABLE progression_totals; DROP TABLE progression_allocations; DROP TABLE progression_grants; DROP INDEX learning_evidence_attempt; PRAGMA user_version=4');};
 it('simulates provisional levels, weighted class normalization, allocation rounding and safe overflow',()=>{
   expect([0,99,100,299,300,599,600].map(x=>level(x).level)).toEqual([1,1,2,2,3,3,4]);
   expect(level(99)).toMatchObject({threshold:0,nextThreshold:100,remaining:1,fraction:.99});
@@ -131,7 +131,7 @@ it('migrates real v4-shaped historical evidence without grants and defers new re
   const archive=f.learning.verifiedArchive(ref.courseId,ref.revisionId).path;
   makeV4(f.db);
   f.db.close();renameSync(archive,archive+'.missing');
-  const migrated=f.open();expect(migrated.db.prepare('PRAGMA user_version').get()?.user_version).toBe(5);
+  const migrated=f.open();expect(migrated.db.prepare('PRAGMA user_version').get()?.user_version).toBe(6);
   expect(migrated.p.getProfile()).toMatchObject({historicalAttempts:1,historicalPending:1,level:{xp:0}});
   expect(migrated.p.listLearningEvidence().items[0]?.id).toBe(historic.evidence[0]?.id);
   const other=writeFixture(join(f.root,'other.praxis-course'),{mutate:(m:{id:string})=>{m.id='other-course';}});

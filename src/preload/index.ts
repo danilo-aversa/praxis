@@ -1,3 +1,4 @@
+import { explorerChannel } from '../shared/explorer.ts';
 import { progressionChannel } from '../shared/progression.ts';
 import { contextBridge, ipcRenderer } from 'electron';
 import { contentChannel } from '../shared/content.ts';
@@ -5,6 +6,13 @@ import { learningChannels } from '../shared/learning.ts';
 import { channels } from '../shared/desktop.ts';
 import type { DesktopAPI } from '../shared/desktop.ts';
 const api:DesktopAPI={
+  listModelTemplates:()=>ipcRenderer.invoke(explorerChannel('listModelTemplates')),
+  listExplorerModels:(a0,a1,a2)=>ipcRenderer.invoke(explorerChannel('listExplorerModels'),a0,a1,a2),
+  previewExplorer:(a0,a1)=>ipcRenderer.invoke(explorerChannel('previewExplorer'),a0,a1),
+  openExplorer:(a0)=>ipcRenderer.invoke(explorerChannel('openExplorer'),a0),
+  getExplorerSession:(a0)=>ipcRenderer.invoke(explorerChannel('getExplorerSession'),a0),
+  commandExplorer:(a0,a1,a2)=>ipcRenderer.invoke(explorerChannel('commandExplorer'),a0,a1,a2),
+  submitExplorerScenario:(a0)=>ipcRenderer.invoke(explorerChannel('submitExplorerScenario'),a0),
   getProfile:()=>ipcRenderer.invoke(progressionChannel('getProfile')),
   listGrants:(a0,a1)=>ipcRenderer.invoke(progressionChannel('listGrants'),a0,a1),
   listLearningEvidence:(a0,a1)=>ipcRenderer.invoke(progressionChannel('listLearningEvidence'),a0,a1),

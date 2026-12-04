@@ -108,12 +108,13 @@ export class ProgressionService{
     if(a.kind==='practice')return this.receipt(a.id);
     for(const c of a.criteria){
       const o=l.objectives.find(o=>o.id===c.objectiveId);if(!o)continue;
-      const key=objectiveKey(o.text),q=activity.questions.find(q=>q.id===c.questionId)!;
-      this.schedule(r,o,now,!c.correct||!a.passed);
+      const key=objectiveKey(o.text);
+      // Scenario observations use the same objective evidence, but do not pretend to be a question.
+      if(activities(l).some(a=>a.questions.some(q=>q.objectiveId===o.id)))this.schedule(r,o,now,!c.correct||!a.passed);
       if(a.passed&&c.correct){
         // Reference only existing first-evidence records, not synthetic repeated successes.
         const row=this.db.prepare('SELECT id FROM learning_evidence WHERE attempt_id=? AND question_id=?').get(a.id,c.questionId);
-        if(row)this.observe(key,{...r,id:String(row.id),attemptId:a.id,objectiveId:o.id,questionId:q.id,kind:'theory',assistance:'unverified',observedAt:at,correct:true});
+        if(row)this.observe(key,{...r,id:String(row.id),attemptId:a.id,objectiveId:o.id,questionId:c.questionId,kind:'theory',assistance:'unverified',observedAt:at,correct:true,...(c.modelObservation?{modelObservation:c.modelObservation}:{})});
       }
     }
     const first=a.kind==='core'?!prior.coreSucceeded.includes(a.activityId):a.kind==='advanced'?!prior.advancedSucceeded.includes(a.activityId):!prior.finalPassed;
@@ -147,7 +148,7 @@ export class ProgressionService{
     if(items.length<n+1){
       for(const row of this.db.prepare("SELECT e.*,json_extract(a.result,'$.submittedAt') AS observed FROM learning_evidence e JOIN learning_attempts a ON a.id=e.attempt_id ORDER BY e.rowid DESC LIMIT ? OFFSET ?").all(n+1-items.length,Math.max(0,o-count))){
         const e=JSON.parse(String(row.result));
-        items.push({...asRef(row as unknown as ReviewRow),id:e.id,attemptId:e.attemptId,objectiveId:e.objectiveId,questionId:e.questionId,kind:'theory',assistance:'unverified',observedAt:String(row.observed),correct:true});
+        items.push({...asRef(row as unknown as ReviewRow),id:e.id,attemptId:e.attemptId,objectiveId:e.objectiveId,questionId:e.questionId,kind:'theory',assistance:'unverified',observedAt:String(row.observed),correct:true,...(e.modelObservation?{modelObservation:e.modelObservation}:{})});
       }
     }
     return page(items,o,n);

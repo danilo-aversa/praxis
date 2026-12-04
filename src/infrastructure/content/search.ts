@@ -36,9 +36,9 @@ export class SearchService{
               this.add(scope,{...base,blockId:null},m.language,l.title,[l.id],module.title+' '+l.objectives.map(o=>o.text).join(' '),[l.id,l.title]);
               for(const block of l.blocks){
                 check();if(block.type==='quiz')continue;
-                const body=block.type==='code'?block.code:block.type==='diagram'?block.description+' '+block.nodes.map(n=>n.label).join(' ')+' '+block.edges.map(e=>e.label??'').join(' '):block.text;
+                const body=block.type==='code'?block.code:block.type==='diagram'?block.description+' '+block.nodes.map(n=>n.label).join(' ')+' '+block.edges.map(e=>e.label??'').join(' '):block.type==='explorer'?block.definition.title+' '+block.definition.description+' '+block.definition.config.type:block.text;
                 const technical=block.type==='code'?(body.match(/[A-Za-z_$][\w$]*(?:(?:\.|::)[A-Za-z_$][\w$]*)+/g)??[]).slice(0,256):[];
-                this.add(scope,{...base,blockId:block.id},m.language,block.type==='heading'?block.text:l.title,[block.id,...technical],body,[block.id,...technical,...(block.type==='heading'?[block.text]:[])]);
+                this.add(scope,{...base,blockId:block.id},m.language,block.type==='heading'?block.text:block.type==='explorer'?block.definition.title:l.title,[block.id,...technical],body,[block.id,...technical,...(block.type==='heading'?[block.text]:[])]);
               }
             }
           }finally{zip.close();}
