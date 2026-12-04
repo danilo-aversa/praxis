@@ -1,7 +1,8 @@
+import type { ScenarioDefinition } from './explorer.ts';
 import type { Activity,Block,CourseDetails,CourseSummary,LessonRef,Objective,Page,Question } from './learning.ts';
 export interface AuthoredQuestion extends Question {correctChoiceId:string;feedback:string}
 export interface AuthoredActivity extends Omit<Activity,'questions'>{questions:AuthoredQuestion[]}
-export interface AuthoredTask extends AuthoredActivity {kind:'core'|'advanced'}
+export interface AuthoredTask extends AuthoredActivity {kind:'core'|'advanced';scenario?:ScenarioDefinition}
 export type AuthoredBlock=Exclude<Block,{type:'quiz'}>|{id:string;type:'quiz';question:AuthoredQuestion};
 export interface AuthoredLesson {id:string;title:string;objectives:Objective[];blocks:AuthoredBlock[];tasks:AuthoredTask[];finalAssessment:AuthoredActivity}
 export interface CourseOutline {title:string;summary:string;language:string;author:string;license:string;modules:{id:string;title:string;lessons:{id:string;title:string}[]}[]}
