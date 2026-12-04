@@ -1,3 +1,4 @@
+import type { ProgressionAPI } from './progression.ts';
 import type { ContentAPI } from './content.ts';
 import type { LearningAPI } from './learning.ts';
 export const categories = ['database','library','sources','workspaces','runtimes','cache','staging','logs','backups','downloads','session','crashes','updates','generated'] as const;
@@ -28,11 +29,11 @@ export interface AppearancePreferences {
   resourceSaver: boolean;
 }
 export interface StorageOperation {
-  kind: 'initialize'|'inspect'|'preview'|'clean'|'retention'|'backup'|'relocate'|'import-course'|'learning-read'|'learning-write'|'content-read'|'content-write'|'export-course'|'index-rebuild';
+  kind: 'initialize'|'inspect'|'preview'|'clean'|'retention'|'backup'|'relocate'|'import-course'|'learning-read'|'learning-write'|'content-read'|'content-write'|'export-course'|'index-rebuild'|'progression-read'|'progression-write';
   startedAt: string;
   cancellable: boolean;
 }
-export interface DesktopAPI extends LearningAPI, ContentAPI {
+export interface DesktopAPI extends LearningAPI, ContentAPI, ProgressionAPI {
   getAppearance(): Promise<AppearancePreferences>;
   setAppearance(patch: Partial<AppearancePreferences>): Promise<AppearancePreferences>;
   getStorageOperation(): Promise<StorageOperation|null>;
