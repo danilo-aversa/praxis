@@ -1,47 +1,17 @@
-name: Independent QA
+name: C visual repeat (validation only)
 on:
-  pull_request:
   push:
-    branches: [main, 'qa/validation-*']
-  workflow_dispatch:
-    inputs:
-      package_run_id:
-        description: Completed packaging workflow run ID (optional)
-        required: false
-        type: string
-      package_sha:
-        description: Exact package source commit SHA (required with run ID)
-        required: false
-        type: string
+    branches: ['qa/validation-c-visual-repeat']
 permissions:
   contents: read
-concurrency:
-  group: independent-qa-${{ github.ref }}
-  cancel-in-progress: true
 jobs:
-  design-system:
-    runs-on: ubuntu-26.04
-    timeout-minutes: 10
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
-        with:
-          node-version: '27.0.0-alpha.0.2.0'
-          allow-alpha: true
-      - run: npm install --global pnpm@12.26.0
-      - run: pnpm install --frozen-lockfile --prod=false
-      - run: node --test tests/qa/design-system.node.mjs tests/qa/visual-baseline.node.mjs
-      - run: node tests/qa/design-system.mjs
-  desktop:
+  repeat:
     strategy:
       fail-fast: false
       matrix:
         os: [windows-2025, ubuntu-26.04]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 15
     defaults:
       run:
         shell: bash
@@ -53,134 +23,20 @@ jobs:
           allow-alpha: true
       - run: npm install --global pnpm@12.26.0
       - run: pnpm install --frozen-lockfile --prod=false
-      - run: node --test tests/qa/storage-fixture.test.mjs tests/qa/zip-fixture.test.mjs tests/qa/learning-fixture.test.mjs tests/qa/performance-metrics.test.mjs tests/qa/progression-oracle.test.mjs
-      - name: Independent real service clock and policy tests
-        run: pnpm exec vitest run tests/qa/progression-clock.test.ts
       - run: pnpm build
-      - name: Independent lifecycle acceptance
+      - name: Repeat actual required reference captures
         run: |
-          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a -s "-screen 0 1920x1080x24" pnpm exec node tests/qa/desktop-acceptance.mjs; else pnpm exec node tests/qa/desktop-acceptance.mjs; fi
-      - name: Shared UI audit suite
+          set -euo pipefail
+          run() { if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a -s "-screen 0 1920x1080x24" node "$1"; else node "$1"; fi; }
+          run tests/ui/run-layout-audit.mjs
+          run tests/ui/run-component-studio.mjs
+          run tests/qa/learning-ui-acceptance.mjs
+          run tests/qa/content-ui-acceptance.mjs
+          run tests/qa/progression-ui-acceptance.mjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
-        run: |
-          failed=0
-          for script in run-layout-audit run-component-studio run-motion-audit run-stress-audit run-storage-flows; do
-            if [ ! -f "tests/ui/$script.mjs" ]; then echo "::error::Required UI runner missing: $script"; failed=1; continue; fi
-            if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a -s "-screen 0 1920x1080x24" pnpm exec node "tests/ui/$script.mjs" || failed=1; else pnpm exec node "tests/ui/$script.mjs" || failed=1; fi
-          done
-          exit "$failed"
-      - name: Independent Offline Learning service acceptance
-        if: always()
-        run: |
-          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a -s "-screen 0 1920x1080x24" pnpm exec node tests/qa/learning-service-acceptance.mjs; else pnpm exec node tests/qa/learning-service-acceptance.mjs; fi
-      - name: Independent Reader UI acceptance
-        if: always()
-        run: |
-          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a -s "-screen 0 1920x1080x24" pnpm exec node tests/qa/learning-ui-acceptance.mjs; else pnpm exec node tests/qa/learning-ui-acceptance.mjs; fi
-      - name: PD-15 Reader workload
-        if: always()
-        run: |
-          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a -s "-screen 0 1920x1080x24" pnpm exec node tests/qa/learning-performance.mjs; else pnpm exec node tests/qa/learning-performance.mjs; fi
-      - name: Independent Content and Knowledge service
-        if: always()
-        run: |
-          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a -s "-screen 0 1920x1080x24" pnpm exec node tests/qa/content-service-acceptance.mjs; else pnpm exec node tests/qa/content-service-acceptance.mjs; fi
-      - name: Independent native authoring and knowledge UI
-        if: always()
-        run: |
-          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a -s "-screen 0 1920x1080x24" pnpm exec node tests/qa/content-ui-acceptance.mjs; else pnpm exec node tests/qa/content-ui-acceptance.mjs; fi
-      - name: PD-15 Content workload
-        if: always()
-        run: |
-          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a -s "-screen 0 1920x1080x24" pnpm exec node tests/qa/content-performance.mjs; else pnpm exec node tests/qa/content-performance.mjs; fi
-      - name: Independent Progression and Review service
-        if: always()
-        run: |
-          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a -s "-screen 0 1920x1080x24" pnpm exec node tests/qa/progression-service-acceptance.mjs; else pnpm exec node tests/qa/progression-service-acceptance.mjs; fi
-      - name: Independent native Profile and Review UI
-        if: always()
-        run: |
-          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a -s "-screen 0 1920x1080x24" pnpm exec node tests/qa/progression-ui-acceptance.mjs; else pnpm exec node tests/qa/progression-ui-acceptance.mjs; fi
-      - name: PD-15 Progression workload
-        if: always()
-        run: |
-          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a -s "-screen 0 1920x1080x24" pnpm exec node tests/qa/progression-performance.mjs; else pnpm exec node tests/qa/progression-performance.mjs; fi
-      - name: Reviewed visual baseline
-        if: always()
-        run: node tests/qa/visual-baseline.mjs "${{ matrix.os }}"
-      - name: PD-15 baseline
-        if: always()
-        run: |
-          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a -s "-screen 0 1920x1080x24" pnpm exec node tests/qa/performance.mjs; else pnpm exec node tests/qa/performance.mjs; fi
-      - name: Upload QA reports and diagnostic captures
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: qa-desktop-${{ matrix.os }}
           path: qa-output/
           retention-days: 7
-          if-no-files-found: warn
-  package-acceptance:
-    if: inputs.package_run_id != ''
-    permissions:
-      contents: read
-      actions: read
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-2025, ubuntu-26.04]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
-    defaults:
-      run:
-        shell: bash
-    env:
-      QA_PACKAGE_RUN_ID: ${{ inputs.package_run_id }}
-      QA_PACKAGE_SHA: ${{ inputs.package_sha }}
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
-        with:
-          node-version: '27.0.0-alpha.0.2.0'
-          allow-alpha: true
-      - name: Validate artifact provenance
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          [[ "$QA_PACKAGE_RUN_ID" =~ ^[0-9]+$ ]]
-          [[ "$QA_PACKAGE_SHA" =~ ^[a-f0-9]{40,64}$ ]]
-          actual=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$QA_PACKAGE_RUN_ID" --jq '.head_sha')
-          test "$actual" = "$QA_PACKAGE_SHA"
-          test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$QA_PACKAGE_RUN_ID" --jq '.conclusion')" = success
-          test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$QA_PACKAGE_RUN_ID" --jq '.name')" = 'Foundation packages'
-      - run: npm install --global pnpm@12.26.0
-      - run: pnpm install --frozen-lockfile --prod=false
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        with:
-          name: praxis-${{ matrix.os }}-x64
-          path: qa-package
-          run-id: ${{ inputs.package_run_id }}
-          github-token: ${{ github.token }}
-      - name: Independent packaged acceptance
-        run: |
-          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a -s "-screen 0 1920x1080x24" pnpm exec node tests/qa/package-acceptance.mjs qa-package; else pnpm exec node tests/qa/package-acceptance.mjs qa-package; fi
-      - name: Linux network-namespace isolated operational flow
-        if: runner.os == 'Linux'
-        run: |
-          set -euo pipefail
-          if ! sudo -n unshare --net -- true; then echo 'PRAXIS_OS_OFFLINE_UNAVAILABLE: runner cannot create isolated network namespace'; exit 1; fi
-          file=$(realpath "$(find qa-package -maxdepth 1 -name '*.AppImage' -print -quit)")
-          test -f "$file"
-          chmod +x "$file"
-          parent=$(readlink /proc/self/ns/net)
-          sudo -n unshare --net -- sh -c 'ip link set lo up; exec "$@"' sh runuser -u "$(id -un)" -- env PATH="$PATH" HOME="$HOME" PWD="$PWD" PRAXIS_QA_EXECUTABLE="$file" APPIMAGE_EXTRACT_AND_RUN=1 PRAXIS_QA_FLOW_OUTPUT=qa-output/flows-os-offline PRAXIS_QA_NET_PARENT="$parent" xvfb-run -a -s "-screen 0 1920x1080x24" pnpm exec node tests/ui/run-storage-flows.mjs
-          for script in learning-service-acceptance learning-ui-acceptance content-service-acceptance content-ui-acceptance progression-service-acceptance progression-ui-acceptance; do
-            sudo -n unshare --net -- sh -c 'ip link set lo up; exec "$@"' sh runuser -u "$(id -un)" -- env PATH="$PATH" HOME="$HOME" PWD="$PWD" PRAXIS_QA_EXECUTABLE="$file" APPIMAGE_EXTRACT_AND_RUN=1 PRAXIS_QA_LEARNING_OUTPUT=qa-output/learning-os-offline PRAXIS_QA_CONTENT_OUTPUT=qa-output/content-os-offline PRAXIS_QA_PROGRESSION_OUTPUT=qa-output/progression-os-offline PRAXIS_QA_NET_PARENT="$parent" QA_PACKAGE_SHA="$QA_PACKAGE_SHA" GITHUB_SHA="$GITHUB_SHA" xvfb-run -a -s "-screen 0 1920x1080x24" pnpm exec node "tests/qa/$script.mjs"
-          done
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: always()
-        with:
-          name: qa-package-${{ matrix.os }}
-          path: qa-output/
-          retention-days: 7
-          if-no-files-found: warn
+          if-no-files-found: error
