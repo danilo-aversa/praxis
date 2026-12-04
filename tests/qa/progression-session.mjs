@@ -4,7 +4,7 @@ import {startContentSession,callFor} from './content-session.mjs';
 import {courseFixture,ids} from './learning-fixture.mjs';
 import {assertGrantAccounting,levelAt,normalizedClass,candidate} from './progression-oracle.mjs';
 
-export const methods=['getProfile','listGrants','listLearningEvidence','rebuildProgression','listReviews','startReview','submitReview','rescheduleReview','listLearningPaths','saveLearningPath','deleteLearningPath','skipPathStep'];
+export const methods=['getProfile','listGrants','listLearningEvidence','rebuildProgression','listReviews','startReview','submitReview','rescheduleReview','listLearningPaths','getLearningPath','saveLearningPath','deleteLearningPath','skipPathStep'];
 export const demoText=['Trace a linear search and determine the first matching index.','Explain logarithmic reduction and termination.'];
 export const makeProgressionCourse=(opts={})=>courseFixture({...opts,courseId:opts.courseId??'qa-progression',mutateLesson:lessons=>{
   lessons.forEach((l,i)=>{l.objectives[0].text=demoText[i];});

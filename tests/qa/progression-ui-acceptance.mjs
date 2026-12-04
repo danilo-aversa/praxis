@@ -59,7 +59,7 @@ try{
  await check('actual skills, classes, grant and evidence details do not equate XP with mastery',async()=>{
    await section(s.page,'Skills').click();await command(s.page,'Algorithms').click();await heading(s.page,'Objectives and evidence').waitFor();
    assert.equal(await metric(s.page,'Skill XP').innerText(),'84');assert.ok(await s.page.getByText('Developing',{exact:true}).count()>=1);
-   await s.page.getByText('1 of 4 objectives covered',{exact:true}).waitFor();
+   await s.page.getByText('1 of 4 objectives with observed evidence',{exact:true}).waitFor();
    await capture('skill-light-1024');
    await capture('skill-zoom150',{zoom:1.5});
    await section(s.page,'Classes').click();await command(s.page,'Developer').click();await heading(s.page,'Skill membership and weights').waitFor();

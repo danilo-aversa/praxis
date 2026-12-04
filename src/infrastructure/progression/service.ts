@@ -37,6 +37,7 @@ export class ProgressionService{
       tx(this.db,()=>{
         const passed=this.db.prepare('SELECT activity_id,min(rowid) AS first FROM learning_attempts WHERE course_id=? AND revision_id=? AND lesson_id=? AND passed=1 AND rowid<=? GROUP BY activity_id').all(r.courseId,r.revisionId,r.lessonId,cutoff);
         const ids=new Set(passed.map(a=>String(a.activity_id)));
+        const attempted=new Set(this.db.prepare('SELECT DISTINCT activity_id FROM learning_attempts WHERE course_id=? AND revision_id=? AND lesson_id=? AND rowid<=?').all(r.courseId,r.revisionId,r.lessonId,cutoff).map(a=>String(a.activity_id)));
         const reserve=(kind:RewardKind,keys:string[])=>{this.db.prepare('INSERT OR IGNORE INTO progression_reserved VALUES(?)').run(rewardSlot(kind,keys));for(const key of keys)this.db.prepare('INSERT OR IGNORE INTO progression_claims VALUES(?,?)').run(kind,key);};
         for(const a of l.tasks)if(ids.has(a.id))reserve(a.kind,objectiveKeys(l,a));
         if(ids.has(l.finalAssessment.id))reserve('final',objectiveKeys(l,l.finalAssessment));
@@ -48,16 +49,17 @@ export class ProgressionService{
           this.observe(objectiveKey(o.text),{...r,id:String(row.id),attemptId:e.attemptId,objectiveId:o.id,questionId:e.questionId,kind:'theory',assistance:'unverified',observedAt:a.submittedAt,correct:true});
           this.schedule(r,o,Date.parse(a.submittedAt),false);
         }
-        for(const a of activities(l))if(ids.has(a.id))for(const q of a.questions){const o=l.objectives.find(x=>x.id===q.objectiveId);if(o)this.db.prepare('INSERT OR IGNORE INTO progression_review_seen VALUES(?,?)').run(objectiveKey(o.text),variant(q));}
+        for(const a of activities(l))if(attempted.has(a.id))for(const q of a.questions){const o=l.objectives.find(x=>x.id===q.objectiveId);if(o)this.db.prepare('INSERT OR IGNORE INTO progression_review_seen VALUES(?,?)').run(objectiveKey(o.text),variant(q));}
         this.db.prepare('DELETE FROM progression_history WHERE course_id=? AND revision_id=? AND lesson_id=?').run(r.courseId,r.revisionId,r.lessonId);
       });processed++;
     }
-    if(!this.pending())this.flushDeferred(32);
+    if(!this.pending()&&this.db.prepare('SELECT 1 FROM progression_deferred LIMIT 1').get())this.flushDeferred(32);
     return processed;
   }
   private flushDeferred(limit:number){
     tx(this.db,()=>{for(const row of this.db.prepare('SELECT slot,payload FROM progression_deferred ORDER BY rowid LIMIT ?').all(limit)){
-      const g=JSON.parse(String(row.payload)) as {kind:RewardKind;keys:string[];r:LessonRef;attemptId:string;at:string;cycle:number};
+      const g=JSON.parse(String(row.payload)) as {kind:RewardKind;keys:string[];r:LessonRef;attemptId:string;at:string;cycle:number;policyVersion:1};
+      insist(g.policyVersion===policy.version,'Deferred reward policy unavailable');
       this.db.prepare('DELETE FROM progression_deferred WHERE slot=?').run(row.slot);
       this.grant(g.kind,g.keys,g.r,g.attemptId,g.at,g.cycle,true);
     }});
@@ -69,7 +71,7 @@ export class ProgressionService{
     if(kind!=='review'&&keys.some(key=>this.db.prepare('SELECT 1 FROM progression_claims WHERE kind=? AND objective_key=?').get(kind,key)))return null;
     if(kind==='review'&&Number(this.db.prepare('SELECT count(*) AS n FROM progression_review_rewards WHERE review_id=?').get(keys[0]!)?.n)>=policy.maxReviewSlots)return null;
     if(this.pending()||(!fromDeferred&&this.db.prepare('SELECT 1 FROM progression_deferred LIMIT 1').get())){
-      this.db.prepare('INSERT OR IGNORE INTO progression_deferred VALUES(?,?,?)').run(slot,JSON.stringify({kind,keys,r,attemptId,at,cycle}),kind==='review'?keys[0]!:null);return null;
+      this.db.prepare('INSERT OR IGNORE INTO progression_deferred VALUES(?,?,?)').run(slot,JSON.stringify({kind,keys,r,attemptId,at,cycle,policyVersion:policy.version}),kind==='review'?keys[0]!:null);return null;
     }
     const xp=policy.rewards[kind],{allocations,unallocated}=allocate(xp,weightsFor(keys));
     const g:XPGrant={id:randomUUID(),slot,kind,xp,allocations,unallocated,policyVersion:1,source:r,attemptId,createdAt:at};
@@ -102,11 +104,11 @@ export class ProgressionService{
   // Called inside the same transaction that writes attempt and original evidence.
   finalize(a:Attempt,l:AuthoredLesson,activity:AuthoredActivity,progress:LessonProgress,prior:LessonProgress):ProgressReceipt{
     const r:LessonRef={courseId:a.courseId,revisionId:a.revisionId,lessonId:a.lessonId},at=a.submittedAt,now=Date.parse(at);
+    for(const q of activity.questions){const o=l.objectives.find(o=>o.id===q.objectiveId);if(o)this.db.prepare('INSERT OR IGNORE INTO progression_review_seen VALUES(?,?)').run(objectiveKey(o.text),variant(q));}
     if(a.kind==='practice')return this.receipt(a.id);
     for(const c of a.criteria){
       const o=l.objectives.find(o=>o.id===c.objectiveId);if(!o)continue;
       const key=objectiveKey(o.text),q=activity.questions.find(q=>q.id===c.questionId)!;
-      this.db.prepare('INSERT OR IGNORE INTO progression_review_seen VALUES(?,?)').run(key,variant(q));
       this.schedule(r,o,now,!c.correct||!a.passed);
       if(a.passed&&c.correct){
         // Reference only existing first-evidence records, not synthetic repeated successes.
@@ -163,13 +165,13 @@ export class ProgressionService{
     let available=false;try{available=this.learning.available(this.learning.revision(row.course_id,row.revision_id));}catch{}
     return {...asRef(row),id:row.id,objectiveId:row.objective_id,label:row.label,dueAt:iso(row.due),stage:row.stage,cycle:row.cycle,reason:row.reason,lastResult:row.last_result,available};
   }
-  listReviews(offset?:unknown,limit?:unknown,dueOnly:unknown=true){const [o,n]=pagination(offset,limit);insist(typeof dueOnly==='boolean','Invalid due filter');const rows=this.db.prepare('SELECT * FROM progression_reviews WHERE (?=0 OR due<=?) ORDER BY due,id LIMIT ? OFFSET ?').all(Number(dueOnly),this.clock(),n+1,o) as ReviewRow[];return page(rows.map(r=>this.item(r)),o,n);}
+  listReviews(offset?:unknown,limit?:unknown,dueOnly:unknown=true){const [o,n]=pagination(offset,limit);insist(typeof dueOnly==='boolean','Invalid due filter');const rows=(dueOnly?this.db.prepare('SELECT * FROM progression_reviews WHERE due<=? ORDER BY due,id LIMIT ? OFFSET ?').all(this.clock(),n+1,o):this.db.prepare('SELECT * FROM progression_reviews ORDER BY due,id LIMIT ? OFFSET ?').all(n+1,o)) as ReviewRow[];return page(rows.map(r=>this.item(r)),o,n);}
   startReview(id:unknown):ReviewSession{
     const row=this.reviewRow(id),now=this.clock();insist(row.due<=now,'Review is not due');
     const old=this.db.prepare('SELECT payload FROM progression_sessions WHERE review_id=? AND cycle=?').get(row.id,row.cycle);if(old)return (JSON.parse(String(old.payload)) as Frozen).session;
     const l=this.learning.authored(this.learning.revision(row.course_id,row.revision_id),row.lesson_id),qs=activities(l).flatMap(a=>a.questions).filter(q=>q.objectiveId===row.objective_id);
     insist(qs.length>0,'No review variant available');
-    const fresh=qs.find(q=>!this.db.prepare('SELECT 1 FROM progression_review_seen WHERE review_id=? AND variant=?').get(row.id,variant(q)));
+    const fresh=!this.pending()?qs.find(q=>!this.db.prepare('SELECT 1 FROM progression_review_seen WHERE review_id=? AND variant=?').get(row.id,variant(q))):undefined;
     const q=fresh??qs[(row.cycle-1)%qs.length]!;
     const session:ReviewSession={id:randomUUID(),item:this.item(row),question:publicQuestion(q),freshVariant:!!fresh,assistance:'unverified',startedAt:iso(now)};
     this.db.prepare('INSERT INTO progression_sessions VALUES(?,?,?,?,?,NULL,NULL)').run(session.id,row.id,row.cycle,now,JSON.stringify({session,key:q} satisfies Frozen));return session;
@@ -179,7 +181,7 @@ export class ProgressionService{
     insist(typeof sessionId==='string'&&sessionId.length===36,'Invalid session identity');
     return tx(this.db,()=>{
       const record=this.db.prepare('SELECT * FROM progression_sessions WHERE id=?').get(sessionId);insist(record,'Review session not found');
-      if(record.result){insist(choiceId===record.choice_id,'Review submission conflict');return {...JSON.parse(String(record.result)) as ReviewResult,replayed:true};}
+      if(record.result){insist(choiceId===record.choice_id,'Review submission conflict');return {...JSON.parse(String(record.result)) as ReviewResult,progression:this.receipt(sessionId),replayed:true};}
       const {session,key:q}=JSON.parse(String(record.payload)) as Frozen,row=this.reviewRow(record.review_id),now=this.clock();
       insist(row.cycle===record.cycle&&row.due<=now&&now>=Number(record.started),'Review session is no longer due');
       insist(typeof choiceId==='string'&&q.choices.some(c=>c.id===choiceId),'Unknown choice');

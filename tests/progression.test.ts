@@ -88,12 +88,12 @@ it('blocks repeat rewards on fork, changed IDs, overlapping objective groups and
   expect(f.p.getProfile().level.xp).toBe(40);
 },15000);
 it('real delayed retrieval freezes question, reschedules voluntarily, resets after failure and bounds lifetime reward slots',async()=>{
-  const f=setup();await install(f);f.learning.submit(core());
+  const f=setup();await install(f);f.learning.submit(input('self-check',{'practice-linear':'choice-2'}));f.learning.submit(core());f.learning.submit(input('advanced-task',{'advanced-trace':'choice-1'}));
   expect(f.p.listReviews().items).toEqual([]);
   const row=f.p.listReviews(0,20,false).items[0]!;expect(Date.parse(row.dueAt)).toBe(f.clock()+dayMs);
   expect(()=>f.p.startReview(row.id)).toThrow('not due');
   f.setTime(Date.parse(row.dueAt));const first=f.p.startReview(row.id);
-  expect(first.freshVariant).toBe(true);expect(JSON.stringify(first)).not.toContain('correctChoiceId');expect(f.p.startReview(row.id)).toEqual(first);
+  expect(first.freshVariant).toBe(true);expect(first.question.id).not.toBe('advanced-trace');expect(first.question.id).not.toBe('practice-linear');expect(JSON.stringify(first)).not.toContain('correctChoiceId');expect(f.p.startReview(row.id)).toEqual(first);
   const correct=answerKey.get(first.question.id)!;
   const wrong=first.question.choices.find(c=>c.id!==correct)!.id;
   const failed=f.p.submitReview(first.id,wrong);expect(failed.correct).toBe(false);expect(failed.evidence?.correct).toBe(false);expect(failed.progression.grants).toEqual([]);
@@ -143,7 +143,7 @@ it('keeps ordered paths advisory, validates prerequisites and optional skip, exp
   expect(()=>f.pathsService.skipPathStep(p.id,'lesson-step',true)).toThrow('optional');
   expect(f.pathsService.skipPathStep(p.id,'concept-step',true).steps[0]?.skipped).toBe(true);
   const reordered=f.pathsService.saveLearningPath({...data,steps:[...data.steps].reverse()},{id:p.id,version:p.version});
-  expect(reordered.steps.map(s=>s.id)).toEqual(['lesson-step','concept-step']);expect(reordered.steps[1]?.skipped).toBe(true);
+  expect(reordered.steps.map(s=>s.id)).toEqual(['lesson-step','concept-step']);expect(f.pathsService.getLearningPath(p.id)).toEqual(reordered);expect(reordered.steps[1]?.skipped).toBe(true);
   expect(()=>f.pathsService.saveLearningPath(data,{id:p.id,version:p.version})).toThrow('version conflict');
   expect(()=>f.pathsService.saveLearningPath({...data,steps:data.steps.map(s=>({...s,prerequisites:[s.id]}))})).toThrow('cycle');
   f.kb.deleteConcept(concept.id,concept.version);expect(f.pathsService.listLearningPaths().items[0]?.steps[1]?.available).toBe(false);

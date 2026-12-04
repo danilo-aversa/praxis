@@ -83,7 +83,7 @@ async function start(){
       return method==='rebuildSearch'?foreground('index-rebuild'):foreground(reads.has(method)?'content-read':'content-write',[method,...args]);
     });
   }
-  const progressionReads=new Set(['getProfile','listGrants','listLearningEvidence','listReviews','listLearningPaths']);
+  const progressionReads=new Set(['getProfile','listGrants','listLearningEvidence','listReviews','getLearningPath','listLearningPaths']);
   for(const method of progressionMethods)ipcMain.handle(progressionChannel(method),(event,...args:unknown[])=>{
     check(event);return foreground(progressionReads.has(method)?'progression-read':'progression-write',[method,...args]);
   });
