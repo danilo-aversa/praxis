@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {writeFile} from 'node:fs/promises';
+import {writeFile,rename} from 'node:fs/promises';
 import {DatabaseSync} from 'node:sqlite';
 import {dropProgressionSchema} from './progression-migration.mjs';
 import {join} from 'node:path';
@@ -12,7 +12,7 @@ import {token,conceptInput} from './content-session.mjs';
 async function editClosed(s,fn){await s.close();const db=new DatabaseSync(join(s.state.paths.database,'praxis.sqlite'));try{fn(db);}finally{db.close();}await s.restart();}
 const output=process.env.PRAXIS_QA_PROGRESSION_OUTPUT??'qa-output/progression';
 const report={schema:1,sourceSha:process.env.QA_PACKAGE_SHA??process.env.GITHUB_SHA??'local',harnessSha:process.env.GITHUB_SHA??'local',platform:process.platform,packaged:!!process.env.PRAXIS_QA_EXECUTABLE,scenarios:[],errors:[]};
-let s;const check=async(name,fn)=>{await fn();report.scenarios.push(name);console.log('PROGRESSION PASS '+name);};
+let s;const check=async(name,fn)=>{console.log('PROGRESSION BEGIN '+name);await fn();report.scenarios.push(name);console.log('PROGRESSION PASS '+name);};
 const f=makeProgressionCourse(),r=reference(f),l=f.lessons[0],r2=reference(f,1),l2=f.lessons[1];
 let accepted,coreInput,finalInput,path,concept,reviewItem;
 try{
@@ -73,6 +73,20 @@ try{
    const draft=await call('openRevisionDraft',f.manifest.id,'r2',true);const fork=(await call('commitDraft',token(draft))).course;
    const fr={courseId:fork.id,revisionId:fork.revisionId,lessonId:l.id};
    await submit(fr,l.tasks[0]);await submit(fr,l.finalAssessment);await submit(fr,l.tasks[1]);assert.deepEqual((await xp(200)).grants,accepted.grants);
+ });
+ await check('regrouping already credited objectives with new IDs or additional objectives cannot mint duplicate core rewards',async()=>{
+   const before=await xp(200);
+   const rekeyed=makeProgressionCourse({courseId:'qa-progression-regroup',mutateLesson:ls=>{
+     const lesson=ls[0];lesson.objectives[0].id='rekeyed';
+     for(const q of [...lesson.tasks.flatMap(a=>a.questions),...lesson.finalAssessment.questions,...lesson.blocks.filter(b=>b.type==='quiz').map(b=>b.question)])q.objectiveId='rekeyed';
+     lesson.objectives.push({id:'extra',text:'Independent additional objective for regrouped credit.'});
+     lesson.tasks[0].questions.push({...structuredClone(lesson.tasks[0].questions[0]),id:'extra-q',objectiveId:'extra',prompt:'Which additional condition is satisfied?'});
+     // Valid archive must assess every objective in the final, even though this test only submits Core.
+     lesson.finalAssessment.questions.push({...structuredClone(lesson.finalAssessment.questions[1]),id:'extra-final-q',objectiveId:'extra',prompt:'Which additional condition is retained?' });
+   }});
+   assert.equal((await s.importBytes('regrouped',rekeyed.archive)).status,'imported');
+   const result=await submit(reference(rekeyed),rekeyed.lessons[0].tasks[0]);assert.equal(result.attempt.passed,true);assert.equal(result.progression.grants.length,0);
+   assert.deepEqual((await xp(200)).grants,before.grants);
  });
  await check('materially distinct objective can earn credit; unmapped XP is unallocated',async()=>{
    const changed=makeProgressionCourse({courseId:'qa-progression-material',mutateLesson:ls=>{ls[0].objectives[0].text='Identify a unique deterministic QA boundary for immutable counters.';ls[0].tasks=ls[0].tasks.filter(t=>t.kind==='core');}});
@@ -174,7 +188,31 @@ try{
    const newResult=await submit(reference(copy,1),copy.lessons[1].tasks[0]);assert.equal(newResult.progression.grants.length,1);assert.equal((await call('getProfile')).level.xp,20);
    const db=new DatabaseSync(join(s.state.paths.database,'praxis.sqlite'),{readOnly:true});try{assert.equal(db.prepare('PRAGMA user_version').get().user_version,5);assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check,'ok');}finally{db.close();}
  });
+ await check('historical archive unavailable defers qualifying XP durably, then restores exactly one grant',async()=>{
+   await s.dispose();s=null;s=await startProgressionSession({output:join(output,'deferred')});
+   const old=makeProgressionCourse({courseId:'qa-c-deferred-old'}),oldRef=reference(old);
+   assert.equal((await s.importBytes('history',old.archive)).status,'imported');
+   const legacy=await submit(oldRef,old.lessons[0].tasks[0]);assert.equal(legacy.attempt.passed,true);
+   const oldEvidence=legacy.evidence.map(e=>e.id);await s.close();
+   const db=new DatabaseSync(join(s.state.paths.database,'praxis.sqlite'));let fileId;
+   try{fileId=String(db.prepare('SELECT file_id FROM learning_revisions WHERE course_id=? AND revision_id=?').get(oldRef.courseId,oldRef.revisionId).file_id);dropProgressionSchema(db);db.exec('PRAGMA user_version=4;');}finally{db.close();}
+   const archive=join(s.state.paths.library,'praxis-courses',fileId+'.praxis-course'),moved=archive+'.qa-displaced';
+   await rename(archive,moved);
+   let restored=false;
+   try{
+     await s.restart();const start=await call('getProfile');assert.equal(start.historicalPending,1);assert.equal(start.level.xp,0);
+     const newer=makeProgressionCourse({courseId:'qa-c-deferred-new'});assert.equal((await s.importBytes('newer',newer.archive)).status,'imported');
+     const newRef=reference(newer,1),newInput=inputFor(newRef,newer.lessons[1].tasks[0]);const a=await call('submitActivity',newInput);
+     assert.equal(a.attempt.passed,true);assert.deepEqual(a.progression.grants,[]);
+     const pending=await call('getProfile');assert.equal(pending.historicalPending,1);assert.equal(pending.deferredRewards,1);assert.equal(pending.level.xp,0);
+     await s.restart();assert.equal((await call('getProfile')).deferredRewards,1);assert.equal((await call('submitActivity',newInput)).replayed,true);assert.equal((await call('getProfile')).deferredRewards,1);
+     await s.close();await rename(moved,archive);restored=true;await s.restart();
+     const final=await call('rebuildProgression');assert.equal(final.historicalPending,0);assert.equal(final.deferredRewards,0);assert.equal(final.level.xp,20);
+     const ledger=await auditProfile(call);assert.equal(ledger.grants.length,1);assert.equal(ledger.grants[0].attemptId,a.attempt.id);assert.ok(oldEvidence.every(id=>ledger.evidence.some(e=>e.id===id)));
+     assert.equal((await call('submitActivity',newInput)).replayed,true);await submit(oldRef,old.lessons[0].tasks[0]);assert.equal((await call('rebuildProgression')).level.xp,20);
+   }finally{if(!restored){await s.close();await rename(moved,archive);await s.restart();}}
+ });
  assert.deepEqual(s.errors,[]);assert.deepEqual(s.requests,[]);
  console.log('PRAXIS_PROGRESSION_SERVICE_PASS '+JSON.stringify({platform:process.platform,packaged:report.packaged,scenarios:report.scenarios.length}));
-}catch(error){report.errors.push(String(error));throw error;}
+}catch(error){report.errors.push(String(error));console.error('PROGRESSION SERVICE FAILURE',error);throw error;}
 finally{if(s){try{report.pageErrors=s.errors;report.externalRequests=s.requests;await writeFile(join(output,'service.json'),JSON.stringify(report,null,2));}finally{await s.dispose();}}}

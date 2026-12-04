@@ -7,7 +7,20 @@ import {conceptInput} from './content-session.mjs';
 import {auditLayout} from '../ui/layout-audit.mjs';
 const output=process.env.PRAXIS_QA_PROGRESSION_OUTPUT??'qa-output/progression';
 const report={schema:1,sourceSha:process.env.QA_PACKAGE_SHA??process.env.GITHUB_SHA??'local',harnessSha:process.env.GITHUB_SHA??'local',platform:process.platform,packaged:!!process.env.PRAXIS_QA_EXECUTABLE,scenarios:[],captures:[],errors:[]};
-let s;const check=async(name,fn)=>{await fn();report.scenarios.push(name);console.log('PROGRESSION UI PASS '+name);};
+let s,activeStep='startup';const check=async(name,fn)=>{activeStep=name;console.log('PROGRESSION UI BEGIN '+name);await fn();report.scenarios.push(name);console.log('PROGRESSION UI PASS '+name);};
+// Bound renderer-evaluate and teardown as well as locator actions. A dirty
+// editor's beforeunload must not hide the original failure behind a parent timeout.
+async function bounded(name,fn,ms=20000){
+ let timer;
+ try{return await Promise.race([Promise.resolve().then(fn),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('QA deadline: '+name+' ('+ms+'ms)')),ms);})]);}
+ finally{clearTimeout(timer);}
+}
+async function step(name,fn){activeStep=name;console.log('PROGRESSION UI STEP '+name);return bounded(name,fn);}
+async function failedCleanup(){
+ if(!s)return;
+ try{await bounded('graceful cleanup after failure',()=>s.dispose(),10000);}
+ catch(e){console.error('QA cleanup failed; terminating disposable Electron process',e);const child=s.app?.process();if(child&&!child.killed)child.kill();throw e;}
+}
 const f=makeProgressionCourse(),r=reference(f),l=f.lessons[0];
 const section=(page,label)=>page.getByRole('navigation',{name:'Profile sections'}).getByRole('button',{name:label,exact:true});
 const panel=(page,title)=>page.locator('.px-panel').filter({has:heading(page,title)});
@@ -31,7 +44,7 @@ async function capture(name,{zoom=1,scroll=null}={}){
 }
 async function profile(){await nav(s.page,'Profile').click();await heading(s.page,'Profile').waitFor();await heading(s.page,'Experience').waitFor();await waitUnbusy(s.page);}
 try{
- s=await startProgressionSession({output});const call=callForProgression(s);
+ s=await startProgressionSession({output});const rawCall=callForProgression(s);const call=(m,...args)=>bounded('IPC '+m,()=>rawCall(m,...args));s.page.setDefaultTimeout(15000);
  await check('empty profile, zero XP and hidden achievement absent',async()=>{
    await profile();assert.equal(await metric(s.page,'Profile XP').innerText(),'0');assert.equal(await metric(s.page,'Profile level').innerText(),'1');
    await s.page.getByText('XP reflects qualifying experience, not mastery or professional certification.',{exact:true}).waitFor();
@@ -84,28 +97,30 @@ try{
    await s.page.getByText(/No XP awarded/).waitFor();assert.equal((await call('getProfile')).level.xp,130);
  });
  await check('native learning path creation, resource search, reordering and optional skip; deleted ref explicitly unavailable',async()=>{
-   const a=await call('saveConcept',conceptInput('QA path concept alpha')),b=await call('saveConcept',conceptInput('QA path concept beta'));
-   await section(s.page,'Learning paths').click();await command(s.page,'New learning path').click();await heading(s.page,'New learning path').waitFor();
-   await field(s.page,'Path title').fill('QA path UI');await field(s.page,'Learning goal').fill('Recall and compare concepts.');
+   const [a,b]=await step('create two actual concepts',async()=>[await call('saveConcept',conceptInput('QA path concept alpha')),await call('saveConcept',conceptInput('QA path concept beta'))]);
+   await step('open path editor',async()=>{await section(s.page,'Learning paths').click();await command(s.page,'New learning path').click();await heading(s.page,'New learning path').waitFor();});
+   await step('fill path title and goal',async()=>{await field(s.page,'Path title').fill('QA path UI');await field(s.page,'Learning goal').fill('Recall and compare concepts.');});
    for(const name of [a.label,b.label]){
-     await field(s.page,'Find path resources').fill(name);await field(s.page,'Resource type').selectOption('concept');await command(s.page,'Search path resources').click();
-     await command(s.page,'Add '+name).click();
+     await step('search '+name,async()=>{await field(s.page,'Find path resources').fill(name);await field(s.page,'Resource type').selectOption('concept');await command(s.page,'Search path resources').click();});
+     await step('add '+name,()=>command(s.page,'Add '+name).click());
    }
    const second=s.page.getByRole('listitem',{name:'Step 2: '+b.label,exact:true});
-   await second.getByText('Step options',{exact:true}).click();const optional=second.getByRole('switch',{name:'Optional resource'});await optional.click();
-   await second.getByRole('button',{name:'Move up',exact:true}).click();
-   await command(s.page,'Save learning path').click();await s.page.getByText('Learning path saved.',{exact:true}).waitFor();
+   await step('mark second resource optional',async()=>{await second.getByText('Step options',{exact:true}).click();const optional=second.getByRole('switch',{name:'Optional resource'});await optional.click();assert.equal(await optional.isChecked(),true);});
+   await step('move second resource up',()=>second.getByRole('button',{name:'Move up',exact:true}).click());
+   await step('save path and observe success',async()=>{await command(s.page,'Save learning path').click();await s.page.getByText('Learning path saved.',{exact:true}).waitFor();});
    let paths=await pageAll(call,'listLearningPaths');assert.equal(paths.length,1);assert.deepEqual(paths[0].steps.map(x=>x.resource.conceptId),[b.id,a.id]);assert.equal(paths[0].steps[0].optional,true);
-   await capture('path-light-1024');
-   await command(s.page,'Skip optional step').click();await s.page.getByText('Optional resource skipped.',{exact:true}).waitFor();
+   await step('capture actual path',()=>capture('path-light-1024'));
+   await step('skip optional resource',async()=>{await command(s.page,'Skip optional step').click();await s.page.getByText('Optional resource skipped.',{exact:true}).waitFor();});
    assert.equal((await pageAll(call,'listLearningPaths'))[0].steps[0].skipped,true);
-   await call('deleteConcept',a.id,a.version);await s.restart();await profile();await section(s.page,'Learning paths').click();await command(s.page,'QA path UI').click();
+   await step('delete resource',()=>call('deleteConcept',a.id,a.version));
+   activeStep='restart after deletion';console.log('PROGRESSION UI STEP '+activeStep);await bounded(activeStep,()=>s.restart(),90000);s.page.setDefaultTimeout(15000);
+   await step('reopen stored path',async()=>{await profile();await section(s.page,'Learning paths').click();await command(s.page,'QA path UI').click();});
    await s.page.getByText(/Resource unavailable/).waitFor();paths=await pageAll(call,'listLearningPaths');assert.equal(paths[0].steps[1].available,false);assert.equal(paths[0].steps[1].completed,false);
-   await command(s.page,'Open '+b.label).click();await heading(s.page,'Knowledge Base').waitFor();await s.page.getByText(b.label,{exact:true}).first().waitFor();
-   await command(s.page,'Return to profile').click();await heading(s.page,'QA path UI').waitFor();
+   await step('open canonical knowledge resource',async()=>{await command(s.page,'Open '+b.label).click();await heading(s.page,'Knowledge Base').waitFor();await s.page.getByText(b.label,{exact:true}).first().waitFor();});
+   await step('return to exact path',async()=>{await command(s.page,'Return to profile').click();await heading(s.page,'QA path UI').waitFor();});
    assert.equal((await call('getProfile')).level.xp,130);
  });
  assert.deepEqual(s.errors,[]);assert.deepEqual(s.requests,[]);
  console.log('PRAXIS_PROGRESSION_UI_PASS '+JSON.stringify({platform:process.platform,packaged:report.packaged,scenarios:report.scenarios.length,captures:report.captures.length}));
-}catch(error){report.errors.push(String(error));if(s)try{await s.page.screenshot({path:join(output,'failure.png'),fullPage:true});report.failureText=(await s.page.locator('body').innerText()).slice(0,12000);}catch{}throw error;}
-finally{if(s){try{report.pageErrors=s.errors;report.externalRequests=s.requests;await writeFile(join(output,'ui.json'),JSON.stringify(report,null,2));}finally{await s.dispose();}}}
+}catch(error){report.errors.push(String(error));report.failedStep=activeStep;console.error('PROGRESSION UI FAILURE at '+activeStep,error);if(s)try{await bounded('failure screenshot',()=>s.page.screenshot({path:join(output,'failure.png'),fullPage:true}),5000);report.failureText=(await bounded('failure DOM',()=>s.page.locator('body').innerText(),5000)).slice(0,12000);console.error('PROGRESSION UI DOM '+report.failureText);}catch(e){console.error('failure diagnostics',e);}throw error;}
+finally{if(s){try{report.pageErrors=s.errors;report.externalRequests=s.requests;await writeFile(join(output,'ui.json'),JSON.stringify(report,null,2));}finally{if(report.errors.length){try{await failedCleanup();}catch(e){console.error(e);process.exit(1);}}else await bounded('successful graceful shutdown',()=>s.dispose(),30000);}}}

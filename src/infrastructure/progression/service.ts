@@ -35,7 +35,7 @@ export class ProgressionService{
       const r=asRef(row as unknown as ReviewRow);let l:AuthoredLesson;
       try{l=this.learning.authored(this.learning.revision(r.courseId,r.revisionId),r.lessonId);}catch{this.db.prepare('UPDATE progression_history SET error=1 WHERE course_id=? AND revision_id=? AND lesson_id=?').run(r.courseId,r.revisionId,r.lessonId);continue;}
       tx(this.db,()=>{
-        const passed=this.db.prepare('SELECT activity_id,min(rowid) AS first FROM learning_attempts WHERE course_id=? AND revision_id=? AND lesson_id=? AND passed=1 AND rowid<=? GROUP BY activity_id').all(r.courseId,r.revisionId,r.lessonId,cutoff);
+        const passed=this.db.prepare('WITH RECURSIVE compatible(revision_id) AS (SELECT ? UNION SELECT c.source_revision FROM content_compatible c JOIN compatible x ON c.revision_id=x.revision_id WHERE c.course_id=? AND c.lesson_id=?) SELECT a.activity_id,min(a.rowid) AS first FROM learning_attempts a JOIN compatible x ON x.revision_id=a.revision_id WHERE a.course_id=? AND a.lesson_id=? AND a.passed=1 AND a.rowid<=? GROUP BY a.activity_id').all(r.revisionId,r.courseId,r.lessonId,r.courseId,r.lessonId,cutoff);
         const ids=new Set(passed.map(a=>String(a.activity_id)));
         const attempted=new Set(this.db.prepare('SELECT DISTINCT activity_id FROM learning_attempts WHERE course_id=? AND revision_id=? AND lesson_id=? AND rowid<=?').all(r.courseId,r.revisionId,r.lessonId,cutoff).map(a=>String(a.activity_id)));
         const reserve=(kind:RewardKind,keys:string[])=>{this.db.prepare('INSERT OR IGNORE INTO progression_reserved VALUES(?)').run(rewardSlot(kind,keys));for(const key of keys)this.db.prepare('INSERT OR IGNORE INTO progression_claims VALUES(?,?)').run(kind,key);};
@@ -174,7 +174,7 @@ export class ProgressionService{
     const fresh=!this.pending()?qs.find(q=>!this.db.prepare('SELECT 1 FROM progression_review_seen WHERE review_id=? AND variant=?').get(row.id,variant(q))):undefined;
     const q=fresh??qs[(row.cycle-1)%qs.length]!;
     const session:ReviewSession={id:randomUUID(),item:this.item(row),question:publicQuestion(q),freshVariant:!!fresh,assistance:'unverified',startedAt:iso(now)};
-    this.db.prepare('INSERT INTO progression_sessions VALUES(?,?,?,?,?,NULL,NULL)').run(session.id,row.id,row.cycle,now,JSON.stringify({session,key:q} satisfies Frozen));return session;
+    return tx(this.db,()=>{this.db.prepare('INSERT INTO progression_sessions VALUES(?,?,?,?,?,NULL,NULL)').run(session.id,row.id,row.cycle,now,JSON.stringify({session,key:q} satisfies Frozen));this.db.prepare('INSERT OR IGNORE INTO progression_review_seen VALUES(?,?)').run(row.id,variant(q));return session;});
   }
   submitReview(sessionId:unknown,choiceId:unknown):ReviewResult{
     this.reconcileHistory();
