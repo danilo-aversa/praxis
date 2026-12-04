@@ -107,8 +107,10 @@ export function openDatabase(directory:string):DatabaseSync {
           CREATE TABLE progression_history_info(singleton INTEGER PRIMARY KEY CHECK(singleton=1),attempts INTEGER NOT NULL,cutoff INTEGER NOT NULL);
           INSERT INTO progression_history_info SELECT 1,count(*),coalesce(max(rowid),0) FROM learning_attempts;
           INSERT INTO progression_history(course_id,revision_id,lesson_id) SELECT DISTINCT course_id,revision_id,lesson_id FROM learning_attempts WHERE passed=1;
+          CREATE TABLE progression_objective_totals(objective_key TEXT PRIMARY KEY,theory INTEGER NOT NULL,retention INTEGER NOT NULL);
           CREATE TABLE progression_observations(id TEXT PRIMARY KEY,objective_key TEXT NOT NULL,kind TEXT NOT NULL,payload TEXT NOT NULL);
           CREATE INDEX progression_observations_objective ON progression_observations(objective_key,kind);
+          CREATE INDEX progression_observations_kind ON progression_observations(kind);
           CREATE TABLE progression_reviews(id TEXT PRIMARY KEY,course_id TEXT NOT NULL,revision_id TEXT NOT NULL,lesson_id TEXT NOT NULL,objective_id TEXT NOT NULL,label TEXT NOT NULL,due INTEGER NOT NULL,stage INTEGER NOT NULL,cycle INTEGER NOT NULL,reason TEXT NOT NULL,last_result TEXT);
           CREATE INDEX progression_reviews_due ON progression_reviews(due,id);
           CREATE TABLE progression_review_seen(review_id TEXT NOT NULL,variant TEXT NOT NULL,PRIMARY KEY(review_id,variant));

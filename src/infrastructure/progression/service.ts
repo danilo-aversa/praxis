@@ -29,7 +29,7 @@ export class ProgressionService{
   // Historical successful attempts reserve slots but never mint retrospective XP.
   // Read only a bounded batch of lesson identities, using verified lesson data.
   reconcileHistory(limit=32,retry=false){
-    if(retry)this.db.exec('UPDATE progression_history SET error=0');
+    if(retry&&!this.db.prepare('SELECT 1 FROM progression_history WHERE error=0 LIMIT 1').get())this.db.exec('UPDATE progression_history SET error=0');
     let processed=0;const cutoff=Number(this.db.prepare('SELECT cutoff FROM progression_history_info WHERE singleton=1').get()?.cutoff??0);
     for(const row of this.db.prepare('SELECT * FROM progression_history WHERE error=0 ORDER BY course_id,revision_id,lesson_id LIMIT ?').all(limit)){
       const r=asRef(row as unknown as ReviewRow);let l:AuthoredLesson;
@@ -88,7 +88,10 @@ export class ProgressionService{
   receipt(attemptId:string):ProgressReceipt{
     return {grants:this.db.prepare('SELECT payload FROM progression_grants WHERE attempt_id=? ORDER BY rowid').all(attemptId).map(r=>JSON.parse(String(r.payload)) as XPGrant),achievements:this.achievements().filter(a=>a.sourceId===attemptId),level:level(this.total('profile'))};
   }
-  private observe(key:string,e:LearningEvidence){this.db.prepare('INSERT OR IGNORE INTO progression_observations VALUES(?,?,?,?)').run(e.id,key,e.kind,JSON.stringify(e));}
+  private observe(key:string,e:LearningEvidence){
+    const inserted=this.db.prepare('INSERT OR IGNORE INTO progression_observations VALUES(?,?,?,?)').run(e.id,key,e.kind,JSON.stringify(e));
+    if(inserted.changes&&e.correct)this.db.prepare('INSERT INTO progression_objective_totals VALUES(?,?,?) ON CONFLICT(objective_key) DO UPDATE SET theory=theory+excluded.theory,retention=retention+excluded.retention').run(key,Number(e.kind==='theory'),Number(e.kind==='retention'));
+  }
   private schedule(r:LessonRef,o:{id:string;text:string},now:number,weak:boolean){
     const key=objectiveKey(o.text),due=now+dayMs;
     this.db.prepare(`INSERT INTO progression_reviews VALUES(?,?,?,?,?,?,?,0,1,?,NULL)
@@ -123,8 +126,8 @@ export class ProgressionService{
     const skillRows:SkillProgress[]=skills.map(s=>{
       const objectives=demoObjectives.filter(o=>(s.objectiveIds as readonly string[]).includes(o.id)).map(o=>{
         const key=objectiveKey(o.text);
-        const counts=this.db.prepare("SELECT count(*) FILTER(WHERE kind='theory') AS theory,count(*) FILTER(WHERE kind='retention' AND json_extract(payload,'$.correct')=1) AS retention FROM progression_observations WHERE objective_key=?").get(key)!;
-        const theoryCount=Number(counts.theory),retentionCount=Number(counts.retention);
+        const counts=this.db.prepare('SELECT theory,retention FROM progression_objective_totals WHERE objective_key=?').get(key);
+        const theoryCount=Number(counts?.theory??0),retentionCount=Number(counts?.retention??0);
         return {id:o.id,label:o.label,status:theoryCount||retentionCount?'developing' as const:'unverified' as const,theoryCount,retentionCount,applicationCount:0,assistance:'unverified' as const,reviewRecommended:!!this.db.prepare('SELECT 1 FROM progression_reviews WHERE id=? AND due<=?').get(key,this.clock())};
       });
       return {id:s.id,label:s.label,description:s.description,kind:s.kind,scope:'personal-demo',revision:1,level:level(this.total(s.id)),objectives,covered:objectives.filter(o=>o.status!=='unverified').length,total:objectives.length};
@@ -137,19 +140,21 @@ export class ProgressionService{
   }
   listGrants(offset?:unknown,limit?:unknown){const [o,n]=pagination(offset,limit);return page(this.db.prepare('SELECT payload FROM progression_grants ORDER BY rowid DESC LIMIT ? OFFSET ?').all(n+1,o).map(r=>JSON.parse(String(r.payload)) as XPGrant),o,n);}
   listLearningEvidence(offset?:unknown,limit?:unknown){
-    const [o,n]=pagination(offset,limit);
-    const rows=this.db.prepare(`SELECT e.id AS id,a.rowid AS sequence,0 AS priority,e.course_id,e.revision_id,e.lesson_id,e.result AS payload,a.result AS attempt FROM learning_evidence e JOIN learning_attempts a ON a.id=e.attempt_id
-      UNION ALL SELECT id,rowid,1,NULL,NULL,NULL,payload,NULL FROM progression_observations WHERE kind='retention' ORDER BY priority DESC,sequence DESC,id LIMIT ? OFFSET ?`).all(n+1,o);
-    return page(rows.map(row=>{
-      if(Number(row.priority)===1)return JSON.parse(String(row.payload)) as LearningEvidence;
-      const e=JSON.parse(String(row.payload)),a=JSON.parse(String(row.attempt)) as Attempt;
-      return {...asRef(row as unknown as ReviewRow),id:e.id,attemptId:e.attemptId,objectiveId:e.objectiveId,questionId:e.questionId,kind:'theory',assistance:'unverified',observedAt:a.submittedAt,correct:true} as LearningEvidence;
-    }),o,n);
+    const [o,n]=pagination(offset,limit),count=Number(this.db.prepare("SELECT count(*) AS n FROM progression_observations WHERE kind='retention'").get()?.n??0);
+    const items:LearningEvidence[]=this.db.prepare("SELECT payload FROM progression_observations WHERE kind='retention' ORDER BY rowid DESC LIMIT ? OFFSET ?").all(n+1,o).map(row=>JSON.parse(String(row.payload)) as LearningEvidence);
+    if(items.length<n+1){
+      for(const row of this.db.prepare("SELECT e.*,json_extract(a.result,'$.submittedAt') AS observed FROM learning_evidence e JOIN learning_attempts a ON a.id=e.attempt_id ORDER BY e.rowid DESC LIMIT ? OFFSET ?").all(n+1-items.length,Math.max(0,o-count))){
+        const e=JSON.parse(String(row.result));
+        items.push({...asRef(row as unknown as ReviewRow),id:e.id,attemptId:e.attemptId,objectiveId:e.objectiveId,questionId:e.questionId,kind:'theory',assistance:'unverified',observedAt:String(row.observed),correct:true});
+      }
+    }
+    return page(items,o,n);
   }
   rebuildProgression(){
     this.reconcileHistory(32,true);
     tx(this.db,()=>{
       this.db.exec('DELETE FROM progression_totals; INSERT INTO progression_totals SELECT skill_id,sum(xp) FROM progression_allocations GROUP BY skill_id; INSERT INTO progression_totals SELECT \'profile\',coalesce(sum(xp),0) FROM progression_grants; INSERT INTO progression_totals SELECT \'unallocated\',coalesce(sum(xp),0)-(SELECT coalesce(sum(xp),0) FROM progression_allocations) FROM progression_grants;');
+      this.db.exec("DELETE FROM progression_objective_totals; INSERT INTO progression_objective_totals SELECT objective_key,count(*) FILTER(WHERE kind='theory'),count(*) FILTER(WHERE kind='retention') FROM progression_observations WHERE json_extract(payload,'$.correct')=1 GROUP BY objective_key;");
       for(const row of this.db.prepare('SELECT xp FROM progression_totals').all())level(Number(row.xp));
     });return this.getProfile();
   }
@@ -189,7 +194,7 @@ export class ProgressionService{
         const deferred=Number(this.db.prepare('SELECT count(*) AS n FROM progression_deferred WHERE review_key=?').get(row.id)?.n??0);
         if(used+deferred<policy.maxReviewSlots)this.grant('review',[row.id],r,session.id,at,row.cycle);
         this.unlock('first-retrieval',session.id,at);
-        if(Number(this.db.prepare("SELECT count(*) AS n FROM progression_observations WHERE kind='retention' AND json_extract(payload,'$.correct')=1").get()?.n)>=10)this.unlock('ten-retrievals',session.id,at);
+        if(Number(this.db.prepare('SELECT coalesce(sum(retention),0) AS n FROM progression_objective_totals').get()?.n)>=10)this.unlock('ten-retrievals',session.id,at);
       }
       this.db.prepare('UPDATE progression_reviews SET due=?,stage=?,cycle=cycle+1,reason=?,last_result=? WHERE id=?').run(now+policy.reviewIntervalsDays[stage]!*dayMs,stage,correct?'retention':'weak',correct?'correct':'incorrect',row.id);
       const result:ReviewResult={sessionId:session.id,correct,feedback:q.feedback,item:this.item(this.reviewRow(row.id)),evidence:e,progression:this.receipt(session.id),replayed:false};

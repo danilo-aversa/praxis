@@ -1,6 +1,6 @@
 import { parentPort, workerData } from 'node:worker_threads';
-import { existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync,lstatSync,readFileSync } from 'node:fs';
+import { join,dirname } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import type { StorageConfig,DisposableCategory,Retention } from '../shared/desktop.ts';
 import { atomicJSON,pathsFor,loadConfig } from '../infrastructure/storage/config.ts';
@@ -19,12 +19,22 @@ let db:DatabaseSync|undefined,janitor:Janitor|undefined;
 let paths:ReturnType<typeof pathsFor>|undefined;
 let running=false;
 let learning:LearningService|undefined,authoring:AuthoringService|undefined,knowledge:KnowledgeService|undefined,search:SearchService|undefined,collections:CollectionsService|undefined,pathService:PathService|undefined;
+// Host-only QA seam. No renderer path or time input, disabled in normal launch.
+// The explicit bootstrap override and flag are required even for packaged QA.
+function learnerClock(){
+  if(process.env.PRAXIS_QA_CLOCK!=='1'||!process.env.PRAXIS_BOOTSTRAP_DIR)return Date.now();
+  const path=join(dirname(data.file),'qa-clock-ms.txt'),st=lstatSync(path);
+  if(!st.isFile()||st.isSymbolicLink()||st.nlink!==1||st.size>32)throw Error('Invalid QA clock file');
+  const raw=readFileSync(path,'utf8').trim(),ms=Number(raw);
+  if(!/^\d{1,15}$/.test(raw)||!Number.isSafeInteger(ms)||ms<0||ms>8640000000000000)throw Error('Invalid QA clock value');
+  return ms;
+}
 function openConfigured(){
   loadConfig(data.file);
   paths=pathsFor(data.config);
   if(existsSync(data.databaseReady)&&!existsSync(join(paths.database,databaseName)))throw new Error('Previously initialized SQLite database is missing. Restore it before restarting Praxis.');
   db=openDatabase(paths.database);
-  janitor=new Janitor(db,paths);learning=new LearningService(db,paths.library,janitor);
+  janitor=new Janitor(db,paths);learning=new LearningService(db,paths.library,janitor,learnerClock);
   authoring=new AuthoringService(db,learning,janitor);knowledge=new KnowledgeService(db,learning);search=new SearchService(db,learning);collections=new CollectionsService(db,learning);pathService=new PathService(db,learning);
 }
 
