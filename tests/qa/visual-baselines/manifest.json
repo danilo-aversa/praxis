@@ -1,212 +1,324 @@
 {
   "schema": 1,
-  "sourceSha": "f1a55cdb73ca50248a58ff18e5df9af12d4879e1a837ef916e63f97d555d794a",
-  "sourceRun": 47223151405,
-  "reviewRun": 47223757140,
-  "studioReviewRun": 47311960877,
-  "reviewedBy": "CHAT 04 — independent QA (successor)",
+  "sourceSha": "f5bc500525c8878c6a8f9d31249ffb16f404aa6097ec741a627fb14b7b3c649f",
+  "sourceRun": 47355480946,
+  "reviewRun": 47356008403,
+  "comparisonRun": 47355905606,
+  "reviewedBy": "CHAT 04 — independent QA",
   "reviewedOn": "2026-12-04",
-  "reviewNote": "Manually inspected all 24 actual platform-specific captures, not generated substitutes. Home nav changes, Library draft and collection controls, Reader knowledge consultation (150% wraps without page clipping; Linux code scrolling local), actual Editor outline and preview, KB definition and stable Search count are intentional. Studio adds shared Lesson text TextArea: modal focus and both controls visible; full 200% form wraps without observed horizontal clipping. All 24 byte-identical to earlier real captures on same platform; exact per-item repeat provenance below. CHAT 02 reviewed the 20 non-Studio captures (issue #28 comment 7408109871); Studio peer review independently approved all four captures (issue #28 comment 7408167808). Future changed/missing captures remain blocking.",
+  "reviewNote": "All 38 actual platform-specific PNGs manually inspected by QA and UI owner from repeat run 47355653004. All 38 byte-identical to full exact source run 47355480946, verified by comparison run 47355905606. 20 changed prior images reflect intentional Profile rail/new Review, Paths and Results actions; 4 Studio images identical to B. 14 C screenshots show actual receipts, distinct XP/evidence, wrapped zoom, retrieval and reordered optional path. No unreviewed substitution or waived captures.",
   "profiles": {
     "windows-2025": [
       {
         "path": "layout/home-light-1024.png",
-        "sha256": "0080235cccd1ef5c84f487a14d43583c15f5a2a41bb520dfb9cc2094a0f123b5",
-        "size": 14757,
-        "sourceRun": 47223151405,
-        "repeatSourceRun": 47221882011,
-        "reviewRun": 47223757140
+        "sha256": "d524a0fad41f850775b84e5bd9c43925c7f5feb41e84c782a09c0c9d21dd6bb8",
+        "size": 18641,
+        "sourceRun": 47355480946,
+        "repeatSourceRun": 47355653004,
+        "reviewRun": 47356008403
       },
       {
         "path": "layout/home-dark-1024.png",
-        "sha256": "2b0f3e898818bff34f1a102191fd4cb63533103bccbf7eb75a7a6e8032ad9cd6",
-        "size": 14776,
-        "sourceRun": 47223151405,
-        "repeatSourceRun": 47221882011,
-        "reviewRun": 47223757140
+        "sha256": "acbeed383b199c3e10f36657ad0e0b526d18317112246f1460f4ca84fa9c7e7e",
+        "size": 18635,
+        "sourceRun": 47355480946,
+        "repeatSourceRun": 47355653004,
+        "reviewRun": 47356008403
       },
       {
         "path": "learning/library-light-1024.png",
-        "sha256": "4a39eb03ed511bed3818d22701828e2bb1c5c0dd963438cbdff134ed5e09d3cd",
-        "size": 32708,
-        "sourceRun": 47223151405,
-        "repeatSourceRun": 47221882011,
-        "reviewRun": 47223757140
+        "sha256": "eb6353558c313c3a0e5580eb297e32e017f9116c5fc06aef0c2631b54e81e328",
+        "size": 35082,
+        "sourceRun": 47355480946,
+        "repeatSourceRun": 47355653004,
+        "reviewRun": 47356008403
       },
       {
         "path": "learning/reader-light-1024.png",
-        "sha256": "a80defbb0f46f6e8b6f084c6a160a14e6bedbf3af45403ac68e31d941030900d",
-        "size": 138343,
-        "sourceRun": 47223151405,
-        "repeatSourceRun": 47221882011,
-        "reviewRun": 47223757140
+        "sha256": "d244538046813d773631a0493219d4141978b291a5b708dccf21a9c226c47099",
+        "size": 141068,
+        "sourceRun": 47355480946,
+        "repeatSourceRun": 47355653004,
+        "reviewRun": 47356008403
       },
       {
         "path": "learning/reader-long-light-1024.png",
-        "sha256": "5eeba0f36f9d08c037be6b4dd788dd4ed77d1aedcbac8bf899d9e1aa2742d682",
-        "size": 54764,
-        "sourceRun": 47223151405,
-        "repeatSourceRun": 47221882011,
-        "reviewRun": 47223757140
+        "sha256": "844dc66e67795bd2533be43d50cd7fc4e5e60ae20f72f4cf1d2fba07629b5a26",
+        "size": 55280,
+        "sourceRun": 47355480946,
+        "repeatSourceRun": 47355653004,
+        "reviewRun": 47356008403
       },
       {
         "path": "learning/reader-long-zoom150.png",
-        "sha256": "d47995b35fc9dfb700670c5436f6e97cff40b2aa6b773f4e1dc070aa0f0fa566",
-        "size": 56155,
-        "sourceRun": 47223151405,
-        "repeatSourceRun": 47221882011,
-        "reviewRun": 47223757140
+        "sha256": "d9131dc66a3cf6e57e209e1fdb840e35c52b6c2a433627761f484c5367448d57",
+        "size": 57159,
+        "sourceRun": 47355480946,
+        "repeatSourceRun": 47355653004,
+        "reviewRun": 47356008403
       },
       {
         "path": "content/editor-outline-light-1024.png",
-        "sha256": "0e1b5545078a22ee3e4dd0c77cf2c33c5ed535854e1653996955d3be98f40f20",
-        "size": 43943,
-        "sourceRun": 47223151405,
-        "repeatSourceRun": 47221882011,
-        "reviewRun": 47223757140
+        "sha256": "fdce787f68e7423f28917177b616aca4ae6bf0a61c8c82eab9142455c7e18990",
+        "size": 44447,
+        "sourceRun": 47355480946,
+        "repeatSourceRun": 47355653004,
+        "reviewRun": 47356008403
       },
       {
         "path": "content/editor-preview-light-1024.png",
-        "sha256": "3e330a20fc4e77249c338dee9b34be9aed6975e0d66dee4bb893207b78a8d199",
-        "size": 48649,
-        "sourceRun": 47223151405,
-        "repeatSourceRun": 47221882011,
-        "reviewRun": 47223757140
+        "sha256": "386ca6601974c8ac723f2466be69734add24841b8dd614ddfe96514a470e9d0f",
+        "size": 49145,
+        "sourceRun": 47355480946,
+        "repeatSourceRun": 47355653004,
+        "reviewRun": 47356008403
       },
       {
         "path": "content/knowledge-light-1024.png",
-        "sha256": "8435803dc43e66ddb121d26ef36ee5fc92e3426542f0e682ac670c7f7f39f08f",
-        "size": 41121,
-        "sourceRun": 47223151405,
-        "repeatSourceRun": 47221882011,
-        "reviewRun": 47223757140
+        "sha256": "8a9c333c19bb640d93b73f915873a973c6ff84cc75b63dfe9a277ad5852f5d19",
+        "size": 41780,
+        "sourceRun": 47355480946,
+        "repeatSourceRun": 47355653004,
+        "reviewRun": 47356008403
       },
       {
         "path": "content/search-light-1024.png",
-        "sha256": "8eb0c4ad3bef39eb313dd0f1f44bdebe05711b6edab94d570cabd8af282d720d",
-        "size": 34205,
-        "sourceRun": 47223151405,
-        "repeatSourceRun": 47222684917,
-        "reviewRun": 47223757140
+        "sha256": "8dfd4a63c5dab8eb09dbc9b66094d7bb11cef4866de56e3477bac52a46e47f6d",
+        "size": 34696,
+        "sourceRun": 47355480946,
+        "repeatSourceRun": 47355653004,
+        "reviewRun": 47356008403
       },
       {
         "path": "studio/dialog-dark-640.png",
         "sha256": "f12509cf2f63c6cbf7ac298c9b2ee1c4829e32e7b473db60e25cc64fb53f17e0",
         "size": 38076,
-        "sourceRun": 47223151405,
-        "repeatSourceRun": 47221882011,
-        "reviewRun": 47311960877
+        "sourceRun": 47355480946,
+        "repeatSourceRun": 47355653004,
+        "reviewRun": 47356008403
       },
       {
         "path": "studio/text-scale-200-dark-640.png",
         "sha256": "7f64c3596574ed18d6b55858e4805f130aa5adab50d0cc9f81bc5534f6d2043d",
         "size": 135062,
-        "sourceRun": 47223151405,
-        "repeatSourceRun": 47221882011,
-        "reviewRun": 47311960877
+        "sourceRun": 47355480946,
+        "repeatSourceRun": 47355653004,
+        "reviewRun": 47356008403
+      },
+      {
+        "path": "progression/result-light-1024.png",
+        "sha256": "e1f24bca5768957cb0227a1cfcbf2a958ec431279eda0509e00f8ebb5d9e52e0",
+        "size": 52111,
+        "sourceRun": 47355480946,
+        "repeatSourceRun": 47355653004,
+        "reviewRun": 47356008403
+      },
+      {
+        "path": "progression/profile-light-1024.png",
+        "sha256": "a731bc721be4b4e602907df7cdc6f43949d987872e54a56a80397e828ad26878",
+        "size": 50724,
+        "sourceRun": 47355480946,
+        "repeatSourceRun": 47355653004,
+        "reviewRun": 47356008403
+      },
+      {
+        "path": "progression/skill-light-1024.png",
+        "sha256": "f3ceeee1732234eb8089e9612db9396819c71137792871c120f277ee95967653",
+        "size": 52068,
+        "sourceRun": 47355480946,
+        "repeatSourceRun": 47355653004,
+        "reviewRun": 47356008403
+      },
+      {
+        "path": "progression/skill-zoom150.png",
+        "sha256": "aeed9616e38b4418d115606f00f8052be507f9df25cf6440e0ae781bf931f02c",
+        "size": 49867,
+        "sourceRun": 47355480946,
+        "repeatSourceRun": 47355653004,
+        "reviewRun": 47356008403
+      },
+      {
+        "path": "progression/class-light-1024.png",
+        "sha256": "1d7053502048f2d4e2fb7138e8f8136c497a1c6f73dfa6ea468b0ec7ae5feded",
+        "size": 62980,
+        "sourceRun": 47355480946,
+        "repeatSourceRun": 47355653004,
+        "reviewRun": 47356008403
+      },
+      {
+        "path": "progression/review-light-1024.png",
+        "sha256": "b660be78f8a16b52962deaf6b1b15f50e5bd692674ad8ff1d3dd37d5abba6672",
+        "size": 43391,
+        "sourceRun": 47355480946,
+        "repeatSourceRun": 47355653004,
+        "reviewRun": 47356008403
+      },
+      {
+        "path": "progression/path-light-1024.png",
+        "sha256": "38dc9f00056b77e59440b1388c5d81d6d23856bfe11f3b63e2d98d817367ebfb",
+        "size": 57763,
+        "sourceRun": 47355480946,
+        "repeatSourceRun": 47355653004,
+        "reviewRun": 47356008403
       }
     ],
     "ubuntu-26.04": [
       {
         "path": "layout/home-light-1024.png",
-        "sha256": "e578395a93bd18489fc4545a6b693cc1de785758b4fd5c3cf0de3ec9158fa445",
-        "size": 15554,
-        "sourceRun": 47223151405,
-        "repeatSourceRun": 47221882011,
-        "reviewRun": 47223757140
+        "sha256": "52a2eb60e01727666816853b64b0f34583999406fa0cf7ef62f66aa208446a25",
+        "size": 19820,
+        "sourceRun": 47355480946,
+        "repeatSourceRun": 47355653004,
+        "reviewRun": 47356008403
       },
       {
         "path": "layout/home-dark-1024.png",
-        "sha256": "2da05f9152dd9520e32dbdba539286af56c92636ffd3cc829b3249ab65a1ba75",
-        "size": 15601,
-        "sourceRun": 47223151405,
-        "repeatSourceRun": 47221882011,
-        "reviewRun": 47223757140
+        "sha256": "8de446ec6103271cb3a3793b1322372d8fd2b71d51938cca51b085e5e0240d8f",
+        "size": 19918,
+        "sourceRun": 47355480946,
+        "repeatSourceRun": 47355653004,
+        "reviewRun": 47356008403
       },
       {
         "path": "learning/library-light-1024.png",
-        "sha256": "6385fee04cd5bbfb04ab93021237e8a61a022d213bdf1e894a46c64347e3490b",
-        "size": 35839,
-        "sourceRun": 47223151405,
-        "repeatSourceRun": 47221882011,
-        "reviewRun": 47223757140
+        "sha256": "ab2605de1eaea4aac56e048d721b031edfcbb8e5c7f6927c40e10a0a968f7b43",
+        "size": 38383,
+        "sourceRun": 47355480946,
+        "repeatSourceRun": 47355653004,
+        "reviewRun": 47356008403
       },
       {
         "path": "learning/reader-light-1024.png",
-        "sha256": "69ac59dce9670b9fd247e1f7fa8116f20b53d8f9ef2c8f8e481b8b313bfb8fc3",
-        "size": 159166,
-        "sourceRun": 47223151405,
-        "repeatSourceRun": 47221882011,
-        "reviewRun": 47223757140
+        "sha256": "1d362763b5a1bd2c1dfbc22a5d0f8c7af1996a22a009f7c88202ad2ff070d2cf",
+        "size": 162389,
+        "sourceRun": 47355480946,
+        "repeatSourceRun": 47355653004,
+        "reviewRun": 47356008403
       },
       {
         "path": "learning/reader-long-light-1024.png",
-        "sha256": "ae8e07eb9856438c82d1e35dfb8ab4078003bb59153bd57df381f4f94d471eb8",
-        "size": 61422,
-        "sourceRun": 47223151405,
-        "repeatSourceRun": 47221882011,
-        "reviewRun": 47223757140
+        "sha256": "b761639f943b09109177289c5c97ed86fa0bcc8a8efc3049dbeb05ccbff9aa82",
+        "size": 61991,
+        "sourceRun": 47355480946,
+        "repeatSourceRun": 47355653004,
+        "reviewRun": 47356008403
       },
       {
         "path": "learning/reader-long-zoom150.png",
-        "sha256": "55e5c80f903470fa80d5e4ab8251c6a6fb997df5b43c7bbd300cacc80c331834",
-        "size": 62226,
-        "sourceRun": 47223151405,
-        "repeatSourceRun": 47221882011,
-        "reviewRun": 47223757140
+        "sha256": "db9ee8590de55e116e71d152b558ca6c113ee44ac710d0496c535104ea56060f",
+        "size": 63219,
+        "sourceRun": 47355480946,
+        "repeatSourceRun": 47355653004,
+        "reviewRun": 47356008403
       },
       {
         "path": "content/editor-outline-light-1024.png",
-        "sha256": "fc08c0b260420569be4fddf5a333bba6fe0968af2c6a236712b4356deb5f0fd2",
-        "size": 48473,
-        "sourceRun": 47223151405,
-        "repeatSourceRun": 47221882011,
-        "reviewRun": 47223757140
+        "sha256": "6a70b956712458aa334234118ffc038c41b3f1a8c060f29d9aacf8c71059eb94",
+        "size": 49028,
+        "sourceRun": 47355480946,
+        "repeatSourceRun": 47355653004,
+        "reviewRun": 47356008403
       },
       {
         "path": "content/editor-preview-light-1024.png",
-        "sha256": "a9ce9122a4c00f60c501dbfc09006f4f952bfe52bfe3e988b847750b6fb18caf",
-        "size": 54710,
-        "sourceRun": 47223151405,
-        "repeatSourceRun": 47221882011,
-        "reviewRun": 47223757140
+        "sha256": "90684af024c1ce68ddb2ce3ba5fc2493f81f1c9fe5bc1b31fae75c1e5beea40e",
+        "size": 55233,
+        "sourceRun": 47355480946,
+        "repeatSourceRun": 47355653004,
+        "reviewRun": 47356008403
       },
       {
         "path": "content/knowledge-light-1024.png",
-        "sha256": "3afbac258f08b4a4c63881ef0354328e9e5c2da31ded7199eb3cfbea0c1866f8",
-        "size": 45291,
-        "sourceRun": 47223151405,
-        "repeatSourceRun": 47221882011,
-        "reviewRun": 47223757140
+        "sha256": "a44b45b03c222de868ec69dc37a383793132c642296770ea094a10b0e9b45fb4",
+        "size": 45902,
+        "sourceRun": 47355480946,
+        "repeatSourceRun": 47355653004,
+        "reviewRun": 47356008403
       },
       {
         "path": "content/search-light-1024.png",
-        "sha256": "1635cf99de15faa9ebeb10f19b3bfde67b4f111cae01909fac61d205a64aa8a7",
-        "size": 37713,
-        "sourceRun": 47223151405,
-        "repeatSourceRun": 47222684917,
-        "reviewRun": 47223757140
+        "sha256": "c0bb5e9e078decb045acb3e54eb705003647a7e0dd2709a05e3ddf66d0e6c018",
+        "size": 38227,
+        "sourceRun": 47355480946,
+        "repeatSourceRun": 47355653004,
+        "reviewRun": 47356008403
       },
       {
         "path": "studio/dialog-dark-640.png",
         "sha256": "98176f62602e4c80a53c889a9b31a09137158721f197fe4c67ca12f1caab5496",
         "size": 41157,
-        "sourceRun": 47223151405,
-        "repeatSourceRun": 47221882011,
-        "reviewRun": 47311960877
+        "sourceRun": 47355480946,
+        "repeatSourceRun": 47355653004,
+        "reviewRun": 47356008403
       },
       {
         "path": "studio/text-scale-200-dark-640.png",
         "sha256": "b34c57ebc9795bd5a37903c229201b018d4689722d7c2ed8babbc76a89a5919d",
         "size": 156556,
-        "sourceRun": 47223151405,
-        "repeatSourceRun": 47221882011,
-        "reviewRun": 47311960877
+        "sourceRun": 47355480946,
+        "repeatSourceRun": 47355653004,
+        "reviewRun": 47356008403
+      },
+      {
+        "path": "progression/result-light-1024.png",
+        "sha256": "90030fc9ae2745773aba4f36f1c26b50a8f47487800012e51654d01b0f6c5b11",
+        "size": 60046,
+        "sourceRun": 47355480946,
+        "repeatSourceRun": 47355653004,
+        "reviewRun": 47356008403
+      },
+      {
+        "path": "progression/profile-light-1024.png",
+        "sha256": "d0bcfb9ed5c235b04a42e1f27c9fcbc11a5184674f56d957c55f973295837636",
+        "size": 56488,
+        "sourceRun": 47355480946,
+        "repeatSourceRun": 47355653004,
+        "reviewRun": 47356008403
+      },
+      {
+        "path": "progression/skill-light-1024.png",
+        "sha256": "8a0ebed1e3b95c1d819242237a459e3afed71adcfbea40cbbda63748279727d8",
+        "size": 58420,
+        "sourceRun": 47355480946,
+        "repeatSourceRun": 47355653004,
+        "reviewRun": 47356008403
+      },
+      {
+        "path": "progression/skill-zoom150.png",
+        "sha256": "f4649df88050cfc2e61a4bcf9c3c9aa8aa3aeb6594ad2e2a0893f4e237ab01c5",
+        "size": 54858,
+        "sourceRun": 47355480946,
+        "repeatSourceRun": 47355653004,
+        "reviewRun": 47356008403
+      },
+      {
+        "path": "progression/class-light-1024.png",
+        "sha256": "29f5c1829a8117182f80632b19be2ab6f595eea4c40b0e7296e582a4c5c61482",
+        "size": 71861,
+        "sourceRun": 47355480946,
+        "repeatSourceRun": 47355653004,
+        "reviewRun": 47356008403
+      },
+      {
+        "path": "progression/review-light-1024.png",
+        "sha256": "5d6f247268037665215af2973b3a64aceb6fd75184685eaa3d0c7482477ada6a",
+        "size": 48590,
+        "sourceRun": 47355480946,
+        "repeatSourceRun": 47355653004,
+        "reviewRun": 47356008403
+      },
+      {
+        "path": "progression/path-light-1024.png",
+        "sha256": "916f4d009a5e157ba96676003a52cb45a383ae27fde54fb4a88e8e85f41f6a81",
+        "size": 65146,
+        "sourceRun": 47355480946,
+        "repeatSourceRun": 47355653004,
+        "reviewRun": 47356008403
       }
     ]
   },
   "peerReviewComments": [
-    7408109871,
-    7408167808
-  ]
+    7414703294
+  ],
+  "qaReviewComment": 7414671907
 }
