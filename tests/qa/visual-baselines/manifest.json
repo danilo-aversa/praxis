@@ -1,135 +1,208 @@
 {
   "schema": 1,
-  "sourceSha": "71603502a82bd55d65d404abbd9e03d678c31fa97e3f5f8519c36288f5fbcba6",
-  "sourceRun": 47210102179,
-  "reviewRun": 47210291476,
-  "repeatSourceRun": 47209738311,
-  "reviewedBy": "CHAT 04 — independent QA",
-  "reviewedOn": "2026-12-03",
-  "reviewNote": "Manually inspected all twelve actual new/replaced PNGs from both platforms, compared Home to prior Foundation references. Home: intentional third nav destination and clear Open library action, contrast and alignment maintained. Library: import, course identity and progress readable. Reader: heading and body aligned, prose width constrained, native code locally scrollable (Linux line extends beyond visible code viewport intentionally), diagram and text alternative, radio labels, task/result hierarchy and locked final notice legible. Long Reader and native 150% zoom retain aligned title, controls and no horizontal page overflow. All twelve captured bytes identical to independent previous UI-corrected run; existing four Studio PNGs preserved exactly. UI owner approved Home and requested Reader alignment correction in #21; confirmed visually. No automatic baseline update; future changes remain blocking.",
+  "sourceSha": "f1a55cdb73ca50248a58ff18e5df9af12d4879e1a837ef916e63f97d555d794a",
+  "sourceRun": 47223151405,
+  "reviewRun": 47223757140,
+  "studioReviewRun": 47311960877,
+  "reviewedBy": "CHAT 04 — independent QA (successor)",
+  "reviewedOn": "2026-12-04",
+  "reviewNote": "Manually inspected all 24 actual platform-specific captures, not generated substitutes. Home nav changes, Library draft and collection controls, Reader knowledge consultation (150% wraps without page clipping; Linux code scrolling local), actual Editor outline and preview, KB definition and stable Search count are intentional. Studio adds shared Lesson text TextArea: modal focus and both controls visible; full 200% form wraps without observed horizontal clipping. All 24 byte-identical to earlier real captures on same platform; exact per-item repeat provenance below. CHAT 02 reviewed the 20 non-Studio captures (issue #28 comment 7408109871); Studio peer review requested. Future changed/missing captures remain blocking.",
   "profiles": {
     "windows-2025": [
       {
         "path": "layout/home-light-1024.png",
-        "sha256": "d5c7e4a8b1d4ce29d3a69c1f49ebcd607b8b4a5daa25617b06e523925f0748b7",
-        "size": 13863,
-        "sourceRun": 47210102179,
-        "repeatSourceRun": 47209738311
+        "sha256": "0080235cccd1ef5c84f487a14d43583c15f5a2a41bb520dfb9cc2094a0f123b5",
+        "size": 14757,
+        "sourceRun": 47223151405,
+        "repeatSourceRun": 47221882011,
+        "reviewRun": 47223757140
       },
       {
         "path": "layout/home-dark-1024.png",
-        "sha256": "0be4bc10b48d5ba2b3844daa84b866b369d68754b1eda154edf410f5c58196a0",
-        "size": 13861,
-        "sourceRun": 47210102179,
-        "repeatSourceRun": 47209738311
+        "sha256": "2b0f3e898818bff34f1a102191fd4cb63533103bccbf7eb75a7a6e8032ad9cd6",
+        "size": 14776,
+        "sourceRun": 47223151405,
+        "repeatSourceRun": 47221882011,
+        "reviewRun": 47223757140
       },
       {
         "path": "learning/library-light-1024.png",
-        "sha256": "c5a730b7841cdcd53b3ab4d49c5406c6727805d9a4eadc2b474ffc59dc083e06",
-        "size": 23946,
-        "sourceRun": 47210102179,
-        "repeatSourceRun": 47209738311
+        "sha256": "4a39eb03ed511bed3818d22701828e2bb1c5c0dd963438cbdff134ed5e09d3cd",
+        "size": 32708,
+        "sourceRun": 47223151405,
+        "repeatSourceRun": 47221882011,
+        "reviewRun": 47223757140
       },
       {
         "path": "learning/reader-light-1024.png",
-        "sha256": "d00841a64ec3e7c8aae357ee1780343b1fd334e02b1224c387809f77d4807be4",
-        "size": 135185,
-        "sourceRun": 47210102179,
-        "repeatSourceRun": 47209738311
+        "sha256": "a80defbb0f46f6e8b6f084c6a160a14e6bedbf3af45403ac68e31d941030900d",
+        "size": 138343,
+        "sourceRun": 47223151405,
+        "repeatSourceRun": 47221882011,
+        "reviewRun": 47223757140
       },
       {
         "path": "learning/reader-long-light-1024.png",
-        "sha256": "f3ab5b478ddace8719afe0d7de72012d94eb73aad181f157ce50d714fe848a05",
-        "size": 53380,
-        "sourceRun": 47210102179,
-        "repeatSourceRun": 47209738311
+        "sha256": "5eeba0f36f9d08c037be6b4dd788dd4ed77d1aedcbac8bf899d9e1aa2742d682",
+        "size": 54764,
+        "sourceRun": 47223151405,
+        "repeatSourceRun": 47221882011,
+        "reviewRun": 47223757140
       },
       {
         "path": "learning/reader-long-zoom150.png",
-        "sha256": "945a268ec4e77b25fbd1f2a7e6ff6ccfaeab82e2ad3860b7f67a9e8272fe944e",
-        "size": 56931,
-        "sourceRun": 47210102179,
-        "repeatSourceRun": 47209738311
+        "sha256": "d47995b35fc9dfb700670c5436f6e97cff40b2aa6b773f4e1dc070aa0f0fa566",
+        "size": 56155,
+        "sourceRun": 47223151405,
+        "repeatSourceRun": 47221882011,
+        "reviewRun": 47223757140
+      },
+      {
+        "path": "content/editor-outline-light-1024.png",
+        "sha256": "0e1b5545078a22ee3e4dd0c77cf2c33c5ed535854e1653996955d3be98f40f20",
+        "size": 43943,
+        "sourceRun": 47223151405,
+        "repeatSourceRun": 47221882011,
+        "reviewRun": 47223757140
+      },
+      {
+        "path": "content/editor-preview-light-1024.png",
+        "sha256": "3e330a20fc4e77249c338dee9b34be9aed6975e0d66dee4bb893207b78a8d199",
+        "size": 48649,
+        "sourceRun": 47223151405,
+        "repeatSourceRun": 47221882011,
+        "reviewRun": 47223757140
+      },
+      {
+        "path": "content/knowledge-light-1024.png",
+        "sha256": "8435803dc43e66ddb121d26ef36ee5fc92e3426542f0e682ac670c7f7f39f08f",
+        "size": 41121,
+        "sourceRun": 47223151405,
+        "repeatSourceRun": 47221882011,
+        "reviewRun": 47223757140
+      },
+      {
+        "path": "content/search-light-1024.png",
+        "sha256": "8eb0c4ad3bef39eb313dd0f1f44bdebe05711b6edab94d570cabd8af282d720d",
+        "size": 34205,
+        "sourceRun": 47223151405,
+        "repeatSourceRun": 47222684917,
+        "reviewRun": 47223757140
       },
       {
         "path": "studio/dialog-dark-640.png",
-        "sha256": "5cb5586f5e0a20aa937b722d3a03efb83b8cd7a832b64feb59672d72ae7c0bff",
-        "size": 38190,
-        "sourceRun": 47192155288,
-        "reviewRun": 47196111668
+        "sha256": "f12509cf2f63c6cbf7ac298c9b2ee1c4829e32e7b473db60e25cc64fb53f17e0",
+        "size": 38076,
+        "sourceRun": 47223151405,
+        "repeatSourceRun": 47221882011,
+        "reviewRun": 47311960877
       },
       {
         "path": "studio/text-scale-200-dark-640.png",
-        "sha256": "ae7915201f47b8d74d53f7250187b3fabe5228b0263d878f009738bd5320150e",
-        "size": 125324,
-        "sourceRun": 47192155288,
-        "reviewRun": 47196111668
+        "sha256": "7f64c3596574ed18d6b55858e4805f130aa5adab50d0cc9f81bc5534f6d2043d",
+        "size": 135062,
+        "sourceRun": 47223151405,
+        "repeatSourceRun": 47221882011,
+        "reviewRun": 47311960877
       }
     ],
     "ubuntu-26.04": [
       {
         "path": "layout/home-light-1024.png",
-        "sha256": "0f7e726ec7f8053e54d27d7519aa9aef7d848b742b47c572ecd3cc9a805c41e6",
-        "size": 14710,
-        "sourceRun": 47210102179,
-        "repeatSourceRun": 47209738311
+        "sha256": "e578395a93bd18489fc4545a6b693cc1de785758b4fd5c3cf0de3ec9158fa445",
+        "size": 15554,
+        "sourceRun": 47223151405,
+        "repeatSourceRun": 47221882011,
+        "reviewRun": 47223757140
       },
       {
         "path": "layout/home-dark-1024.png",
-        "sha256": "3da1d3b90044e0b5048877120f017d57f547e7bb2268873f55a0d5eb2cef393e",
-        "size": 14739,
-        "sourceRun": 47210102179,
-        "repeatSourceRun": 47209738311
+        "sha256": "2da05f9152dd9520e32dbdba539286af56c92636ffd3cc829b3249ab65a1ba75",
+        "size": 15601,
+        "sourceRun": 47223151405,
+        "repeatSourceRun": 47221882011,
+        "reviewRun": 47223757140
       },
       {
         "path": "learning/library-light-1024.png",
-        "sha256": "0345e826c520b8646066b922b9c89faa4b5064beb2a2e8ca0e33e59b8f222949",
-        "size": 26142,
-        "sourceRun": 47210102179,
-        "repeatSourceRun": 47209738311
+        "sha256": "6385fee04cd5bbfb04ab93021237e8a61a022d213bdf1e894a46c64347e3490b",
+        "size": 35839,
+        "sourceRun": 47223151405,
+        "repeatSourceRun": 47221882011,
+        "reviewRun": 47223757140
       },
       {
         "path": "learning/reader-light-1024.png",
-        "sha256": "bfabf7d8252125bd188a5bd3fa7ea4ee46c0f1d8090ebc8a0d565b8fbf3c1cce",
-        "size": 155671,
-        "sourceRun": 47210102179,
-        "repeatSourceRun": 47209738311
+        "sha256": "69ac59dce9670b9fd247e1f7fa8116f20b53d8f9ef2c8f8e481b8b313bfb8fc3",
+        "size": 159166,
+        "sourceRun": 47223151405,
+        "repeatSourceRun": 47221882011,
+        "reviewRun": 47223757140
       },
       {
         "path": "learning/reader-long-light-1024.png",
-        "sha256": "e53b7af47b2ea1c4451925d35cab97778f9999bddc87a947ae0b7e673735f024",
-        "size": 60816,
-        "sourceRun": 47210102179,
-        "repeatSourceRun": 47209738311
+        "sha256": "ae8e07eb9856438c82d1e35dfb8ab4078003bb59153bd57df381f4f94d471eb8",
+        "size": 61422,
+        "sourceRun": 47223151405,
+        "repeatSourceRun": 47221882011,
+        "reviewRun": 47223757140
       },
       {
         "path": "learning/reader-long-zoom150.png",
-        "sha256": "42a4ea969f1e30fce5da2c4988f9a469435dd298cd4f02c38ce04b55d3b109ab",
-        "size": 63182,
-        "sourceRun": 47210102179,
-        "repeatSourceRun": 47209738311
+        "sha256": "55e5c80f903470fa80d5e4ab8251c6a6fb997df5b43c7bbd300cacc80c331834",
+        "size": 62226,
+        "sourceRun": 47223151405,
+        "repeatSourceRun": 47221882011,
+        "reviewRun": 47223757140
+      },
+      {
+        "path": "content/editor-outline-light-1024.png",
+        "sha256": "fc08c0b260420569be4fddf5a333bba6fe0968af2c6a236712b4356deb5f0fd2",
+        "size": 48473,
+        "sourceRun": 47223151405,
+        "repeatSourceRun": 47221882011,
+        "reviewRun": 47223757140
+      },
+      {
+        "path": "content/editor-preview-light-1024.png",
+        "sha256": "a9ce9122a4c00f60c501dbfc09006f4f952bfe52bfe3e988b847750b6fb18caf",
+        "size": 54710,
+        "sourceRun": 47223151405,
+        "repeatSourceRun": 47221882011,
+        "reviewRun": 47223757140
+      },
+      {
+        "path": "content/knowledge-light-1024.png",
+        "sha256": "3afbac258f08b4a4c63881ef0354328e9e5c2da31ded7199eb3cfbea0c1866f8",
+        "size": 45291,
+        "sourceRun": 47223151405,
+        "repeatSourceRun": 47221882011,
+        "reviewRun": 47223757140
+      },
+      {
+        "path": "content/search-light-1024.png",
+        "sha256": "1635cf99de15faa9ebeb10f19b3bfde67b4f111cae01909fac61d205a64aa8a7",
+        "size": 37713,
+        "sourceRun": 47223151405,
+        "repeatSourceRun": 47222684917,
+        "reviewRun": 47223757140
       },
       {
         "path": "studio/dialog-dark-640.png",
-        "sha256": "f5dae3d63c4686288ec046c6fe31afd61ef6eda6df9e9c5477eeef9085485a2d",
-        "size": 40937,
-        "sourceRun": 47192155288,
-        "reviewRun": 47196111668
+        "sha256": "98176f62602e4c80a53c889a9b31a09137158721f197fe4c67ca12f1caab5496",
+        "size": 41157,
+        "sourceRun": 47223151405,
+        "repeatSourceRun": 47221882011,
+        "reviewRun": 47311960877
       },
       {
         "path": "studio/text-scale-200-dark-640.png",
-        "sha256": "d21773fbf0f80bcd83812711a862162549946f0a4f7afefd1e01c685d76dce22",
-        "size": 144838,
-        "sourceRun": 47192155288,
-        "reviewRun": 47196111668
+        "sha256": "b34c57ebc9795bd5a37903c229201b018d4689722d7c2ed8babbc76a89a5919d",
+        "size": 156556,
+        "sourceRun": 47223151405,
+        "repeatSourceRun": 47221882011,
+        "reviewRun": 47311960877
       }
     ]
-  },
-  "foundationStudioProvenance": {
-    "sourceSha": "f5c5b0068c4f080f7deb788474ab2e150f532ba142dd43603e56ca1da6c45aa6",
-    "sourceRun": 47192155288,
-    "reviewRun": 47196111668,
-    "repeatRun": 47196541007,
-    "repeatSourceRun": 47195682110
   }
 }
