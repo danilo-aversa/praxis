@@ -9,7 +9,7 @@ import {summary,measureReady,processMetrics,osCounters,normalizedIdle} from './p
 import {nav,heading,command,goLibrary,openCourse,openLesson} from './learning-ui-acceptance.mjs';
 import {pickArchive} from './learning-session.mjs';
 import {courseFixture} from './learning-fixture.mjs';
-const output=process.env.PRAXIS_QA_EXPLORER_PERF_OUTPUT??'qa-output/explorer-performance',report={...reportFor('performance'),environment:{os:platform(),release:release(),arch:arch(),cpu:cpus()[0]?.model,logicalCpus:cpus().length,ramBytes:totalmem(),runner:process.env.RUNNER_NAME??'local',power:'unknown',gpu:'not qualified',cache:'process warm; OS disk cache not flushed'},samples:{preview:[],state:[],step:[],configure:[],longTrace:[],uiStep:[],uiOpen:[],readerNavigation:[],readerConcurrent:[],idle:[],growth:[]}};
+const output=process.env.PRAXIS_QA_EXPLORER_PERF_OUTPUT??'qa-output/explorer-performance',report={...reportFor('performance'),environment:{os:platform(),release:release(),arch:arch(),cpu:cpus()[0]?.model,logicalCpus:cpus().length,ramBytes:totalmem(),runner:process.env.RUNNER_NAME??'local',power:'unknown',gpu:'not qualified',cache:'process warm; OS disk cache not flushed'},samples:{preview:[],state:[],step:[],configure:[],longTrace:[],uiStep:[],uiOpen:[],readerNavigation:[],readerConcurrent:[],pendingFeedback:[],durableFromClick:[],idle:[],growth:[]}};
 let s;
 try{
  s=await startExplorerSession({output});const call=callForExplorer(s);const baseline=await ledger(call);
@@ -55,8 +55,39 @@ try{
    // The actual storage-operation marker and unfinished request must both be
    // present at input dispatch; no inference from Promise.all alone.
    let operation=await call('getStorageOperation');for(let j=0;j<5&&!operation&&!finished;j++)operation=await call('getStorageOperation');
-   const start=performance.now(),overlap=!finished&&operation?.kind==='import-course';const result=await measureReady(()=>command(root,'Step').click(),()=>history(1).waitFor());const imported=await work;assert.equal(imported.receipt.status,'imported');report.samples.readerConcurrent.push(result);report.overlap.push({cycle:i,elapsed:performance.now()-t,inputStarted:start-t,observedOverlap:overlap,operation,importOperation:imported.operation});
+   // Observe DOM feedback on the renderer clock, starting at the actual click,
+   // not at the Playwright dispatch. Keep the existing durable readiness sample.
+   await command(root,'Step').evaluate(button=>{
+     const model=button.closest('.px-model'),sample={click:null,pending:null,durable:null,priorState:null};
+     if(!model)throw new Error('Missing native model root');
+     const observe=()=>{
+       if(sample.click===null)return;
+       const status=model.querySelector('[aria-label="Model operation status"]');
+       if(sample.pending===null&&status?.textContent?.includes('Awaiting local confirmation')&&status.getClientRects().length){
+         sample.pending=performance.now()-sample.click;
+         sample.priorState=status.parentElement.textContent.includes('History position 0/0');
+       }
+       if(sample.durable===null&&[...model.querySelectorAll('.px-model-meta')].some(el=>el.textContent.includes('History position 1/1')))sample.durable=performance.now()-sample.click;
+     };
+     const observer=new MutationObserver(observe);
+     observer.observe(model,{subtree:true,childList:true,characterData:true,attributes:true});
+     button.addEventListener('click',()=>{sample.click=performance.now();},{capture:true,once:true});
+     model.__qaPendingObservation={sample,observer};
+   });
+   // Refresh the marker after installing the observer; no stale overlap claim.
+   operation=await call('getStorageOperation');
+   const start=performance.now(),overlap=!finished&&operation?.kind==='import-course';
+   const result=await measureReady(()=>command(root,'Step').click(),()=>history(1).waitFor());
+   const feedback=await root.evaluate(model=>{const record=model.__qaPendingObservation;record.observer.disconnect();delete model.__qaPendingObservation;return record.sample;});
+   const imported=await work;assert.equal(imported.receipt.status,'imported');
+   assert.ok(Number.isFinite(feedback.click)&&Number.isFinite(feedback.durable),'native click/durable DOM observation missing');
+   if(feedback.pending!==null){assert.equal(feedback.priorState,true,'pending feedback must retain last confirmed history');assert.ok(feedback.pending<=feedback.durable);}
+   report.samples.readerConcurrent.push(result);
+   if(overlap){report.samples.durableFromClick.push(feedback.durable);if(feedback.pending!==null)report.samples.pendingFeedback.push(feedback.pending);}
+   report.overlap.push({cycle:i,elapsed:performance.now()-t,inputStarted:start-t,observedOverlap:overlap,operation,importOperation:imported.operation,feedback});
+   if(overlap&&feedback.durable>100)assert.notEqual(feedback.pending,null,'sustained overlapping Step had no pending DOM feedback');
  }
+ assert.ok(report.overlap.some(x=>x.observedOverlap),'no actual concurrent import overlap measured');
  // Playback actually starts; navigate away and assert no subsequent mutation.
  await command(root,'Reset model').click();await history(0).waitFor();await command(root,'Run').click();await history(1).waitFor();await nav(page,'Home').click();await heading(page,'Home').waitFor();await sleep(500);const stopped=await call('getExplorerSession',m.id);await sleep(1200);assert.deepEqual(await call('getExplorerSession',m.id),stopped);
  await sleep(5000);const before=await osCounters(await processMetrics(s.app));for(let i=0;i<12;i++){await sleep(5000);report.samples.idle.push(await processMetrics(s.app));}
@@ -64,6 +95,6 @@ try{
  report.summary=Object.fromEntries(Object.entries(report.samples).filter(([k])=>!['idle','growth'].includes(k)).map(([k,v])=>[k,summary(v)]));
  report.summary.idlePssKiB=summary(report.samples.idle.map(x=>x.pssKiB).filter(Number.isFinite));report.summary.idlePrivateBytesKiB=summary(report.samples.idle.map(x=>x.privateBytesKiB).filter(Number.isFinite));
  assert.deepEqual(await ledger(call),baseline);assert.deepEqual(s.errors,[]);assert.deepEqual(s.requests,[]);
- console.log('PRAXIS_EXPLORER_PD15 '+JSON.stringify({dataset:report.dataset,summary:report.summary,normalizedIdleCpu:report.normalizedIdleCpu,observedOverlap:report.overlap.filter(x=>x.observedOverlap).length}));
+ console.log('PRAXIS_EXPLORER_PD15 '+JSON.stringify({dataset:report.dataset,summary:report.summary,normalizedIdleCpu:report.normalizedIdleCpu,observedOverlap:report.overlap.filter(x=>x.observedOverlap).length,pendingNotObserved:report.overlap.filter(x=>x.observedOverlap&&x.feedback.pending===null).length}));
 }catch(error){report.errors.push(String(error));console.error('EXPLORER PD15 FAILURE',error);throw error;}
 finally{await closeReport(s,output,'baseline',report);}

@@ -110,7 +110,8 @@ try{
     {mutateLesson:ls=>ls[0].blocks[2].definition.config={type:'script',source:'throw 1'}},
     {mutateLesson:ls=>ls[0].blocks[2].definition.schemaVersion=99}
    ];
-   for(let i=0;i<cases.length;i++){const bad=explorerCourse({courseId:'qa-invalid-d-'+i,...cases[i]});await assert.rejects(s.importBytes('invalid-'+i,bad.archive));}
+   const library=await call('listCourses');
+   for(let i=0;i<cases.length;i++){const bad=explorerCourse({courseId:'qa-invalid-d-'+i,...cases[i]});const receipt=await s.importBytes('invalid-'+i,bad.archive);assert.equal(receipt.status,'rejected','invalid D case '+i+': '+JSON.stringify(receipt));assert.deepEqual(await call('listCourses'),library);}
    assert.deepEqual(await ledger(call),initialLedger);
  });
  await check('actual embedded model discovery, exact ref, preview and free exploration cannot award',async()=>{
@@ -164,11 +165,42 @@ try{
    const receipt=await call('commitDraft',token(d)),c=receipt.course,ref={courseId:c.id,revisionId:c.revisionId,lessonId:a.lessons[0].id};
    let model=await call('openExplorer',modelRef(ref));model=await finish(call,model);const privateId=model.id;
    const result=await call('submitExplorerScenario',submission(model));assert.equal(result.attempt.passed,true);
+   const beforeRevision=await ledger(call);
+   d=await call('openRevisionDraft',c.id,c.revisionId);
+   const doc=await call('getDraftLesson',d.id,ref.lessonId);d=await call('saveDraftLesson',token(d),{...doc,title:'Compatible QA retitle'});
+   assert.equal((await call('validateDraft',token(d))).valid,true);const compatible=(await call('commitDraft',token(d))).course;
+   const compatibleRef={...ref,revisionId:compatible.revisionId};const continued=await call('openExplorer',modelRef(compatibleRef));
+   assert.notEqual(continued.id,model.id);assert.equal(continued.cursor,model.cursor);assert.equal(continued.historyLength,model.historyLength);assert.deepEqual(continued.frame,model.frame);
+   const sameTask=await call('submitExplorerScenario',submission(continued));assert.equal(sameTask.attempt.passed,true);assert.deepEqual(sameTask.progression.grants,[]);assert.equal((await ledger(call)).level.xp,beforeRevision.level.xp);
+   d=await call('openRevisionDraft',c.id,compatible.revisionId);const changedDoc=await call('getDraftLesson',d.id,ref.lessonId);const changedBlock=changedDoc.blocks.find(b=>b.id===modelRef(ref).blockId);
+   changedBlock.definition.config={...searchConfig,values:[0,2,4,6,8,11,14]};
+   d=await call('saveDraftLesson',token(d),changedDoc);assert.equal((await call('validateDraft',token(d))).valid,true);const incompatible=(await call('commitDraft',token(d))).course;
+   const newRevision=await call('openExplorer',modelRef({...ref,revisionId:incompatible.revisionId}));
+   assert.notEqual(newRevision.id,continued.id);assert.equal(newRevision.cursor,0);assert.equal(newRevision.historyLength,0);assert.deepEqual(newRevision.config,changedBlock.definition.config);
+   const old=await call('getExplorerSession',model.id);assert.deepEqual(old.frame,model.frame);assert.equal(old.historyLength,model.historyLength);assert.equal((await ledger(call)).level.xp,beforeRevision.level.xp);
    const path=join(s.dir,'authored-explorer.praxis-course');await pickExport(s.app,path);const exp=await call('exportCourse',c.id,c.revisionId);assert.equal(exp.status,'exported');const bytes=await readFile(path);assert.equal(exp.sha256,createHash('sha256').update(bytes).digest('hex'));
    const original=(await call('getLesson',ref)).blocks;await s.close();fresh=await startExplorerSession({output:join(output,'fresh')});const c2=callForExplorer(fresh);
    assert.equal((await fresh.importBytes('actual-export',bytes)).status,'imported');assert.deepEqual((await c2('getLesson',ref)).blocks,original);assert.deepEqual(await allAttempts(fresh.page,ref),[]);assert.equal((await c2('getProfile')).level.xp,0);
    await assert.rejects(c2('getExplorerSession',privateId));const newSession=await c2('openExplorer',modelRef(ref));assert.notEqual(newSession.id,privateId);assert.equal(newSession.historyLength,0);assert.deepEqual(newSession.frame,await c2('previewExplorer',a.lessons[0].blocks[2].definition,[]));
    assert.deepEqual(fresh.errors,[]);assert.deepEqual(fresh.requests,[]);await fresh.dispose();fresh=null;await s.restart();
+ });
+ await check('graph and queue embedded scenario grading requires authentic authored state and awards at most once',async()=>{
+   for(const [kind,config,metric,value] of [
+      ['graph',graphConfig,'visited-count',5],['queue',{...sequenceConfig(),values:[7,9]},'removed',7]
+   ]){
+     const f=explorerCourse({courseId:'qa-d-'+kind,mutateLesson:ls=>{
+       const l=ls[0];l.objectives[0].text='Observe '+kind+' native model '+metric+' and report its deterministic result.';
+       l.blocks[2].definition=definition(config,'QA '+kind+' observation');
+       l.tasks[0].scenario.metric=metric;l.tasks[0].scenario.value=value;
+     }});
+     assert.equal((await s.importBytes(kind,f.archive)).status,'imported');const ref=lessonReference(f);let ss=await call('openExplorer',modelRef(ref));const before=await ledger(call);
+     const incomplete=await call('submitExplorerScenario',submission(ss,value));assert.equal(incomplete.attempt.passed,false);assert.equal((await ledger(call)).level.xp,before.level.xp);
+     if(kind==='graph')ss=await finish(call,ss);else{ss=await command(ss,{kind:'remove'});ss=await command(ss,{kind:'insert',value:3});const wrongLast=await call('submitExplorerScenario',submission(ss,value));assert.equal(wrongLast.attempt.passed,false);assert.equal((await ledger(call)).level.xp,before.level.xp);ss=await command(ss,{kind:'back'});}
+     assert.equal((await ledger(call)).level.xp,before.level.xp);
+     const receipt=await call('submitExplorerScenario',submission(ss,value));assert.equal(receipt.attempt.passed,true);assert.equal(receipt.progression.grants.length,1);assert.equal(receipt.progression.grants[0].xp,20);
+     const after=await ledger(call);assert.equal(after.level.xp,before.level.xp+20);const obs=receipt.attempt.criteria.find(c=>c.modelObservation)?.modelObservation;assert.equal(obs.metric,metric);assert.equal(obs.observed,value);
+     const repeat=await call('submitExplorerScenario',submission(ss,value));assert.equal(repeat.attempt.passed,true);assert.deepEqual(repeat.progression.grants,[]);assert.equal((await ledger(call)).level.xp,after.level.xp);
+   }
  });
  assert.deepEqual(s.errors,[]);assert.deepEqual(s.requests,[]);
  console.log('PRAXIS_EXPLORER_SERVICE_PASS '+JSON.stringify({platform:process.platform,packaged:report.packaged,scenarios:report.scenarios.length}));
