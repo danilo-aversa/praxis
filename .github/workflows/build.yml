@@ -2,7 +2,7 @@ name: Foundation packages
 on:
   workflow_dispatch:
   push:
-    branches: ['dev/foundation-packaging','dev/foundation-performance','dev/iteration-a-offline']
+    branches: ['dev/foundation-packaging','dev/foundation-performance','dev/iteration-a-offline','dev/iteration-b-content']
 permissions:
   contents: read
   actions: read
@@ -116,6 +116,8 @@ jobs:
           else
             echo 'PRAXIS_FUSE_UNAVAILABLE: /dev/fuse absent'
           fi
+      - name: Generate original sample course
+        run: node scripts/create-course-fixture.mjs release/algorithm-fundamentals.praxis-course
       - name: Generate package checksums
         run: |
           node scripts/package-checksums.mjs
@@ -126,6 +128,7 @@ jobs:
             release/*setup-x64.exe
             release/*.AppImage
             release/SHA256SUMS.txt
+            release/*.praxis-course
             release/profile*.json
             release/comparison-*.json
           if-no-files-found: error
