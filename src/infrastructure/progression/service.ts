@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { randomUUID } from 'node:crypto';
-import type { Attempt,LessonRef,LessonProgress,Question } from '../../shared/learning.ts';
+import type { Attempt,LessonRef,LessonProgress } from '../../shared/learning.ts';
 import type { XPGrant,RewardKind,ProgressReceipt,Achievement,Profile,LearningEvidence,ReviewItem,ReviewSession,ReviewResult,SkillProgress,ClassProgress } from '../../shared/progression.ts';
 import type { AuthoredLesson,AuthoredActivity,AuthoredQuestion } from '../learning/schema.ts';
 import { insist,sha256,publicQuestion } from '../learning/schema.ts';

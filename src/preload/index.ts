@@ -1,9 +1,22 @@
+import { progressionChannel } from '../shared/progression.ts';
 import { contextBridge, ipcRenderer } from 'electron';
 import { contentChannel } from '../shared/content.ts';
 import { learningChannels } from '../shared/learning.ts';
 import { channels } from '../shared/desktop.ts';
 import type { DesktopAPI } from '../shared/desktop.ts';
 const api:DesktopAPI={
+  getProfile:()=>ipcRenderer.invoke(progressionChannel('getProfile')),
+  listGrants:(a0,a1)=>ipcRenderer.invoke(progressionChannel('listGrants'),a0,a1),
+  listLearningEvidence:(a0,a1)=>ipcRenderer.invoke(progressionChannel('listLearningEvidence'),a0,a1),
+  rebuildProgression:()=>ipcRenderer.invoke(progressionChannel('rebuildProgression')),
+  listReviews:(a0,a1,a2)=>ipcRenderer.invoke(progressionChannel('listReviews'),a0,a1,a2),
+  startReview:(a0)=>ipcRenderer.invoke(progressionChannel('startReview'),a0),
+  submitReview:(a0,a1)=>ipcRenderer.invoke(progressionChannel('submitReview'),a0,a1),
+  rescheduleReview:(a0,a1)=>ipcRenderer.invoke(progressionChannel('rescheduleReview'),a0,a1),
+  listLearningPaths:(a0,a1)=>ipcRenderer.invoke(progressionChannel('listLearningPaths'),a0,a1),
+  saveLearningPath:(a0,a1)=>ipcRenderer.invoke(progressionChannel('saveLearningPath'),a0,a1),
+  deleteLearningPath:(a0,a1)=>ipcRenderer.invoke(progressionChannel('deleteLearningPath'),a0,a1),
+  skipPathStep:(a0,a1,a2)=>ipcRenderer.invoke(progressionChannel('skipPathStep'),a0,a1,a2),
   getCourseCapabilities:(a0)=>ipcRenderer.invoke(contentChannel('getCourseCapabilities'),a0),
   createDraft:(a0)=>ipcRenderer.invoke(contentChannel('createDraft'),a0),
   openRevisionDraft:(a0,a1,a2)=>ipcRenderer.invoke(contentChannel('openRevisionDraft'),a0,a1,a2),

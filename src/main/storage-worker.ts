@@ -12,19 +12,20 @@ import { AuthoringService } from '../infrastructure/content/authoring.ts';
 import { KnowledgeService } from '../infrastructure/content/knowledge.ts';
 import { SearchService } from '../infrastructure/content/search.ts';
 import { CollectionsService } from '../infrastructure/content/collections.ts';
+import { PathService } from '../infrastructure/progression/paths.ts';
 const port=parentPort!;
 const data=workerData as {file:string;databaseReady:string;config:StorageConfig;relocation:boolean};
 let db:DatabaseSync|undefined,janitor:Janitor|undefined;
 let paths:ReturnType<typeof pathsFor>|undefined;
 let running=false;
-let learning:LearningService|undefined,authoring:AuthoringService|undefined,knowledge:KnowledgeService|undefined,search:SearchService|undefined,collections:CollectionsService|undefined;
+let learning:LearningService|undefined,authoring:AuthoringService|undefined,knowledge:KnowledgeService|undefined,search:SearchService|undefined,collections:CollectionsService|undefined,pathService:PathService|undefined;
 function openConfigured(){
   loadConfig(data.file);
   paths=pathsFor(data.config);
   if(existsSync(data.databaseReady)&&!existsSync(join(paths.database,databaseName)))throw new Error('Previously initialized SQLite database is missing. Restore it before restarting Praxis.');
   db=openDatabase(paths.database);
   janitor=new Janitor(db,paths);learning=new LearningService(db,paths.library,janitor);
-  authoring=new AuthoringService(db,learning,janitor);knowledge=new KnowledgeService(db,learning);search=new SearchService(db,learning);collections=new CollectionsService(db,learning);
+  authoring=new AuthoringService(db,learning,janitor);knowledge=new KnowledgeService(db,learning);search=new SearchService(db,learning);collections=new CollectionsService(db,learning);pathService=new PathService(db,learning);
 }
 
 port.on('message',async (message:{id:number;kind:string;args:unknown[];cancel:SharedArrayBuffer})=>{
@@ -113,6 +114,23 @@ port.on('message',async (message:{id:number;kind:string;args:unknown[];cancel:Sh
             case 'setFavorite':result=collections!.setFavorite(args[1],args[2]);break;
             case 'searchContent':result=search!.search(args[1]);break;
             default:throw Error('Unknown content operation');
+          }break;
+        }
+        case 'progression-read':case 'progression-write':{
+          switch(args[0]){
+            case 'getProfile':result=learning!.progression.getProfile();break;
+            case 'listGrants':result=learning!.progression.listGrants(args[1],args[2]);break;
+            case 'listLearningEvidence':result=learning!.progression.listLearningEvidence(args[1],args[2]);break;
+            case 'rebuildProgression':result=learning!.progression.rebuildProgression();break;
+            case 'listReviews':result=learning!.progression.listReviews(args[1],args[2],args[3]);break;
+            case 'startReview':result=learning!.progression.startReview(args[1]);break;
+            case 'submitReview':result=learning!.progression.submitReview(args[1],args[2]);break;
+            case 'rescheduleReview':result=learning!.progression.rescheduleReview(args[1],args[2]);break;
+            case 'listLearningPaths':result=pathService!.listLearningPaths(args[1],args[2]);break;
+            case 'saveLearningPath':result=pathService!.saveLearningPath(args[1],args[2]);break;
+            case 'deleteLearningPath':result=pathService!.deleteLearningPath(args[1],args[2]);break;
+            case 'skipPathStep':result=pathService!.skipPathStep(args[1],args[2],args[3]);break;
+            default:throw Error('Unknown progression operation');
           }break;
         }
         default:throw new Error('Unknown storage operation.');

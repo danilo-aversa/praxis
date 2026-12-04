@@ -23,7 +23,7 @@ function syncDirectory(path:string){if(process.platform==='win32')return;const f
 import { ProgressionService } from '../progression/service.ts';
 export class LearningService{
   readonly progression:ProgressionService;
-  constructor(private readonly db:DatabaseSync,private readonly library:string,private readonly janitor:Janitor,clock:()=>number=Date.now){this.progression=new ProgressionService(db,this,clock);}
+  constructor(private readonly db:DatabaseSync,private readonly library:string,private readonly janitor:Janitor,private readonly clock:()=>number=Date.now){this.progression=new ProgressionService(db,this,clock);}
   private directory(){canonical(this.library);const dir=join(this.library,'praxis-courses');canonical(dir);return dir;}
   private path(fileId:string,partial=false){insist(fileId.length===36&&uuid.test(fileId),'Invalid managed file identity');return join(this.directory(),fileId+'.praxis-course'+(partial?'.partial':''));}
   revision(courseId:unknown,revisionId?:unknown):Revision{
@@ -138,7 +138,7 @@ export class LearningService{
       });
       const earned=criteria.reduce((n,c)=>n+c.earned,0),possible=criteria.reduce((n,c)=>n+c.possible,0);
       const passed=earned*100>=possible*activity.passPercent&&criteria.every(c=>!c.critical||c.correct);
-      const attempt:Attempt={...r,id:submissionId,activityId,kind,submittedAt:new Date().toISOString(),passed,earned,possible,percent:earned*100/possible,criteria,evaluatorVersion:1,assistance:kind==='practice'?'practice':'unverified'};
+      const attempt:Attempt={...r,id:submissionId,activityId,kind,submittedAt:new Date(this.clock()).toISOString(),passed,earned,possible,percent:earned*100/possible,criteria,evaluatorVersion:1,assistance:kind==='practice'?'practice':'unverified'};
       this.db.prepare('INSERT INTO learning_attempts VALUES(?,?,?,?,?,?,?,?)').run(submissionId,r.courseId,r.revisionId,r.lessonId,activityId,Number(passed),payload,JSON.stringify(attempt));
       if(passed&&kind!=='practice')for(const c of criteria.filter(c=>c.correct)){
         const already=this.db.prepare(`WITH RECURSIVE compatible(revision_id) AS (SELECT ? UNION SELECT c.source_revision FROM content_compatible c JOIN compatible x ON c.revision_id=x.revision_id WHERE c.course_id=? AND c.lesson_id=?) SELECT 1 FROM learning_evidence e JOIN compatible x ON x.revision_id=e.revision_id WHERE e.course_id=? AND e.lesson_id=? AND e.activity_id=? AND e.question_id=? LIMIT 1`).get(r.revisionId,r.courseId,r.lessonId,r.courseId,r.lessonId,activityId,c.questionId);
