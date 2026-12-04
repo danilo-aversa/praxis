@@ -7,7 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { writeFixture } from './create-course-fixture.mjs';
 import { performance } from 'node:perf_hooks';
 const dir=await mkdtemp(join(tmpdir(),'praxis-smoke-'));
-const env={...process.env,PRAXIS_BOOTSTRAP_DIR:join(dir,'bootstrap')};
+const env={...process.env,PRAXIS_BOOTSTRAP_DIR:join(dir,'bootstrap'),PRAXIS_QA_CLOCK:'1'};
 if(process.env.PRAXIS_REQUIRE_PACKAGED==='1')assert.ok(process.env.PRAXIS_EXECUTABLE,'Packaged executable is required');
 const launch=(override={})=>electron.launch({...(process.env.PRAXIS_EXECUTABLE?{executablePath:process.env.PRAXIS_EXECUTABLE,args:[]}:{args:['.']}),env:{...env,...override},timeout:60000});
 let app;
@@ -28,6 +28,7 @@ try {
   const root=join(dir,'custom');
   const result=await page.evaluate(root=>window.praxis.configureStorage({root,overrides:{}}),root);
   assert.equal(result.restartRequired,true);
+  const testClock=join(env.PRAXIS_BOOTSTRAP_DIR,'qa-clock-ms.txt');let clock=Date.UTC(2026,0,1);await writeFile(testClock,String(clock));
   await app.close();app=undefined;
   app=await launch();
   const next=await app.firstWindow();
@@ -71,11 +72,12 @@ try {
   const final={'f1':'choice-2','f2':'choice-1','f3':'choice-3','f4':'choice-2','f5':'choice-2'};
   await assert.rejects(submit('final',final),/Core Tasks/);
   const key=randomUUID(),core=await submit('trace-task',{'core-trace':'choice-2'},key);
-  assert.equal(core.attempt.passed,true);assert.equal((await submit('trace-task',{'core-trace':'choice-2'},key)).replayed,true);
+  assert.equal(core.attempt.passed,true);assert.equal(core.progression.grants[0].xp,20);assert.equal((await submit('trace-task',{'core-trace':'choice-2'},key)).replayed,true);
   await submit('cost-task',{'core-cost':'choice-3'});
   const fail=await submit('final',{...final,f1:'choice-1'});assert.equal(fail.attempt.percent,80);assert.equal(fail.progress.completed,false);
   const pass=await submit('final',final);assert.equal(pass.progress.completed,true);assert.equal(pass.progress.fullCompletion,false);
   assert.equal((await submit('advanced-task',{'advanced-trace':'choice-3'})).progress.fullCompletion,true);
+  const originalProfile=await next.evaluate(()=>window.praxis.getProfile());assert.equal(originalProfile.level.xp,220);assert.equal(originalProfile.grantCount,5);assert.equal((await next.evaluate(()=>window.praxis.listReviews())).items.length,0);
   await next.evaluate(r=>window.praxis.saveAnchor(r,'code'),ref);
   await pick(long);
   const longStart=performance.now();
@@ -130,6 +132,18 @@ try {
   console.log('PRAXIS_OFFLINE_LEARNING_SMOKE_PASS');
   // Build a real course from a blank draft through sandboxed IPC, not direct DB manipulation.
   const call=(p,m,...args)=>p.evaluate(({m,args})=>window.praxis[m](...args),{m,args});
+  assert.deepEqual(await call(relocated,'getProfile'),originalProfile);
+  const due=(await call(relocated,'listReviews',0,20,false)).items[0];clock=Date.parse(due.dueAt);await writeFile(testClock,String(clock));
+  const review=await call(relocated,'startReview',due.id);assert.ok(!JSON.stringify(review).includes('correctChoiceId'));
+  const keys=JSON.parse(await readFile(new URL('../fixtures/iteration-a/lessons/linear.json',import.meta.url),'utf8'));
+  const q=[...keys.tasks.flatMap(t=>t.questions),...keys.finalAssessment.questions,...keys.blocks.flatMap(b=>b.type==='quiz'?[b.question]:[])].find(q=>q.id===review.question.id);
+  const reviewed=await call(relocated,'submitReview',review.id,q.correctChoiceId);assert.equal(reviewed.correct,true);assert.equal(reviewed.progression.grants[0].xp,10);
+  assert.equal((await call(relocated,'submitReview',review.id,q.correctChoiceId)).replayed,true);
+  const plan=await call(relocated,'saveLearningPath',{title:'Original study path',goal:'Review search',steps:[{id:'search-lesson',resource:{kind:'lesson',...ref},optional:false,prerequisites:[]}]});
+  assert.equal(plan.steps[0].completed,true);assert.equal((await call(relocated,'listLearningPaths')).items.length,1);
+  const progressionTimes=[];for(let i=0;i<20;i++){const t=performance.now();assert.equal((await call(relocated,'getProfile')).level.xp,230);progressionTimes.push(performance.now()-t);}
+  console.log('PRAXIS_PROGRESSION_PROFILE '+JSON.stringify({platform:process.platform,packaged:!!env.PRAXIS_EXECUTABLE,profile:stat(progressionTimes),grants:6}));
+  console.log('PRAXIS_PROGRESSION_SMOKE_PASS');
   const token=d=>({id:d.id,hash:d.hash});
   const authored=await Promise.all(['linear','binary'].map(async id=>JSON.parse(await readFile(new URL('../fixtures/iteration-a/lessons/'+id+'.json',import.meta.url),'utf8'))));
   let draft=await call(relocated,'createDraft',{title:'Original authoring smoke',language:'en',author:'Praxis test',license:'CC0-1.0'});
@@ -173,7 +187,7 @@ try {
   console.log('PRAXIS_CONTENT_PROFILE '+JSON.stringify({platform:process.platform,packaged:!!env.PRAXIS_EXECUTABLE,scope:'worker+IPC, not Editor rendering',saveTimes,commitMs,rebuildMs,exportMs,search:stat(searchTimes)}));
   await app.close();app=undefined;
   // Import actual exported bytes into a different isolated profile with no private records.
-  const freshEnv={PRAXIS_BOOTSTRAP_DIR:join(dir,'fresh-bootstrap')};
+  const freshEnv={PRAXIS_BOOTSTRAP_DIR:join(dir,'fresh-bootstrap'),PRAXIS_QA_CLOCK:'0'};
   app=await launch(freshEnv);const freshSetup=await app.firstWindow();await freshSetup.context().setOffline(true);
   await call(freshSetup,'configureStorage',{root:join(dir,'fresh-data'),overrides:{}});
   await app.close();app=undefined;app=await launch(freshEnv);
@@ -181,6 +195,7 @@ try {
   await app.evaluate(({dialog},p)=>{dialog.showOpenDialog=async()=>({canceled:false,filePaths:[p]});},exportPath);
   assert.equal((await call(fresh,'importCourse')).status,'imported');
   assert.equal((await call(fresh,'getCourse',course.id)).completedCount,0);
+  assert.equal((await call(fresh,'getProfile')).level.xp,0);assert.equal((await call(fresh,'listLearningPaths')).items.length,0);
   assert.equal((await call(fresh,'listConcepts')).items.length,0);assert.equal((await call(fresh,'listFavorites')).items.length,0);assert.equal((await call(fresh,'listAttempts',target)).items.length,0);
   assert.equal((await call(fresh,'getLesson',target)).blocks.length,6);
   console.log('PRAXIS_NATIVE_CONTENT_SMOKE_PASS');

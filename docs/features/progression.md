@@ -88,3 +88,7 @@ Local SQLite authoritative for attempts, evidence, XP grants, unlocks and path p
 ## Accepted decisions and deferred detail
 
 The maintainer accepted the five progression dimensions, initial class model, technology/transversal skill registry, central XP policy and allocation, initial illustrative level curve and weighted class projection, evidence-based mastery, achievements/medals and optional future ranked separation. Values, exact catalog/weights, mastery rubrics, reward budgets and balancing require further qualification; final visual treatment belongs to PD-12/CHAT 02. No implementation or new specialist assignment in this turn.
+
+## Iteration C implementation
+
+Iteration C implements provisional v1 policy (20/30/100/50/10), safe exact level arithmetic, deterministic integer skill allocation and class normalization. Immutable grants and per-category objective claims are finalized transactionally with attempt and evidence, no author reward inputs. Local personal-demo registry maps four original algorithm objectives to Algorithms/Computational Reasoning; Git/TypeScript zero-evidence, Developer/Architect/Tester non-exclusive. Unknown assistance MCQ only observed/developing coverage, not demonstrated application or independent mastery. Typed one-time achievements, bounded grant/evidence pages, derived counters rebuildable. See [contract](iteration-c-contract.md).

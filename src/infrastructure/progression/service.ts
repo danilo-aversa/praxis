@@ -115,9 +115,9 @@ export class ProgressionService{
       }
     }
     const first=a.kind==='core'?!prior.coreSucceeded.includes(a.activityId):a.kind==='advanced'?!prior.advancedSucceeded.includes(a.activityId):!prior.finalPassed;
+    if(a.passed&&a.kind==='final'){this.unlock('first-final',a.id,at);if(a.earned===a.possible)this.unlock('perfect-final',a.id,at);}
     if(a.passed&&first){
       this.grant(a.kind,objectiveKeys(l,activity),r,a.id,at);
-      if(a.kind==='final'){this.unlock('first-final',a.id,at);if(a.earned===a.possible)this.unlock('perfect-final',a.id,at);}
       if(progress.fullCompletion&&!prior.fullCompletion&&l.tasks.some(t=>t.kind==='advanced')){this.grant('full',objectiveKeys(l),r,a.id,at);this.unlock('full-lesson',a.id,at);}
     }
     return this.receipt(a.id);

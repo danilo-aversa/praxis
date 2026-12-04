@@ -90,3 +90,7 @@ The maintainer accepted the unified assessment engine, official/personal/importe
 ## Iteration A implementation note
 
 Iteration A implements v1 weighted deterministic single-choice evaluator: score >= configured percentage plus all critical criteria, immutable attempts, idempotent submission UUID with conflict detection, first qualifying criterion evidence scoped by revision/activity, practice excluded. Feedback returned only for submitted questions; local assistance unverified, no mastery/XP projection. See [v1 contract](iteration-a-format.md).
+
+## Iteration C implementation
+
+Iteration C adds delayed review from actual weak or studied objectives, frozen native single-choice variant and deterministic grading, due intervals 1/3/7/14/30 days, failure reset, postpone without penalty, five lifetime reward slots per objective. Fresh distinct prompt when unused, explicit reused variant otherwise, assistance remains unverified. Correct and incorrect retrieval observations retained independently from XP, no practical certification. See [contract](iteration-c-contract.md).
