@@ -68,6 +68,10 @@ try{
  report.stageTrace=transitions;
  const sums=Object.fromEntries(['importMainMs','importWorkerMs','importInstallMs','indexMs','stepQueueMs','stepMainMs'].map(k=>[k,summary(transitions.map(x=>x[k]))]));
  console.log('PRAXIS_D_LATENCY_STAGES '+JSON.stringify({platform:process.platform,overlap:report.overlap.filter(x=>x.observedOverlap).length,missingPending:report.samples.pendingFeedback.filter(x=>x===null).length,pending:summary(report.samples.pendingFeedback.filter(Number.isFinite)),committedDom:summary(transitions.map(x=>x.dom.confirmed).filter(Number.isFinite)),stages:sums,rows:transitions}));
+ if(process.env.PRAXIS_D_LATENCY_PAIR==='1'){
+   assert.deepEqual(await ledger(call),baseline);assert.deepEqual(s.errors,[]);assert.deepEqual(s.requests,[]);
+   console.log('PRAXIS_D_LATENCY_PAIR_PASS');
+ }else{
  // Playback actually starts; navigate away and assert no subsequent mutation.
  await command(root,'Reset model').click();await history(0).waitFor();await command(root,'Run').click();await history(1).waitFor();await nav(page,'Home').click();await heading(page,'Home').waitFor();await sleep(500);const stopped=await call('getExplorerSession',m.id);await sleep(1200);assert.deepEqual(await call('getExplorerSession',m.id),stopped);
  await sleep(5000);const before=await osCounters(await processMetrics(s.app));for(let i=0;i<12;i++){await sleep(5000);report.samples.idle.push(await processMetrics(s.app));}
@@ -76,5 +80,6 @@ try{
  report.summary.idlePssKiB=summary(report.samples.idle.map(x=>x.pssKiB).filter(Number.isFinite));report.summary.idlePrivateBytesKiB=summary(report.samples.idle.map(x=>x.privateBytesKiB).filter(Number.isFinite));
  assert.deepEqual(await ledger(call),baseline);assert.deepEqual(s.errors,[]);assert.deepEqual(s.requests,[]);
  console.log('PRAXIS_EXPLORER_PD15 '+JSON.stringify({dataset:report.dataset,summary:report.summary,normalizedIdleCpu:report.normalizedIdleCpu,observedOverlap:report.overlap.filter(x=>x.observedOverlap).length}));
+ }
 }catch(error){report.errors.push(String(error));console.error('EXPLORER PD15 FAILURE',error);throw error;}
 finally{await closeReport(s,output,'baseline',report);}
