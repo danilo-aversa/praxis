@@ -1,7 +1,7 @@
 name: C visual evidence (validation only)
 on:
   push:
-    branches: ['qa/validation-c-visual-evidence']
+    branches: ['qa/validation-c-review-captures']
 permissions:
   contents: read
   actions: read
@@ -19,7 +19,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          for run in 47355480946 47355653004; do
+          for run in 47355653004; do
             timeout 1200 gh run watch "$run" -R "$GITHUB_REPOSITORY" --interval 10
             gh run download "$run" -R "$GITHUB_REPOSITORY" --name "qa-desktop-${{ matrix.profile }}" --dir "$run"
           done
@@ -27,10 +27,10 @@ jobs:
           import hashlib,base64,pathlib
           names=["layout/home-light-1024.png","layout/home-dark-1024.png","learning/library-light-1024.png","learning/reader-light-1024.png","learning/reader-long-light-1024.png","learning/reader-long-zoom150.png","content/editor-outline-light-1024.png","content/editor-preview-light-1024.png","content/knowledge-light-1024.png","content/search-light-1024.png","studio/dialog-dark-640.png","studio/text-scale-200-dark-640.png","progression/result-light-1024.png","progression/profile-light-1024.png","progression/skill-light-1024.png","progression/skill-zoom150.png","progression/class-light-1024.png","progression/review-light-1024.png","progression/path-light-1024.png"]
           for n in names:
-              p=pathlib.Path('47355480946',n)
+              p=pathlib.Path('47355653004',n)
               if not p.exists(): print('VISUAL_MISSING',n);continue
               data=p.read_bytes()
-              old=pathlib.Path('47355653004',n)
+              old=pathlib.Path('not-compared-yet',n)
               print('VISUAL_HEADER',n,hashlib.sha256(data).hexdigest(),len(data),'repeat_identical='+str(old.exists() and old.read_bytes()==data))
               b64=base64.b64encode(data).decode()
               for i in range(0,len(b64),4096): print('VISUAL_CHUNK '+b64[i:i+4096])
