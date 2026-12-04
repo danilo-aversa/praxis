@@ -20,8 +20,10 @@ function regular(path:string){const s=lstatSync(path);insist(s.isFile()&&!s.isSy
 function digestFile(path:string,check:()=>void=()=>{}){const fd=openSync(path,'r');try{const initial=fstatSync(fd);insist(initial.isFile()&&initial.size<=zipLimits.archive,'Archive exceeds size bound');const hash=createHash('sha256'),buf=Buffer.alloc(64*1024);let done=0;while(done<initial.size){check();const n=readSync(fd,buf,0,Math.min(buf.length,initial.size-done),done);insist(n>0,'Archive truncated');hash.update(buf.subarray(0,n));done+=n;}insist(fstatSync(fd).size===initial.size,'Archive size changed');return hash.digest('hex');}finally{closeSync(fd);}}
 function syncFile(path:string){const fd=openSync(path,'r+');try{fsyncSync(fd);}finally{closeSync(fd);}}
 function syncDirectory(path:string){if(process.platform==='win32')return;const fd=openSync(path,'r');try{fsyncSync(fd);}finally{closeSync(fd);}}
+import { ProgressionService } from '../progression/service.ts';
 export class LearningService{
-  constructor(private readonly db:DatabaseSync,private readonly library:string,private readonly janitor:Janitor){}
+  readonly progression:ProgressionService;
+  constructor(private readonly db:DatabaseSync,private readonly library:string,private readonly janitor:Janitor,clock:()=>number=Date.now){this.progression=new ProgressionService(db,this,clock);}
   private directory(){canonical(this.library);const dir=join(this.library,'praxis-courses');canonical(dir);return dir;}
   private path(fileId:string,partial=false){insist(fileId.length===36&&uuid.test(fileId),'Invalid managed file identity');return join(this.directory(),fileId+'.praxis-course'+(partial?'.partial':''));}
   revision(courseId:unknown,revisionId?:unknown):Revision{
@@ -121,13 +123,15 @@ export class LearningService{
     for(const q of activity.questions)insist(q.choices.some(c=>c.id===answers[q.id]),'Unknown or missing choice');
     const normalized:Submission={...r,submissionId,activityId,answers:Object.fromEntries(activity.questions.map(q=>[q.id,String(answers[q.id])]))};
     const payload=JSON.stringify(normalized);
+    this.progression.reconcileHistory();
     return tx(this.db,()=>{
       const existing=this.db.prepare('SELECT payload,result FROM learning_attempts WHERE id=?').get(submissionId);
       if(existing){
         insist(existing.payload===payload,'Submission ID conflict');
-        return {attempt:JSON.parse(String(existing.result)) as Attempt,progress:this.progress(r,l),evidence:this.evidence(submissionId),replayed:true};
+        return {attempt:JSON.parse(String(existing.result)) as Attempt,progress:this.progress(r,l),evidence:this.evidence(submissionId),replayed:true,progression:this.progression.receipt(submissionId)};
       }
-      if(kind==='final')insist(this.progress(r,l).finalEligible,'Core Tasks must succeed before Final Assessment');
+      const prior=this.progress(r,l);
+      if(kind==='final')insist(prior.finalEligible,'Core Tasks must succeed before Final Assessment');
       const criteria=activity.questions.map(q=>{
         const selectedChoiceId=normalized.answers[q.id]!,correct=selectedChoiceId===q.correctChoiceId;
         return {questionId:q.id,objectiveId:q.objectiveId,selectedChoiceId,correct,earned:correct?q.weight:0,possible:q.weight,critical:q.critical,feedback:q.feedback};
@@ -142,7 +146,8 @@ export class LearningService{
         const e:Evidence={id:randomUUID(),attemptId:submissionId,questionId:c.questionId,objectiveId:c.objectiveId,kind:'theory',assistance:'unverified'};
         this.db.prepare('INSERT OR IGNORE INTO learning_evidence VALUES(?,?,?,?,?,?,?,?)').run(e.id,e.attemptId,r.courseId,r.revisionId,r.lessonId,activityId,e.questionId,JSON.stringify(e));
       }
-      return {attempt,progress:this.progress(r,l),evidence:this.evidence(submissionId),replayed:false};
+      const progress=this.progress(r,l),progression=this.progression.finalize(attempt,l,activity,progress,prior);
+      return {attempt,progress,evidence:this.evidence(submissionId),replayed:false,progression};
     });
   }
   private evidence(attemptId:string):Evidence[]{return this.db.prepare('SELECT result FROM learning_evidence WHERE attempt_id=? ORDER BY question_id').all(attemptId).map(x=>JSON.parse(String(x.result)) as Evidence);}

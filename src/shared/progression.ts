@@ -8,7 +8,7 @@ export interface SkillProgress {id:string;label:string;description:string;kind:'
 export interface ClassProgress {id:string;label:string;description:string;scope:'personal-demo';revision:1;level:Level;members:{skillId:string;label:string;weight:number;core:boolean;level:Level;covered:number;total:number}[];covered:number;total:number}
 export interface Achievement {id:string;label:string;description:string;tier:'bronze'|'silver'|'gold';hidden:boolean;unlockedAt:string|null;sourceId:string|null}
 export interface RewardPolicy {version:1;provisional:true;rewards:Record<RewardKind,number>;reviewIntervalsDays:number[];maxReviewSlots:number;registryRevision:1}
-export interface Profile {level:Level;policy:RewardPolicy;skills:SkillProgress[];classes:ClassProgress[];achievements:Achievement[];dueCount:number;grantCount:number;historicalAttempts:number;unallocated:number}
+export interface Profile {level:Level;policy:RewardPolicy;skills:SkillProgress[];classes:ClassProgress[];achievements:Achievement[];dueCount:number;grantCount:number;historicalAttempts:number;historicalPending:number;unallocated:number}
 export interface ProgressReceipt {grants:XPGrant[];achievements:Achievement[];level:Level}
 export interface LearningEvidence extends LessonRef {id:string;attemptId:string;objectiveId:string;questionId:string;kind:'theory'|'retention';assistance:'unverified';observedAt:string;correct:boolean;freshVariant?:boolean}
 export interface ReviewItem extends LessonRef {id:string;objectiveId:string;label:string;dueAt:string;stage:number;cycle:number;available:boolean;reason:'weak'|'retention';lastResult:'correct'|'incorrect'|null}

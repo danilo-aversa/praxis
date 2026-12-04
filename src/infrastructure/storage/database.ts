@@ -112,6 +112,7 @@ export function openDatabase(directory:string):DatabaseSync {
           CREATE TABLE progression_review_seen(review_id TEXT NOT NULL,variant TEXT NOT NULL,PRIMARY KEY(review_id,variant));
           CREATE TABLE progression_sessions(id TEXT PRIMARY KEY,review_id TEXT NOT NULL,cycle INTEGER NOT NULL,started INTEGER NOT NULL,payload TEXT NOT NULL,result TEXT,choice_id TEXT);
           CREATE UNIQUE INDEX progression_sessions_cycle ON progression_sessions(review_id,cycle);
+          CREATE TABLE progression_review_rewards(review_id TEXT NOT NULL,slot TEXT PRIMARY KEY REFERENCES progression_grants(slot));
           CREATE TABLE progression_paths(id TEXT PRIMARY KEY,version INTEGER NOT NULL,payload TEXT NOT NULL);
           CREATE TABLE progression_path_skips(path_id TEXT NOT NULL REFERENCES progression_paths(id) ON DELETE CASCADE,step_id TEXT NOT NULL,PRIMARY KEY(path_id,step_id));
           CREATE INDEX learning_evidence_attempt ON learning_evidence(attempt_id);
