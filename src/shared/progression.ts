@@ -27,10 +27,11 @@ export interface ProgressionAPI {
  startReview(id:string):Promise<ReviewSession>;
  submitReview(sessionId:string,choiceId:string):Promise<ReviewResult>;
  rescheduleReview(id:string,days:number):Promise<ReviewItem>;
+ getLearningPath(id:string):Promise<LearningPath>;
  listLearningPaths(offset?:number,limit?:number):Promise<Page<LearningPath>>;
  saveLearningPath(input:PathInput,existing?:{id:string;version:number}):Promise<LearningPath>;
  deleteLearningPath(id:string,version:number):Promise<void>;
  skipPathStep(pathId:string,stepId:string,skipped:boolean):Promise<LearningPath>;
 }
-export const progressionMethods=['getProfile','listGrants','listLearningEvidence','rebuildProgression','listReviews','startReview','submitReview','rescheduleReview','listLearningPaths','saveLearningPath','deleteLearningPath','skipPathStep'] as const satisfies readonly (keyof ProgressionAPI)[];
+export const progressionMethods=['getProfile','listGrants','listLearningEvidence','rebuildProgression','listReviews','startReview','submitReview','rescheduleReview','getLearningPath','listLearningPaths','saveLearningPath','deleteLearningPath','skipPathStep'] as const satisfies readonly (keyof ProgressionAPI)[];
 export const progressionChannel=(method:typeof progressionMethods[number])=>'praxis:progression:'+method;

@@ -136,6 +136,7 @@ port.on('message',async (message:{id:number;kind:string;args:unknown[];cancel:Sh
             case 'startReview':result=learning!.progression.startReview(args[1]);break;
             case 'submitReview':result=learning!.progression.submitReview(args[1],args[2]);break;
             case 'rescheduleReview':result=learning!.progression.rescheduleReview(args[1],args[2]);break;
+            case 'getLearningPath':result=pathService!.getLearningPath(args[1]);break;
             case 'listLearningPaths':result=pathService!.listLearningPaths(args[1],args[2]);break;
             case 'saveLearningPath':result=pathService!.saveLearningPath(args[1],args[2]);break;
             case 'deleteLearningPath':result=pathService!.deleteLearningPath(args[1],args[2]);break;

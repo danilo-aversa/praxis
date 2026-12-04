@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { LearningPath,PathInput,PathResource } from '../../shared/progression.ts';
+import type { CourseDetails } from '../../shared/learning.ts';
 import { LearningService,tx,ref } from '../learning/service.ts';
 import { id,obj,insist,text,expected,version,newId,pagination,page,array,distinct } from '../content/validation.ts';
 type Row={id:string;version:number;payload:string};
@@ -12,9 +13,9 @@ function resource(v:unknown):PathResource{
 export class PathService{
   constructor(private readonly db:DatabaseSync,private readonly learning:LearningService){}
   private row(v:unknown){const row=this.db.prepare('SELECT * FROM progression_paths WHERE id=?').get(id(v)) as Row|undefined;insist(row,'Learning path not found');return row;}
-  private describe(r:PathResource){
+  private describe(r:PathResource,cache=new Map<string,CourseDetails|null>()){
     if(r.kind==='concept'){const row=this.db.prepare("SELECT json_extract(payload,'$.label') AS label FROM kb_concepts WHERE id=?").get(r.conceptId);return {label:row?String(row.label):r.conceptId,available:!!row,completed:false};}
-    try{const c=this.learning.getCourse(r.courseId,r.revisionId);
+    try{const key=r.courseId+'@'+r.revisionId;if(!cache.has(key)){try{cache.set(key,this.learning.getCourse(r.courseId,r.revisionId));}catch{cache.set(key,null);}}const c=cache.get(key);insist(c,'Course unavailable');
       if(r.kind==='course')return {label:c.title,available:c.available,completed:c.available&&c.lessonCount>0&&c.completedCount===c.lessonCount};
       const l=c.modules.flatMap(m=>m.lessons).find(l=>l.id===r.lessonId);
       return {label:l?.title??r.lessonId,available:c.available&&!!l,completed:c.available&&!!l?.progress.completed};
@@ -22,10 +23,12 @@ export class PathService{
   }
   private read(row:Row):LearningPath{
     const input=JSON.parse(row.payload) as PathInput,skips=new Set(this.db.prepare('SELECT step_id FROM progression_path_skips WHERE path_id=?').all(row.id).map(r=>String(r.step_id)));
-    const steps=input.steps.map(s=>({...s,...this.describe(s.resource),skipped:skips.has(s.id),blockedBy:[] as string[]}));
+    const cache=new Map<string,CourseDetails|null>();
+    const steps=input.steps.map(s=>({...s,...this.describe(s.resource,cache),skipped:skips.has(s.id),blockedBy:[] as string[]}));
     for(const s of steps)s.blockedBy=s.prerequisites.filter(p=>!steps.find(x=>x.id===p)?.completed);
     return {...input,id:row.id,version:row.version,steps};
   }
+  getLearningPath(v:unknown){return this.read(this.row(v));}
   listLearningPaths(offset?:unknown,limit?:unknown){const [o,n]=pagination(offset,limit);return page((this.db.prepare('SELECT * FROM progression_paths ORDER BY id LIMIT ? OFFSET ?').all(n+1,o) as Row[]).map(r=>this.read(r)),o,n);}
   saveLearningPath(value:unknown,existing?:unknown){
     const a=obj(value,['title','goal','steps']),prev=existing===undefined?undefined:expected(existing),pid=prev?.id??newId('path');
