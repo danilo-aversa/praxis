@@ -7,8 +7,8 @@ import {randomUUID} from 'node:crypto';
 import {startProgressionSession,callForProgression,makeProgressionCourse,reference,inputFor,pageAll,auditProfile,durableSnapshot,assertNoAnswerKeys} from './progression-session.mjs';
 import {allAttempts,assertPublicLesson} from './learning-session.mjs';
 import {token,conceptInput} from './content-session.mjs';
-// Deliberate persisted due-state and failure fixtures are applied only to the
-// disposable QA database while Electron is closed; no production clock IPC.
+// Failure and historical migration fixtures are applied only to the disposable
+// QA database while Electron is closed. Review uses the host-only QA clock.
 async function editClosed(s,fn){await s.close();const db=new DatabaseSync(join(s.state.paths.database,'praxis.sqlite'));try{fn(db);}finally{db.close();}await s.restart();}
 const output=process.env.PRAXIS_QA_PROGRESSION_OUTPUT??'qa-output/progression';
 const report={schema:1,sourceSha:process.env.QA_PACKAGE_SHA??process.env.GITHUB_SHA??'local',harnessSha:process.env.GITHUB_SHA??'local',platform:process.platform,packaged:!!process.env.PRAXIS_QA_EXECUTABLE,scenarios:[],errors:[]};
@@ -42,7 +42,7 @@ try{
    const p=await xp(20);assert.equal(p.grants.length,1);const g=p.grants[0];
    assert.equal(g.attemptId,a.attempt.id);assert.deepEqual(g.allocations,[{skillId:'algorithms',xp:14},{skillId:'reasoning',xp:6}]);assert.equal(g.unallocated,0);
    assert.ok(p.profile.skills.find(x=>x.id==='algorithms').objectives.some(o=>o.status==='developing'));
-   assert.ok(p.profile.skills.every(x=>x.covered===0),'unverified MCQ claimed demonstrated mastery');
+   assert.ok(p.profile.skills.every(x=>x.objectives.every(o=>!['demonstrated','consolidated'].includes(o.status)&&o.applicationCount===0)),'unverified MCQ claimed demonstrated mastery');
    const before=durableSnapshot(p);const replay=await call('submitActivity',coreInput);assert.equal(replay.replayed,true);assert.equal(replay.attempt.id,a.attempt.id);assert.deepEqual(durableSnapshot(await xp(20)),before);
    await assert.rejects(call('submitActivity',{...coreInput,answers:{[l.tasks[0].questions[0].id]:'b'}}));
    await submit(r,l.tasks[0]);assert.deepEqual((await xp(20)).grants,p.grants);
@@ -55,7 +55,7 @@ try{
    const p=await xp(200);assert.deepEqual(p.grants.map(g=>g.kind).sort(),['advanced','core','final','full']);
    assert.deepEqual(p.achievements.map(a=>a.id).sort(),['first-final','full-lesson','perfect-final']);
    assert.equal(p.profile.skills.find(x=>x.id==='algorithms').level.xp,140);assert.equal(p.profile.skills.find(x=>x.id==='reasoning').level.xp,60);
-   assert.ok(p.profile.skills.every(x=>x.covered===0));
+   assert.ok(p.profile.skills.every(x=>x.objectives.every(o=>!['demonstrated','consolidated'].includes(o.status)&&o.applicationCount===0)));
    await submit(r,l.tasks[1]);await submit(r,l.finalAssessment);await submit(r,l.finalAssessment,[l.finalAssessment.questions[0].id]);assert.deepEqual((await xp(200)).grants,p.grants);
    const before=await profile(),history=await allAttempts(s.page,r);await s.restart();assert.deepEqual(await allAttempts(s.page,r),history);
    assert.deepEqual(durableSnapshot(await xp(200)),durableSnapshot(before));
@@ -84,17 +84,17 @@ try{
  await check('review queue, schedule and voluntary reschedule: no early rewards or answer keys',async()=>{
    const before=await profile(),rows=await pageAll(call,'listReviews',false);assert.ok(rows.length>0);
    assert.equal(before.profile.dueCount,(await pageAll(call,'listReviews',true)).length);
-   reviewItem=rows.find(x=>x.available);assert.ok(reviewItem);
+   reviewItem=rows.find(x=>x.available&&x.label===f.lessons[0].objectives[0].text);assert.ok(reviewItem);
    for(const days of [0,31,-1,1.5])await assert.rejects(call('rescheduleReview',reviewItem.id,days));
    const updated=await call('rescheduleReview',reviewItem.id,3);
    await assert.rejects(call('startReview',reviewItem.id));assert.equal(updated.id,reviewItem.id);
-   assert.ok(Math.abs(Date.parse(updated.dueAt)-Date.now()-3*86400000)<60000);
+   assert.ok(Math.abs(Date.parse(updated.dueAt)-s.clockMs-3*86400000)<60000);
    assert.deepEqual((await xp(320)).grants,before.grants);
    const after=await pageAll(call,'listReviews',false);await s.restart();assert.deepEqual(await pageAll(call,'listReviews',false),after);
  });
- await check('actual review retrieval, grading, replay and bounded rewards on simulated persisted due dates',async()=>{
+ await check('actual review retrieval, grading, replay and bounded rewards using explicit host QA clock',async()=>{
    const before=await profile(),target=reviewItem.id;
-   const due=async()=>{await editClosed(s,db=>{const changed=db.prepare('UPDATE progression_reviews SET due=? WHERE id=?').run(Date.now()-1000,target);assert.equal(Number(changed.changes),1);});assert.ok((await pageAll(call,'listReviews',true)).some(x=>x.id===target));};
+   const due=async()=>{const row=(await pageAll(call,'listReviews',false)).find(x=>x.id===target);assert.ok(row);const when=Date.parse(row.dueAt);await s.setClock(when-1);await assert.rejects(call('startReview',target));await s.setClock(when);assert.ok((await pageAll(call,'listReviews',true)).some(x=>x.id===target));};
    await due();
    const session=await call('startReview',target);assertNoAnswerKeys(session);assert.equal(session.assistance,'unverified');assert.deepEqual(await call('startReview',target),session);
    const answerFor=q=>{
@@ -105,19 +105,18 @@ try{
    const wrong=answerFor(session.question).choices.find(x=>x.id!==answerFor(session.question).correctChoiceId).id;
    await assert.rejects(call('submitReview',session.id,'invalid-choice'));
    const fail=await call('submitReview',session.id,wrong);assert.equal(fail.correct,false);assert.equal(fail.item.lastResult,'incorrect');assert.equal(fail.item.stage,0);assert.equal(fail.evidence.correct,false);assert.equal(fail.evidence.kind,'retention');
-   assert.ok(Math.abs(Date.parse(fail.item.dueAt)-Date.now()-86400000)<60000);
+   assert.ok(Math.abs(Date.parse(fail.item.dueAt)-s.clockMs-86400000)<60000);
    assert.deepEqual((await xp(320)).grants,before.grants);assert.equal((await call('submitReview',session.id,wrong)).replayed,true);
    await assert.rejects(call('submitReview',session.id,answerFor(session.question).correctChoiceId));await assert.rejects(call('startReview',target));
-   // Exercise actual persisted review cycles, not real elapsed days. Exact elapsed
-   // scheduling and fresh fallback are independently tested with service clock.
+   // Host-only deterministic clock advances exact due boundaries; no wall-clock waiting or learner time IPC.
    for(let i=0;i<6;i++){
      await due();const current=await call('startReview',target);assertNoAnswerKeys(current);const choice=answerFor(current.question).correctChoiceId;
      await s.restart();assert.deepEqual(await call('startReview',target),current);
      const result=await call('submitReview',current.id,choice);assert.equal(result.correct,true);assert.equal(result.evidence.kind,'retention');assert.equal(result.evidence.assistance,'unverified');
      assert.equal(result.progression.grants.length,i<5?1:0);assert.equal(result.item.stage,Math.min(i+1,4));
-     assert.ok(Math.abs(Date.parse(result.item.dueAt)-Date.now()-[1,3,7,14,30][result.item.stage]*86400000)<60000);
+     assert.ok(Math.abs(Date.parse(result.item.dueAt)-s.clockMs-[1,3,7,14,30][result.item.stage]*86400000)<60000);
      const p=await xp(320+10*Math.min(i+1,5));assert.equal((await call('submitReview',current.id,choice)).replayed,true);assert.deepEqual((await profile()).grants,p.grants);
-     await assert.rejects(call('startReview',target));assert.ok(p.profile.skills.every(x=>x.covered===0),'retrieval with unverified assistance claimed application mastery');
+     await assert.rejects(call('startReview',target));assert.ok(p.profile.skills.every(x=>x.objectives.every(o=>!['demonstrated','consolidated'].includes(o.status)&&o.applicationCount===0)),'retrieval with unverified assistance claimed application mastery');
    }
    const end=await xp(370);assert.equal(end.grants.filter(g=>g.kind==='review').length,5);
    assert.equal(end.achievements.filter(a=>a.id==='first-retrieval').length,1);assert.equal(end.evidence.filter(e=>e.kind==='retention'&&e.correct===false).length,1);

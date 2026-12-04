@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 // Explicit v5 ownership, no wildcard DROP or modification of live learner data.
 // Only used on disposable closed QA profiles to reconstruct a prior schema.
-const tables=['progression_review_rewards','progression_allocations','progression_grants','progression_totals','progression_unlocks','progression_reserved','progression_history','progression_history_info','progression_observations','progression_review_seen','progression_sessions','progression_reviews','progression_path_skips','progression_paths'];
+const tables=['progression_review_rewards','progression_allocations','progression_grants','progression_totals','progression_unlocks','progression_reserved','progression_claims','progression_deferred','progression_objective_totals','progression_history','progression_history_info','progression_observations','progression_review_seen','progression_sessions','progression_reviews','progression_path_skips','progression_paths'];
 export function dropProgressionSchema(db){
   assert.equal(db.prepare('PRAGMA user_version').get().user_version,5);
   const names=db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'progression_%'").all().map(r=>r.name).sort();

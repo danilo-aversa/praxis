@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import {writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
-import {DatabaseSync} from 'node:sqlite';
 import {startProgressionSession,callForProgression,makeProgressionCourse,reference,auditProfile,pageAll,assertNoAnswerKeys} from './progression-session.mjs';
 import {nav,heading,command,goLibrary,openCourse,openLesson,waitUnbusy} from './learning-ui-acceptance.mjs';
 import {conceptInput} from './content-session.mjs';
@@ -14,7 +13,7 @@ const section=(page,label)=>page.getByRole('navigation',{name:'Profile sections'
 const panel=(page,title)=>page.locator('.px-panel').filter({has:heading(page,title)});
 const metric=(page,label)=>page.locator('dt').filter({hasText:new RegExp('^'+label+'$')}).locator('..').locator('dd');
 const field=(page,name)=>page.getByLabel(name,{exact:true});
-const choose=async(scope,questions)=>{for(const q of questions){const radio=scope.getByRole('group',{name:q.prompt,exact:true}).getByRole('radio',{name:q.choices.find(c=>c.id===q.correctChoiceId).text,exact:true});await radio.focus();await scope.page().keyboard.press('Space');assert.equal(await radio.isChecked(),true);}};
+const choose=async(scope,questions)=>{for(const q of questions){const radio=scope.getByRole('group',{name:q.prompt,exact:true}).getByRole('radio',{name:q.choices.find(c=>c.id===q.correctChoiceId).text,exact:true});await radio.focus();await radio.press('Space');assert.equal(await radio.isChecked(),true);}};
 async function capture(name,{zoom=1,scroll=null}={}){
  const page=s.page;await page.emulateMedia({reducedMotion:'reduce',colorScheme:'light'});await page.evaluate(()=>document.fonts.ready.then(()=>undefined));
  const win=await s.app.browserWindow(page);await win.evaluate((w,z)=>{w.webContents.setZoomFactor(z);w.setContentSize(1024,760);},zoom);
@@ -60,7 +59,7 @@ try{
  await check('actual skills, classes, grant and evidence details do not equate XP with mastery',async()=>{
    await section(s.page,'Skills').click();await command(s.page,'Algorithms').click();await heading(s.page,'Objectives and evidence').waitFor();
    assert.equal(await metric(s.page,'Skill XP').innerText(),'84');assert.ok(await s.page.getByText('Developing',{exact:true}).count()>=1);
-   await s.page.getByText('0 of 4 objectives covered',{exact:true}).waitFor();
+   await s.page.getByText('1 of 4 objectives covered',{exact:true}).waitFor();
    await capture('skill-light-1024');
    await capture('skill-zoom150',{zoom:1.5});
    await section(s.page,'Classes').click();await command(s.page,'Developer').click();await heading(s.page,'Skill membership and weights').waitFor();
@@ -75,8 +74,7 @@ try{
  });
  await check('actual due retrieval uses native keyboard controls and persists receipt, optional reschedule has no XP',async()=>{
    const before=await pageAll(call,'listReviews',false);assert.equal(before.length,1);const id=before[0].id;
-   await s.close();const db=new DatabaseSync(join(s.state.paths.database,'praxis.sqlite'));try{assert.equal(Number(db.prepare('UPDATE progression_reviews SET due=? WHERE id=?').run(Date.now()-1000,id).changes),1);}finally{db.close();}
-   await s.restart();await profile();await section(s.page,'Review').click();await command(s.page,'Start review').click();await heading(s.page,'Retrieval session').waitFor();
+   await s.setClock(Date.parse(before[0].dueAt));await s.restart();await profile();await section(s.page,'Review').click();await command(s.page,'Start review').click();await heading(s.page,'Retrieval session').waitFor();
    const session=await call('startReview',id);assertNoAnswerKeys(session);assert.equal(await command(s.page,'Submit review').isDisabled(),true);
    const authored=[...l.tasks.flatMap(a=>a.questions),...l.finalAssessment.questions,...l.blocks.filter(b=>b.type==='quiz').map(b=>b.question)].find(q=>q.id===session.question.id&&q.prompt===session.question.prompt);assert.ok(authored);
    await s.page.getByText(/Local, unverified assistance/).waitFor();await capture('review-light-1024');

@@ -37,7 +37,7 @@ test('independent exact policy boundaries, weighted remainder, normalization and
 test('real SQLite/service with injected clock: due boundary, fresh fallback, failure, reschedule, 5-slot cap and ten-review unlock',async()=>{
   const root=mkdtempSync(join(tmpdir(),'praxis-qa-clock-'));
   const paths=pathsFor(initializeConfig(join(root,'bootstrap','storage.json'),{root:join(root,'data'),overrides:{}}));
-  let db=openDatabase(paths.database),now=Date.now();
+  let db=openDatabase(paths.database),now=Date.UTC(2026,0,1,12);
   let learning=new LearningService(db,paths.library,new Janitor(db,paths),()=>now);
   const reopen=()=>{db.close();db=openDatabase(paths.database);learning=new LearningService(db,paths.library,new Janitor(db,paths),()=>now);};
   const svc=()=>learning.progression;
@@ -79,7 +79,7 @@ test('real SQLite/service with injected clock: due boundary, fresh fallback, fai
       expect(svc().getProfile().level.xp).toBe(xp+(i<5?10:0));
       expect(Date.parse(result.item.dueAt)).toBe(now+[1,3,7,14,30][Math.min(i+1,4)]!*DAY);
       expect(svc().submitReview(started.id,correct).replayed).toBe(true);expect(svc().getProfile().level.xp).toBe(xp+(i<5?10:0));
-      expect(svc().getProfile().skills.every(x=>x.covered===0)).toBe(true);
+      expect(svc().getProfile().skills.every(x=>x.objectives.every(o=>!['demonstrated','consolidated'].includes(o.status)&&o.applicationCount===0))).toBe(true);
       next=result.item;
     }
     expect(seenFallback).toBe(true);expect(svc().getProfile().level.xp).toBe(90);

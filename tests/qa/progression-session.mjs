@@ -11,7 +11,7 @@ export const makeProgressionCourse=(opts={})=>courseFixture({...opts,courseId:op
   opts.mutateLesson?.(lessons);
 }});
 export async function startProgressionSession(opts={}){
-  const s=await startContentSession({prefix:'praxis-qa-progression-',...opts});
+  const s=await startContentSession({prefix:'praxis-qa-progression-',qaClock:Date.UTC(2026,0,1,12),...opts});
   try{const missing=await s.page.evaluate(m=>m.filter(k=>typeof window.praxis?.[k]!=='function'),methods);assert.deepEqual(missing,[],'Required integrated C API missing');return s;}catch(e){await s.dispose();throw e;}
 }
 export const callForProgression=callFor;
@@ -43,7 +43,7 @@ export async function auditProfile(call){
   assert.equal(profile.unallocated,unallocated);
   const skills=new Map(profile.skills.map(s=>[s.id,s]));
   assert.ok(skills.size>=4);
-  for(const skill of profile.skills){assertLevel(skill.level);assert.equal(skill.total,skill.objectives.length);assert.equal(skill.covered,skill.objectives.filter(o=>['demonstrated','consolidated'].includes(o.status)).length);for(const objective of skill.objectives){assert.equal(objective.applicationCount,0,'MCQ claimed application');assert.equal(objective.assistance,'unverified');}}
+  for(const skill of profile.skills){assertLevel(skill.level);assert.equal(skill.total,skill.objectives.length);assert.equal(skill.covered,skill.objectives.filter(o=>o.status!=='unverified').length);for(const objective of skill.objectives){assert.equal(objective.applicationCount,0,'MCQ claimed application');assert.equal(objective.assistance,'unverified');}}
   for(const c of profile.classes){assertLevel(c.level);assert.equal(c.level.xp,normalizedClass(c.members.map(m=>({id:m.skillId,weight:m.weight,xp:m.level.xp}))));for(const m of c.members){assert.deepEqual(m.level,skills.get(m.skillId).level);assert.equal(m.covered,skills.get(m.skillId).covered);}}
   const achievements=profile.achievements.filter(a=>a.unlockedAt!==null);assert.equal(new Set(achievements.map(a=>a.id)).size,achievements.length);
   for(const a of achievements)assert.ok(a.sourceId&&Date.parse(a.unlockedAt)>0);
