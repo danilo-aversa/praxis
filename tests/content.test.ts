@@ -31,29 +31,43 @@ function make(author:AuthoringService){
 }
 const ci=(label:string,aliases:string[]=[]):ConceptInput=>({label,aliases,definition:'A searchable definition of '+label,explanation:'Expanded explanation of '+label,topicIds:[],language:'en'});
 it('creates an incomplete draft, rejects stale saves and invalid commit, recovers real structured course and exports exact bytes',async()=>{
-  const f=setup();let d=f.author.createDraft({title:'Start here',language:'en',author:'Praxis test',license:'CC0-1.0'});
-  expect(f.author.validateDraft(token(d)).valid).toBe(false);await expect(f.author.commitDraft(token(d))).rejects.toThrow();
-  const old=token(d);d=f.author.saveDraftOutline(old,{...d.outline,summary:'From scratch',modules:[{id:'search',title:'Search',lessons:docs.map(l=>({id:l.id,title:l.title}))}]});
-  expect(f.author.getDraftLesson(d.id,'linear').blocks).toEqual([]);
-  expect(()=>f.author.saveDraftOutline(old,d.outline)).toThrow('Draft changed');
-  expect(f.learning.listCourses().items).toEqual([]);
-  for(const l of docs)d=f.author.saveDraftLesson(token(d),l);
-  f.db.close();const again=f.open();expect(again.author.getDraft(d.id)).toEqual(d);
-  expect(again.author.validateDraft(token(d)).valid).toBe(true);
-  const committed=await again.author.commitDraft(token(d)),c=committed.course;
-  expect(c.lessonCount).toBe(2);expect(again.author.listDrafts().items).toEqual([]);
-  expect(again.author.getCourseCapabilities(c.id)).toMatchObject({origin:'personal',editable:true});
-  const ref={courseId:c.id,revisionId:c.revisionId,lessonId:'linear'};
-  expect(JSON.stringify(again.learning.getLesson(ref))).not.toContain('correctChoiceId');
-  const dest=join(f.root,'course.praxis-course'),another=join(f.root,'second.praxis-course');
-  expect(again.author.exportCourse(c.id,c.revisionId,dest).status).toBe('exported');
-  again.author.exportCourse(c.id,c.revisionId,another);expect(readFileSync(dest)).toEqual(readFileSync(another));
-  expect(()=>again.author.exportCourse(c.id,c.revisionId,dest)).toThrow('exists');
-  const fresh=setup();expect((await fresh.learning.importCourse(dest)).status).toBe('imported');expect((await fresh.learning.importCourse(another)).status).toBe('duplicate');
-  expect(fresh.author.getCourseCapabilities(c.id).origin).toBe('imported');expect(()=>fresh.author.openRevisionDraft(c.id,c.revisionId)).toThrow('personal');
-  const fork=fresh.author.openRevisionDraft(c.id,c.revisionId,true);expect(fork.courseId).not.toBe(c.id);expect(fork.outline.summary).toContain(c.id);
-  expect(()=>fresh.author.saveDraftOutline(token(fork),{...fork.outline,license:'MIT'})).toThrow('attribution/license');
-});
+  // This integration case creates two real profiles, closes/reopens SQLite,
+  // performs durable archive publication and two exports, then imports/forks.
+  // Its harness deadline is not a PD-15 interaction budget.
+  const timings:Record<string,number>={};let phaseStarted=performance.now();
+  const phase=(name:string)=>{const end=performance.now();timings[name]=end-phaseStarted;phaseStarted=end;};
+  try{
+    const f=setup();let d=f.author.createDraft({title:'Start here',language:'en',author:'Praxis test',license:'CC0-1.0'});
+    expect(f.author.validateDraft(token(d)).valid).toBe(false);await expect(f.author.commitDraft(token(d))).rejects.toThrow();
+    phase('initialize-and-invalid-draft');
+    const old=token(d);d=f.author.saveDraftOutline(old,{...d.outline,summary:'From scratch',modules:[{id:'search',title:'Search',lessons:docs.map(l=>({id:l.id,title:l.title}))}]});
+    expect(f.author.getDraftLesson(d.id,'linear').blocks).toEqual([]);
+    expect(()=>f.author.saveDraftOutline(old,d.outline)).toThrow('Draft changed');
+    expect(f.learning.listCourses().items).toEqual([]);
+    for(const l of docs)d=f.author.saveDraftLesson(token(d),l);
+    phase('save-outline-and-lessons');
+    f.db.close();const again=f.open();expect(again.author.getDraft(d.id)).toEqual(d);
+    expect(again.author.validateDraft(token(d)).valid).toBe(true);
+    phase('reopen-and-validate');
+    const committed=await again.author.commitDraft(token(d)),c=committed.course;
+    expect(c.lessonCount).toBe(2);expect(again.author.listDrafts().items).toEqual([]);
+    expect(again.author.getCourseCapabilities(c.id)).toMatchObject({origin:'personal',editable:true});
+    const ref={courseId:c.id,revisionId:c.revisionId,lessonId:'linear'};
+    expect(JSON.stringify(again.learning.getLesson(ref))).not.toContain('correctChoiceId');
+    phase('commit-and-read');
+    const dest=join(f.root,'course.praxis-course'),another=join(f.root,'second.praxis-course');
+    expect(again.author.exportCourse(c.id,c.revisionId,dest).status).toBe('exported');
+    again.author.exportCourse(c.id,c.revisionId,another);expect(readFileSync(dest)).toEqual(readFileSync(another));
+    expect(()=>again.author.exportCourse(c.id,c.revisionId,dest)).toThrow('exists');
+    phase('exports-and-collision');
+    const fresh=setup();expect((await fresh.learning.importCourse(dest)).status).toBe('imported');expect((await fresh.learning.importCourse(another)).status).toBe('duplicate');
+    expect(fresh.author.getCourseCapabilities(c.id).origin).toBe('imported');expect(()=>fresh.author.openRevisionDraft(c.id,c.revisionId)).toThrow('personal');
+    phase('fresh-profile-and-import');
+    const fork=fresh.author.openRevisionDraft(c.id,c.revisionId,true);expect(fork.courseId).not.toBe(c.id);expect(fork.outline.summary).toContain(c.id);
+    expect(()=>fresh.author.saveDraftOutline(token(fork),{...fork.outline,license:'MIT'})).toThrow('attribution/license');
+    phase('fork-and-attribution');
+  }finally{console.log('PRAXIS_AUTHORING_INTEGRATION_PHASES '+JSON.stringify({platform:process.platform,phasesMs:timings,elapsedMs:Object.values(timings).reduce((a,b)=>a+b,0),unfinishedPhaseMs:performance.now()-phaseStarted}));}
+},15000);
 it('preserves identical lesson success through reorder, keeps old history, rejects stale base and conservatively reviews changed assessment',async()=>{
   const f=setup(),d=make(f.author),first=(await f.author.commitDraft(token(d))).course;
   const r={courseId:first.id,revisionId:first.revisionId,lessonId:'linear'};
