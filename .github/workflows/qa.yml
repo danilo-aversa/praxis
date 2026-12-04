@@ -1,4 +1,4 @@
-name: B visual evidence (validation only)
+name: B reviewed visual gate (validation only)
 on:
   push:
     branches: ['qa/validation-iteration-b-final-visual']
@@ -6,33 +6,28 @@ permissions:
   contents: read
   actions: read
 jobs:
-  extract:
+  compare:
+    runs-on: ubuntu-26.04
     strategy:
       fail-fast: false
       matrix:
         profile: [windows-2025, ubuntu-26.04]
-    runs-on: ubuntu-26.04
-    timeout-minutes: 20
     steps:
-      - name: Extract actual screenshots from completed QA runs
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: 76aa26863bf42ce083d36e0c6d1c339c7cc03378fb6277b746f532449ee8dc4c
+      - name: Download exact prior real capture sets
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          for run in 47221882011 47223151405; do
-            gh run watch "$run" -R "$GITHUB_REPOSITORY" --interval 5
-            gh run download "$run" -R "$GITHUB_REPOSITORY" --name "qa-desktop-${{ matrix.profile }}" --dir "$run"
-          done
-          python - <<'PY'
-          import hashlib,base64,pathlib
-          names=['studio/dialog-dark-640.png','studio/text-scale-200-dark-640.png']
-          for n in names:
-              p=pathlib.Path('47223151405',n)
-              if not p.exists(): raise FileNotFoundError(p)
-              data=p.read_bytes()
-              old=pathlib.Path('47221882011',n)
-              print('VISUAL_HEADER',n,hashlib.sha256(data).hexdigest(),len(data),'repeat_identical='+str(old.exists() and old.read_bytes()==data))
-              b64=base64.b64encode(data).decode()
-              for i in range(0,len(b64),4096): print('VISUAL_CHUNK '+b64[i:i+4096])
-              print('VISUAL_END')
-          PY
+          gh run download 47223151405 -R "$GITHUB_REPOSITORY" --name "qa-desktop-${{ matrix.profile }}" --dir qa-output
+          gh run download 47221882011 -R "$GITHUB_REPOSITORY" --name "qa-desktop-${{ matrix.profile }}" --dir repeat
+          gh run download 47222684917 -R "$GITHUB_REPOSITORY" --name "qa-desktop-${{ matrix.profile }}" --dir repeat-search
+      - name: Execute permanent comparator against actual final and repeat captures
+        run: |
+          set -euo pipefail
+          node tests/qa/visual-baseline.mjs "${{ matrix.profile }}"
+          node -e 'const r=require("./qa-output/visual/comparison.json"); if(r.results.length!==12 || !r.pass) process.exit(1)'
+          cp repeat-search/content/search-light-1024.png repeat/content/search-light-1024.png
+          node --input-type=module -e 'import {compareVisual} from "./tests/qa/visual-baseline.mjs"; const r=await compareVisual(process.argv[1],{actualRoot:"repeat"}); console.log("PRAXIS_REPEAT_VISUAL "+JSON.stringify(r)); if(r.results.length!==12||!r.pass)process.exit(1)' "${{ matrix.profile }}"
