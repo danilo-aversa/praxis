@@ -10,7 +10,7 @@
 
 /* Motion is feedback, not a prerequisite for interaction. No layout-affecting transition. */
 .px-activity::before{content:"";position:absolute;z-index:1;inset-block-start:0;inset-inline-start:0;width:3px;height:var(--activity-size);background:var(--accent);pointer-events:none;transform:translateY(0);transition:transform var(--motion-layout) var(--ease-out)}
-.px-activity[data-area=library]::before{transform:translateY(var(--activity-size))}.px-activity[data-area=settings]::before{transform:translateY(calc(2 * var(--activity-size)))}
+.px-activity[data-area=library]::before{transform:translateY(var(--activity-size))}.px-activity[data-area=knowledge]::before{transform:translateY(calc(2 * var(--activity-size)))}.px-activity[data-area=search]::before{transform:translateY(calc(3 * var(--activity-size)))}.px-activity[data-area=settings]::before{transform:translateY(calc(4 * var(--activity-size)))}
 .px-activity .px-button:active:not(:disabled):not([aria-disabled=true]){transform:none}
 .px-busy-slot{width:16px;height:16px;flex:0 0 16px;display:grid;place-items:center}
 .px-disclosure[open]>.px-disclosure-body{animation:px-disclose var(--motion-control) var(--ease-out) both}
@@ -66,3 +66,5 @@ html{scrollbar-gutter:stable}
 .px-code-example pre:focus-visible{outline:var(--focus-width) solid var(--accent);outline-offset:var(--focus-offset)}
 .px-completion{color:var(--muted);font-size:var(--text-small);font-weight:600;overflow-wrap:anywhere}
 .px-completion--done{color:var(--success)}
+
+.px-field textarea{font:inherit;color:var(--text);background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-control);padding:var(--space-2);inline-size:100%;min-inline-size:0;min-block-size:calc(3 * var(--control-height));resize:vertical;line-height:1.55}.px-field textarea[aria-invalid=true]{border-color:var(--danger)}.px-field textarea:focus-visible{outline:var(--focus-width) solid var(--accent);outline-offset:var(--focus-offset)}.px-field textarea[readonly]{background:var(--canvas);color:var(--muted)}

@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { categories } from '../shared/desktop.ts';
 import type { Category, StorageConfig } from '../shared/desktop.ts';
 import { Actions, Button, Disclosure, PathDisplay, PathList, Select } from './ui/index.tsx';
-export type Operation = 'load'|'choose'|'override'|'configure'|'inspect'|'preview'|'clean'|'retention'|'backup'|'relocate'|'cancel'|'learning-read'|'learning-write'|'learning-import'|'learning-anchor'|'learning-open';
+export type Operation = 'load'|'choose'|'override'|'configure'|'inspect'|'preview'|'clean'|'retention'|'backup'|'relocate'|'cancel'|'learning-read'|'learning-write'|'learning-import'|'learning-anchor'|'learning-open'|'content-read'|'content-write'|'content-export'|'content-rebuild';
 export type Failure = { operation: Operation; message: string };
 export type Run = <T>(operation: Operation, action: () => Promise<T>) => Promise<T|undefined>;
 export type Shared = { operation: Operation|null; run: Run };
