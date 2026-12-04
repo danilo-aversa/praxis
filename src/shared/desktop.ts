@@ -1,3 +1,4 @@
+import type { ExplorerAPI } from './explorer.ts';
 import type { ProgressionAPI } from './progression.ts';
 import type { ContentAPI } from './content.ts';
 import type { LearningAPI } from './learning.ts';
@@ -29,11 +30,11 @@ export interface AppearancePreferences {
   resourceSaver: boolean;
 }
 export interface StorageOperation {
-  kind: 'initialize'|'inspect'|'preview'|'clean'|'retention'|'backup'|'relocate'|'import-course'|'learning-read'|'learning-write'|'content-read'|'content-write'|'export-course'|'index-rebuild'|'progression-read'|'progression-write';
+  kind: 'initialize'|'inspect'|'preview'|'clean'|'retention'|'backup'|'relocate'|'import-course'|'learning-read'|'learning-write'|'content-read'|'content-write'|'export-course'|'index-rebuild'|'progression-read'|'progression-write'|'explorer-read'|'explorer-write';
   startedAt: string;
   cancellable: boolean;
 }
-export interface DesktopAPI extends LearningAPI, ContentAPI, ProgressionAPI {
+export interface DesktopAPI extends LearningAPI, ContentAPI, ProgressionAPI, ExplorerAPI {
   getAppearance(): Promise<AppearancePreferences>;
   setAppearance(patch: Partial<AppearancePreferences>): Promise<AppearancePreferences>;
   getStorageOperation(): Promise<StorageOperation|null>;

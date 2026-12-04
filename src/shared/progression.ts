@@ -1,3 +1,4 @@
+import type { ScenarioObservation } from './explorer.ts';
 import type { LessonRef,Page,Question } from './learning.ts';
 export type RewardKind='core'|'advanced'|'final'|'full'|'review';
 export interface Level {xp:number;level:number;threshold:number;nextThreshold:number;remaining:number;fraction:number}
@@ -10,7 +11,7 @@ export interface Achievement {id:string;label:string;description:string;tier:'br
 export interface RewardPolicy {version:1;provisional:true;rewards:Record<RewardKind,number>;reviewIntervalsDays:number[];maxReviewSlots:number;registryRevision:1}
 export interface Profile {level:Level;policy:RewardPolicy;skills:SkillProgress[];classes:ClassProgress[];achievements:Achievement[];dueCount:number;grantCount:number;historicalAttempts:number;historicalPending:number;deferredRewards:number;unallocated:number}
 export interface ProgressReceipt {grants:XPGrant[];achievements:Achievement[];level:Level}
-export interface LearningEvidence extends LessonRef {id:string;attemptId:string;objectiveId:string;questionId:string;kind:'theory'|'retention';assistance:'unverified';observedAt:string;correct:boolean;freshVariant?:boolean}
+export interface LearningEvidence extends LessonRef {id:string;attemptId:string;objectiveId:string;questionId:string;kind:'theory'|'retention';assistance:'unverified';observedAt:string;correct:boolean;freshVariant?:boolean;modelObservation?:ScenarioObservation}
 export interface ReviewItem extends LessonRef {id:string;objectiveId:string;label:string;dueAt:string;stage:number;cycle:number;available:boolean;reason:'weak'|'retention';lastResult:'correct'|'incorrect'|null}
 export interface ReviewSession {id:string;item:ReviewItem;question:Question;freshVariant:boolean;assistance:'unverified';startedAt:string}
 export interface ReviewResult {sessionId:string;correct:boolean;feedback:string;item:ReviewItem;evidence:LearningEvidence|null;progression:ProgressReceipt;replayed:boolean}
