@@ -101,10 +101,12 @@ export function openDatabase(directory:string):DatabaseSync {
           CREATE TABLE progression_totals(id TEXT PRIMARY KEY,xp INTEGER NOT NULL CHECK(xp>=0));
           CREATE TABLE progression_unlocks(id TEXT PRIMARY KEY,created TEXT NOT NULL,source_id TEXT NOT NULL);
           CREATE TABLE progression_reserved(slot TEXT PRIMARY KEY);
-          CREATE TABLE progression_history(course_id TEXT NOT NULL,revision_id TEXT NOT NULL,lesson_id TEXT NOT NULL,PRIMARY KEY(course_id,revision_id,lesson_id));
+          CREATE TABLE progression_claims(kind TEXT NOT NULL,objective_key TEXT NOT NULL,PRIMARY KEY(kind,objective_key));
+          CREATE TABLE progression_deferred(slot TEXT PRIMARY KEY,payload TEXT NOT NULL,review_key TEXT);
+          CREATE TABLE progression_history(course_id TEXT NOT NULL,revision_id TEXT NOT NULL,lesson_id TEXT NOT NULL,error INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(course_id,revision_id,lesson_id));
           CREATE TABLE progression_history_info(singleton INTEGER PRIMARY KEY CHECK(singleton=1),attempts INTEGER NOT NULL,cutoff INTEGER NOT NULL);
           INSERT INTO progression_history_info SELECT 1,count(*),coalesce(max(rowid),0) FROM learning_attempts;
-          INSERT INTO progression_history SELECT DISTINCT course_id,revision_id,lesson_id FROM learning_attempts WHERE passed=1;
+          INSERT INTO progression_history(course_id,revision_id,lesson_id) SELECT DISTINCT course_id,revision_id,lesson_id FROM learning_attempts WHERE passed=1;
           CREATE TABLE progression_observations(id TEXT PRIMARY KEY,objective_key TEXT NOT NULL,kind TEXT NOT NULL,payload TEXT NOT NULL);
           CREATE INDEX progression_observations_objective ON progression_observations(objective_key,kind);
           CREATE TABLE progression_reviews(id TEXT PRIMARY KEY,course_id TEXT NOT NULL,revision_id TEXT NOT NULL,lesson_id TEXT NOT NULL,objective_id TEXT NOT NULL,label TEXT NOT NULL,due INTEGER NOT NULL,stage INTEGER NOT NULL,cycle INTEGER NOT NULL,reason TEXT NOT NULL,last_result TEXT);
@@ -113,6 +115,7 @@ export function openDatabase(directory:string):DatabaseSync {
           CREATE TABLE progression_sessions(id TEXT PRIMARY KEY,review_id TEXT NOT NULL,cycle INTEGER NOT NULL,started INTEGER NOT NULL,payload TEXT NOT NULL,result TEXT,choice_id TEXT);
           CREATE UNIQUE INDEX progression_sessions_cycle ON progression_sessions(review_id,cycle);
           CREATE TABLE progression_review_rewards(review_id TEXT NOT NULL,slot TEXT PRIMARY KEY REFERENCES progression_grants(slot));
+          CREATE INDEX progression_review_rewards_objective ON progression_review_rewards(review_id);
           CREATE TABLE progression_paths(id TEXT PRIMARY KEY,version INTEGER NOT NULL,payload TEXT NOT NULL);
           CREATE TABLE progression_path_skips(path_id TEXT NOT NULL REFERENCES progression_paths(id) ON DELETE CASCADE,step_id TEXT NOT NULL,PRIMARY KEY(path_id,step_id));
           CREATE INDEX learning_evidence_attempt ON learning_evidence(attempt_id);

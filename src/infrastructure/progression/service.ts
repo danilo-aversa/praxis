@@ -28,15 +28,16 @@ export class ProgressionService{
   private pending(){return Number(this.db.prepare('SELECT count(*) AS n FROM progression_history').get()?.n??0);}
   // Historical successful attempts reserve slots but never mint retrospective XP.
   // Read only a bounded batch of lesson identities, using verified lesson data.
-  reconcileHistory(limit=32){
+  reconcileHistory(limit=32,retry=false){
+    if(retry)this.db.exec('UPDATE progression_history SET error=0');
     let processed=0;const cutoff=Number(this.db.prepare('SELECT cutoff FROM progression_history_info WHERE singleton=1').get()?.cutoff??0);
-    for(const row of this.db.prepare('SELECT * FROM progression_history ORDER BY course_id,revision_id,lesson_id LIMIT ?').all(limit)){
+    for(const row of this.db.prepare('SELECT * FROM progression_history WHERE error=0 ORDER BY course_id,revision_id,lesson_id LIMIT ?').all(limit)){
       const r=asRef(row as unknown as ReviewRow);let l:AuthoredLesson;
-      try{l=this.learning.authored(this.learning.revision(r.courseId,r.revisionId),r.lessonId);}catch{continue;}
+      try{l=this.learning.authored(this.learning.revision(r.courseId,r.revisionId),r.lessonId);}catch{this.db.prepare('UPDATE progression_history SET error=1 WHERE course_id=? AND revision_id=? AND lesson_id=?').run(r.courseId,r.revisionId,r.lessonId);continue;}
       tx(this.db,()=>{
         const passed=this.db.prepare('SELECT activity_id,min(rowid) AS first FROM learning_attempts WHERE course_id=? AND revision_id=? AND lesson_id=? AND passed=1 AND rowid<=? GROUP BY activity_id').all(r.courseId,r.revisionId,r.lessonId,cutoff);
         const ids=new Set(passed.map(a=>String(a.activity_id)));
-        const reserve=(kind:RewardKind,keys:string[])=>this.db.prepare('INSERT OR IGNORE INTO progression_reserved VALUES(?)').run(rewardSlot(kind,keys));
+        const reserve=(kind:RewardKind,keys:string[])=>{this.db.prepare('INSERT OR IGNORE INTO progression_reserved VALUES(?)').run(rewardSlot(kind,keys));for(const key of keys)this.db.prepare('INSERT OR IGNORE INTO progression_claims VALUES(?,?)').run(kind,key);};
         for(const a of l.tasks)if(ids.has(a.id))reserve(a.kind,objectiveKeys(l,a));
         if(ids.has(l.finalAssessment.id))reserve('final',objectiveKeys(l,l.finalAssessment));
         if(l.tasks.some(t=>t.kind==='advanced')&&ids.has(l.finalAssessment.id)&&l.tasks.every(t=>ids.has(t.id)))reserve('full',objectiveKeys(l));
@@ -50,15 +51,31 @@ export class ProgressionService{
         for(const a of activities(l))if(ids.has(a.id))for(const q of a.questions){const o=l.objectives.find(x=>x.id===q.objectiveId);if(o)this.db.prepare('INSERT OR IGNORE INTO progression_review_seen VALUES(?,?)').run(objectiveKey(o.text),variant(q));}
         this.db.prepare('DELETE FROM progression_history WHERE course_id=? AND revision_id=? AND lesson_id=?').run(r.courseId,r.revisionId,r.lessonId);
       });processed++;
-    }return processed;
+    }
+    if(!this.pending())this.flushDeferred(32);
+    return processed;
   }
-  private grant(kind:RewardKind,keys:string[],r:LessonRef,attemptId:string,at:string,cycle=0):XPGrant|null{
-    if(!keys.length||this.pending())return null;
+  private flushDeferred(limit:number){
+    tx(this.db,()=>{for(const row of this.db.prepare('SELECT slot,payload FROM progression_deferred ORDER BY rowid LIMIT ?').all(limit)){
+      const g=JSON.parse(String(row.payload)) as {kind:RewardKind;keys:string[];r:LessonRef;attemptId:string;at:string;cycle:number};
+      this.db.prepare('DELETE FROM progression_deferred WHERE slot=?').run(row.slot);
+      this.grant(g.kind,g.keys,g.r,g.attemptId,g.at,g.cycle,true);
+    }});
+  }
+  private grant(kind:RewardKind,keys:string[],r:LessonRef,attemptId:string,at:string,cycle=0,fromDeferred=false):XPGrant|null{
+    if(!keys.length)return null;
     const slot=rewardSlot(kind,keys,cycle);
     if(this.db.prepare('SELECT 1 FROM progression_reserved WHERE slot=? UNION ALL SELECT 1 FROM progression_grants WHERE slot=?').get(slot,slot))return null;
+    if(kind!=='review'&&keys.some(key=>this.db.prepare('SELECT 1 FROM progression_claims WHERE kind=? AND objective_key=?').get(kind,key)))return null;
+    if(kind==='review'&&Number(this.db.prepare('SELECT count(*) AS n FROM progression_review_rewards WHERE review_id=?').get(keys[0]!)?.n)>=policy.maxReviewSlots)return null;
+    if(this.pending()||(!fromDeferred&&this.db.prepare('SELECT 1 FROM progression_deferred LIMIT 1').get())){
+      this.db.prepare('INSERT OR IGNORE INTO progression_deferred VALUES(?,?,?)').run(slot,JSON.stringify({kind,keys,r,attemptId,at,cycle}),kind==='review'?keys[0]!:null);return null;
+    }
     const xp=policy.rewards[kind],{allocations,unallocated}=allocate(xp,weightsFor(keys));
     const g:XPGrant={id:randomUUID(),slot,kind,xp,allocations,unallocated,policyVersion:1,source:r,attemptId,createdAt:at};
     this.db.prepare('INSERT INTO progression_grants VALUES(?,?,?,?,?,?,?)').run(slot,g.id,attemptId,kind,xp,at,JSON.stringify(g));
+    if(kind==='review')this.db.prepare('INSERT INTO progression_review_rewards VALUES(?,?)').run(keys[0]!,slot);
+    else for(const key of keys)this.db.prepare('INSERT INTO progression_claims VALUES(?,?)').run(kind,key);
     this.increment('profile',xp);this.increment('unallocated',unallocated);
     for(const a of allocations){this.db.prepare('INSERT INTO progression_allocations VALUES(?,?,?)').run(slot,a.skillId,a.xp);this.increment(a.skillId,a.xp);}
     return g;
@@ -110,13 +127,13 @@ export class ProgressionService{
         const theoryCount=Number(counts.theory),retentionCount=Number(counts.retention);
         return {id:o.id,label:o.label,status:theoryCount||retentionCount?'developing' as const:'unverified' as const,theoryCount,retentionCount,applicationCount:0,assistance:'unverified' as const,reviewRecommended:!!this.db.prepare('SELECT 1 FROM progression_reviews WHERE id=? AND due<=?').get(key,this.clock())};
       });
-      return {id:s.id,label:s.label,description:s.description,kind:s.kind,scope:'personal-demo',revision:1,level:level(this.total(s.id)),objectives,covered:0,total:objectives.length};
+      return {id:s.id,label:s.label,description:s.description,kind:s.kind,scope:'personal-demo',revision:1,level:level(this.total(s.id)),objectives,covered:objectives.filter(o=>o.status!=='unverified').length,total:objectives.length};
     });
     const classRows:ClassProgress[]=classes.map(c=>{
       const members=c.members.map(m=>{const s=skillRows.find(x=>x.id===m.skillId)!;return {...m,label:s.label,level:s.level,covered:s.covered,total:s.total};});
       return {id:c.id,label:c.label,description:c.description,scope:'personal-demo',revision:1,level:level(classXp(members.map(m=>({xp:m.level.xp,weight:m.weight})))),members,covered:members.filter(m=>m.core&&m.total>0&&m.covered===m.total).length,total:members.filter(m=>m.core).length};
     });
-    return {level:level(this.total('profile')),policy,skills:skillRows,classes:classRows,achievements:this.achievements(),dueCount:Number(this.db.prepare('SELECT count(*) AS n FROM progression_reviews WHERE due<=?').get(this.clock())?.n),grantCount:Number(this.db.prepare('SELECT count(*) AS n FROM progression_grants').get()?.n),historicalAttempts:Number(this.db.prepare('SELECT attempts FROM progression_history_info WHERE singleton=1').get()?.attempts),historicalPending:this.pending(),unallocated:this.total('unallocated')};
+    return {level:level(this.total('profile')),policy,skills:skillRows,classes:classRows,achievements:this.achievements(),dueCount:Number(this.db.prepare('SELECT count(*) AS n FROM progression_reviews WHERE due<=?').get(this.clock())?.n),grantCount:Number(this.db.prepare('SELECT count(*) AS n FROM progression_grants').get()?.n),historicalAttempts:Number(this.db.prepare('SELECT attempts FROM progression_history_info WHERE singleton=1').get()?.attempts),historicalPending:this.pending(),deferredRewards:Number(this.db.prepare('SELECT count(*) AS n FROM progression_deferred').get()?.n),unallocated:this.total('unallocated')};
   }
   listGrants(offset?:unknown,limit?:unknown){const [o,n]=pagination(offset,limit);return page(this.db.prepare('SELECT payload FROM progression_grants ORDER BY rowid DESC LIMIT ? OFFSET ?').all(n+1,o).map(r=>JSON.parse(String(r.payload)) as XPGrant),o,n);}
   listLearningEvidence(offset?:unknown,limit?:unknown){
@@ -130,7 +147,7 @@ export class ProgressionService{
     }),o,n);
   }
   rebuildProgression(){
-    this.reconcileHistory(32);
+    this.reconcileHistory(32,true);
     tx(this.db,()=>{
       this.db.exec('DELETE FROM progression_totals; INSERT INTO progression_totals SELECT skill_id,sum(xp) FROM progression_allocations GROUP BY skill_id; INSERT INTO progression_totals SELECT \'profile\',coalesce(sum(xp),0) FROM progression_grants; INSERT INTO progression_totals SELECT \'unallocated\',coalesce(sum(xp),0)-(SELECT coalesce(sum(xp),0) FROM progression_allocations) FROM progression_grants;');
       for(const row of this.db.prepare('SELECT xp FROM progression_totals').all())level(Number(row.xp));
@@ -153,6 +170,7 @@ export class ProgressionService{
     this.db.prepare('INSERT INTO progression_sessions VALUES(?,?,?,?,?,NULL,NULL)').run(session.id,row.id,row.cycle,now,JSON.stringify({session,key:q} satisfies Frozen));return session;
   }
   submitReview(sessionId:unknown,choiceId:unknown):ReviewResult{
+    this.reconcileHistory();
     insist(typeof sessionId==='string'&&sessionId.length===36,'Invalid session identity');
     return tx(this.db,()=>{
       const record=this.db.prepare('SELECT * FROM progression_sessions WHERE id=?').get(sessionId);insist(record,'Review session not found');
@@ -160,7 +178,7 @@ export class ProgressionService{
       const {session,key:q}=JSON.parse(String(record.payload)) as Frozen,row=this.reviewRow(record.review_id),now=this.clock();
       insist(row.cycle===record.cycle&&row.due<=now&&now>=Number(record.started),'Review session is no longer due');
       insist(typeof choiceId==='string'&&q.choices.some(c=>c.id===choiceId),'Unknown choice');
-      const correct=q.correctChoiceId===choiceId,r=asRef(row),at=iso(now),stage=correct?Math.min(row.stage+1,policy.reviewIntervalsDays.length-1):0;
+      const correct=q.correctChoiceId===choiceId,r:LessonRef={courseId:session.item.courseId,revisionId:session.item.revisionId,lessonId:session.item.lessonId},at=iso(now),stage=correct?Math.min(row.stage+1,policy.reviewIntervalsDays.length-1):0;
       const evidenceId=randomUUID();
       // Never include review scheduling metadata or authored answer keys in the evidence record.
       const e:LearningEvidence={...r,id:evidenceId,attemptId:session.id,objectiveId:q.objectiveId,questionId:q.id,kind:'retention',assistance:'unverified',observedAt:at,correct,freshVariant:session.freshVariant};
@@ -168,9 +186,10 @@ export class ProgressionService{
       if(correct){
         // Review reward limit is by objective, irrespective of resets/failures.
         const used=Number(this.db.prepare("SELECT count(*) AS n FROM progression_review_rewards WHERE review_id=?").get(row.id)?.n??0);
-        if(used<policy.maxReviewSlots){const g=this.grant('review',[row.id],r,session.id,at,row.cycle);if(g)this.db.prepare('INSERT INTO progression_review_rewards VALUES(?,?)').run(row.id,g.slot);}
+        const deferred=Number(this.db.prepare('SELECT count(*) AS n FROM progression_deferred WHERE review_key=?').get(row.id)?.n??0);
+        if(used+deferred<policy.maxReviewSlots)this.grant('review',[row.id],r,session.id,at,row.cycle);
         this.unlock('first-retrieval',session.id,at);
-        if(Number(this.db.prepare('SELECT count(*) AS n FROM progression_review_rewards').get()?.n)>=10)this.unlock('ten-retrievals',session.id,at);
+        if(Number(this.db.prepare("SELECT count(*) AS n FROM progression_observations WHERE kind='retention' AND json_extract(payload,'$.correct')=1").get()?.n)>=10)this.unlock('ten-retrievals',session.id,at);
       }
       this.db.prepare('UPDATE progression_reviews SET due=?,stage=?,cycle=cycle+1,reason=?,last_result=? WHERE id=?').run(now+policy.reviewIntervalsDays[stage]!*dayMs,stage,correct?'retention':'weak',correct?'correct':'incorrect',row.id);
       const result:ReviewResult={sessionId:session.id,correct,feedback:q.feedback,item:this.item(this.reviewRow(row.id)),evidence:e,progression:this.receipt(session.id),replayed:false};
@@ -179,6 +198,6 @@ export class ProgressionService{
   }
   rescheduleReview(id:unknown,days:unknown){
     insist(typeof days==='number'&&Number.isInteger(days)&&days>=1&&days<=30,'Reschedule must be 1–30 days');
-    return tx(this.db,()=>{const r=this.reviewRow(id);this.db.prepare('DELETE FROM progression_sessions WHERE review_id=? AND cycle=? AND result IS NULL').run(r.id,r.cycle);this.db.prepare('UPDATE progression_reviews SET due=? WHERE id=?').run(this.clock()+days*dayMs,r.id);return this.item(this.reviewRow(r.id));});
+    return tx(this.db,()=>{const r=this.reviewRow(id);this.db.prepare('DELETE FROM progression_sessions WHERE review_id=? AND cycle=? AND result IS NULL').run(r.id,r.cycle);this.db.prepare('UPDATE progression_reviews SET due=? WHERE id=?').run(Math.max(r.due,this.clock()+days*dayMs),r.id);return this.item(this.reviewRow(r.id));});
   }
 }
