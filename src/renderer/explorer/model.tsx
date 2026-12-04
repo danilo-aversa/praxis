@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import type { ExplorerCommand, ExplorerRef, ExplorerScenarioSubmission, ExplorerSession, ModelAction, ModelConfig, ModelDefinition, ModelFrame, ModelMetric, SearchLane } from '../../shared/explorer.ts';
 import type { SubmissionResult, Task } from '../../shared/learning.ts';
 import { Actions, Button, Disclosure, LoadingState, Notice, Select, TextField } from '../ui/index.tsx';
@@ -31,7 +32,7 @@ function ModelStateView({config,frame}:{config:ModelConfig;frame:ModelFrame}){
   }
   return <Notice kind="error">Model state is incompatible with its configuration.</Notice>;
 }
-type WorkspaceProps={definition:ModelDefinition;config:ModelConfig;frame:ModelFrame;cursor:number;historyLength:number;maxHistory:number;busy:boolean;error?:string;preview?:boolean;onCommand:(command:ExplorerCommand)=>Promise<boolean>;scenario?:React.ReactNode};
+type WorkspaceProps={definition:ModelDefinition;config:ModelConfig;frame:ModelFrame;cursor:number;historyLength:number;maxHistory:number;busy:boolean;error?:string;preview?:boolean;onCommand:(command:ExplorerCommand)=>Promise<boolean>;scenario?:(locked:boolean)=>ReactNode};
 export function ModelWorkspace({definition,config,frame,cursor,historyLength,maxHistory,busy,error,preview=false,onCommand,scenario}:WorkspaceProps){
   const [insert,setInsert]=useState('0'),[inputError,setInputError]=useState('');
   const append=cursor<maxHistory;
@@ -49,7 +50,7 @@ export function ModelWorkspace({definition,config,frame,cursor,historyLength,max
       {!append&&<Notice>History limit reached. Rewind or reset before adding actions.</Notice>}
     </div>
     <div className="px-model-section"><h4>Current observation</h4><p role="status" aria-live={playback.playing?'off':'polite'}>{frame.explanation}</p><ModelStateView config={config} frame={frame}/><Disclosure label="Model metrics (not runtime timings)"><Observations items={frame.observations.map(o=>({label:metricLabels[o.metric],value:o.value+' '+o.unit}))}/></Disclosure></div>
-    {scenario&&<div className="px-model-section">{scenario}</div>}
+    {scenario&&<div className="px-model-section">{scenario(locked)}</div>}
   </div>;
 }
 function ScenarioPanel({task,session,busy,onSubmit}:{task:Task;session:ExplorerSession;busy:boolean;onSubmit:(input:ExplorerScenarioSubmission)=>Promise<SubmissionResult|undefined>}){
@@ -75,7 +76,7 @@ function ScenarioPanel({task,session,busy,onSubmit}:{task:Task;session:ExplorerS
 }
 export function DurableModel({modelRef,task,onScenario,disabled=false}:{modelRef:ExplorerRef;task?:Task;onScenario?:(input:ExplorerScenarioSubmission)=>Promise<SubmissionResult|undefined>;disabled?:boolean}){
   const [session,setSession]=useState<ExplorerSession>(),[busy,setBusy]=useState(false),[error,setError]=useState('');
-  const current=useRef<ExplorerSession>(),mounted=useRef(true),gate=useRef(false);
+  const current=useRef<ExplorerSession|undefined>(undefined),mounted=useRef(true),gate=useRef(false);
   const load=async()=>{if(gate.current)return;gate.current=true;setBusy(true);setError('');try{const next=await window.praxis.openExplorer(modelRef);if(mounted.current){current.current=next;setSession(next);}}catch(e){if(mounted.current)setError(String(e));}finally{gate.current=false;if(mounted.current)setBusy(false);}};
   useEffect(()=>{mounted.current=true;void load();return()=>{mounted.current=false;};},[]);
   const command=async(action:ExplorerCommand)=>{if(gate.current||disabled||!current.current?.available||current.current.status!=='ready')return false;gate.current=true;setBusy(true);setError('');const prev=current.current;
@@ -86,7 +87,7 @@ export function DurableModel({modelRef,task,onScenario,disabled=false}:{modelRef
   const submit=async(input:ExplorerScenarioSubmission)=>{if(gate.current||disabled||!onScenario)return undefined;gate.current=true;setBusy(true);setError('');try{return await onScenario(input);}catch(e){if(mounted.current)setError(String(e));return undefined;}finally{gate.current=false;if(mounted.current)setBusy(false);}};
   if(!session)return error?<div className="px-model"><Notice kind="error">Explorer unavailable: {error}</Notice><Actions><Button disabled={busy} onClick={()=>void load()}>Retry model</Button></Actions></div>:<LoadingState>Opening model…</LoadingState>;
   if(!session.available||session.status!=='ready')return <div className="px-model"><Notice kind="error">Model {session.status}. The previous session and evidence are retained; no transition or assessment is available.</Notice><Actions><Button disabled={busy} onClick={()=>void load()}>Retry model</Button></Actions></div>;
-  return <ModelWorkspace definition={session.definition} config={session.config} frame={session.frame} cursor={session.cursor} historyLength={session.historyLength} maxHistory={session.maxHistory} busy={busy||disabled} error={error} onCommand={command} scenario={task&&onScenario?<ScenarioPanel key={task.id} task={task} session={session} busy={busy||disabled} onSubmit={submit}/>:undefined}/>;
+  return <ModelWorkspace definition={session.definition} config={session.config} frame={session.frame} cursor={session.cursor} historyLength={session.historyLength} maxHistory={session.maxHistory} busy={busy||disabled} error={error} onCommand={command} scenario={task&&onScenario?locked=><ScenarioPanel key={task.id} task={task} session={session} busy={locked} onSubmit={submit}/>:undefined}/>;
 }
 export function PreviewModel({definition}:{definition:ModelDefinition}){
   const [config,setConfig]=useState(definition.config),[actions,setActions]=useState<ModelAction[]>([]),[cursor,setCursor]=useState(0),[frame,setFrame]=useState<ModelFrame>(),[busy,setBusy]=useState(false),[error,setError]=useState('');
