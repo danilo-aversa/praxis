@@ -143,7 +143,7 @@ it('keeps ordered paths advisory, validates prerequisites and optional skip, exp
   expect(()=>f.pathsService.skipPathStep(p.id,'lesson-step',true)).toThrow('optional');
   expect(f.pathsService.skipPathStep(p.id,'concept-step',true).steps[0]?.skipped).toBe(true);
   const reordered=f.pathsService.saveLearningPath({...data,steps:[...data.steps].reverse()},{id:p.id,version:p.version});
-  expect(reordered.steps.map(s=>s.id)).toEqual(['lesson-step','concept-step']);expect(reordered.steps[1]?.skipped).toBe(true);
+  expect(reordered.steps.map(s=>s.id)).toEqual(['lesson-step','concept-step']);expect(f.pathsService.getLearningPath(p.id)).toEqual(reordered);expect(reordered.steps[1]?.skipped).toBe(true);
   expect(()=>f.pathsService.saveLearningPath(data,{id:p.id,version:p.version})).toThrow('version conflict');
   expect(()=>f.pathsService.saveLearningPath({...data,steps:data.steps.map(s=>({...s,prerequisites:[s.id]}))})).toThrow('cycle');
   f.kb.deleteConcept(concept.id,concept.version);expect(f.pathsService.listLearningPaths().items[0]?.steps[1]?.available).toBe(false);

@@ -13,6 +13,7 @@ const api:DesktopAPI={
   startReview:(a0)=>ipcRenderer.invoke(progressionChannel('startReview'),a0),
   submitReview:(a0,a1)=>ipcRenderer.invoke(progressionChannel('submitReview'),a0,a1),
   rescheduleReview:(a0,a1)=>ipcRenderer.invoke(progressionChannel('rescheduleReview'),a0,a1),
+  getLearningPath:(a0)=>ipcRenderer.invoke(progressionChannel('getLearningPath'),a0),
   listLearningPaths:(a0,a1)=>ipcRenderer.invoke(progressionChannel('listLearningPaths'),a0,a1),
   saveLearningPath:(a0,a1)=>ipcRenderer.invoke(progressionChannel('saveLearningPath'),a0,a1),
   deleteLearningPath:(a0,a1)=>ipcRenderer.invoke(progressionChannel('deleteLearningPath'),a0,a1),
