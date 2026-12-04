@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {writeFile} from 'node:fs/promises';
+import {writeFile,readFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {performance} from 'node:perf_hooks';
 import {setTimeout as sleep} from 'node:timers/promises';
@@ -47,7 +47,7 @@ try{
  }
  // Real import/index writes concurrent with a visible model input. Report overlap
  // only when the operation is actually observed active, never infer from Promise.all.
- report.overlap=[];for(let i=0;i<20;i++){
+ report.overlap=[];report.samples.pendingFeedback=[];for(let i=0;i<20;i++){
    await command(root,'Reset model').click();await history(0).waitFor();
    const corpus=courseFixture({courseId:'qa-d-work-'+i,long:true,mutateLesson:ls=>{const original=structuredClone(ls[0]);ls.splice(0,ls.length,...Array.from({length:20},(_,j)=>({...structuredClone(original),id:'lesson-'+j,title:'Concurrent lesson '+j})));}});
    const path=join(s.dir,'concurrent-'+i+'.praxis-course');await writeFile(path,corpus.archive);await pickArchive(s.app,path);
@@ -55,13 +55,24 @@ try{
    // The actual storage-operation marker and unfinished request must both be
    // present at input dispatch; no inference from Promise.all alone.
    let operation=await call('getStorageOperation');for(let j=0;j<5&&!operation&&!finished;j++)operation=await call('getStorageOperation');
-   const start=performance.now(),overlap=!finished&&operation?.kind==='import-course';const result=await measureReady(()=>command(root,'Step').click(),()=>history(1).waitFor());const imported=await work;assert.equal(imported.receipt.status,'imported');report.samples.readerConcurrent.push(result);report.overlap.push({cycle:i,elapsed:performance.now()-t,inputStarted:start-t,observedOverlap:overlap,operation,importOperation:imported.operation});
+   const start=performance.now(),overlap=!finished&&operation?.kind==='import-course';
+   // Install an observer before the click; measure actual DOM feedback, not locator polling.
+   await root.evaluate(el=>{const report={click:null,pending:null,confirmed:null};window.__dTrace=report;const observer=new MutationObserver(()=>{if(report.click===null)return;if(report.pending===null&&el.querySelector('[aria-label="Model operation status"]')?.textContent?.includes('Awaiting local confirmation'))report.pending=performance.now()-report.click;if(report.confirmed===null&&el.textContent.includes('History position 1/1 · limit 128 actions')){report.confirmed=performance.now()-report.click;observer.disconnect();}});observer.observe(el,{subtree:true,childList:true,characterData:true});el.querySelectorAll('button').forEach(button=>{if(button.textContent.trim()==='Step')button.addEventListener('click',()=>{report.click=performance.now();},{capture:true,once:true});});});
+   const result=await measureReady(()=>command(root,'Step').click(),()=>history(1).waitFor());const timing=await page.evaluate(()=>window.__dTrace);report.samples.pendingFeedback.push(timing.pending);const imported=await work;assert.equal(imported.receipt.status,'imported');report.samples.readerConcurrent.push(result);report.overlap.push({cycle:i,elapsed:performance.now()-t,inputStarted:start-t,observedOverlap:overlap,operation,importOperation:imported.operation,domTiming:timing});
  }
+ const traceLines=async name=>(await readFile(join(s.env.PRAXIS_BOOTSTRAP_DIR,name),'utf8')).trim().split('\n').map(JSON.parse);
+ const mainTrace=await traceLines('d-main-trace.jsonl'),workerTrace=await traceLines('d-worker-trace.jsonl');
+ // Trace entries are serialized per owner. The final twenty imports are the concurrent corpus; pair each with the subsequent Step.
+ const imports=mainTrace.filter(x=>x.kind==='import-course').slice(-20),wi=workerTrace.filter(x=>x.kind==='import-course').slice(-20);
+ const transitions=imports.map((x,i)=>{const index=mainTrace.indexOf(x),step=mainTrace.slice(index+1).find(y=>y.kind==='explorer-write'&&y.command==='step');assert.ok(step);return {importMainMs:x.finished-x.started,importWorkerMs:wi[i].finished-wi[i].started,importInstallMs:wi[i].importedMs,indexMs:wi[i].indexMs,stepQueueMs:step.queueMs,stepMainMs:step.finished-step.started,dom:report.overlap[i].domTiming};});
+ report.stageTrace=transitions;
+ const sums=Object.fromEntries(['importMainMs','importWorkerMs','importInstallMs','indexMs','stepQueueMs','stepMainMs'].map(k=>[k,summary(transitions.map(x=>x[k]))]));
+ console.log('PRAXIS_D_LATENCY_STAGES '+JSON.stringify({platform:process.platform,overlap:report.overlap.filter(x=>x.observedOverlap).length,missingPending:report.samples.pendingFeedback.filter(x=>x===null).length,pending:summary(report.samples.pendingFeedback.filter(Number.isFinite)),committedDom:summary(transitions.map(x=>x.dom.confirmed).filter(Number.isFinite)),stages:sums,rows:transitions}));
  // Playback actually starts; navigate away and assert no subsequent mutation.
  await command(root,'Reset model').click();await history(0).waitFor();await command(root,'Run').click();await history(1).waitFor();await nav(page,'Home').click();await heading(page,'Home').waitFor();await sleep(500);const stopped=await call('getExplorerSession',m.id);await sleep(1200);assert.deepEqual(await call('getExplorerSession',m.id),stopped);
  await sleep(5000);const before=await osCounters(await processMetrics(s.app));for(let i=0;i<12;i++){await sleep(5000);report.samples.idle.push(await processMetrics(s.app));}
  report.normalizedIdleCpu=normalizedIdle(before,await osCounters(report.samples.idle.at(-1)));
- report.summary=Object.fromEntries(Object.entries(report.samples).filter(([k])=>!['idle','growth'].includes(k)).map(([k,v])=>[k,summary(v)]));
+ report.summary=Object.fromEntries(Object.entries(report.samples).filter(([k])=>!['idle','growth'].includes(k)).map(([k,v])=>[k,summary(v.filter(Number.isFinite))]));
  report.summary.idlePssKiB=summary(report.samples.idle.map(x=>x.pssKiB).filter(Number.isFinite));report.summary.idlePrivateBytesKiB=summary(report.samples.idle.map(x=>x.privateBytesKiB).filter(Number.isFinite));
  assert.deepEqual(await ledger(call),baseline);assert.deepEqual(s.errors,[]);assert.deepEqual(s.requests,[]);
  console.log('PRAXIS_EXPLORER_PD15 '+JSON.stringify({dataset:report.dataset,summary:report.summary,normalizedIdleCpu:report.normalizedIdleCpu,observedOverlap:report.overlap.filter(x=>x.observedOverlap).length}));

@@ -1,3 +1,5 @@
+import { appendFileSync } from 'node:fs';
+import { performance } from 'node:perf_hooks';
 import { explorerMethods,explorerChannel } from '../shared/explorer.ts';
 import { progressionMethods,progressionChannel } from '../shared/progression.ts';
 import { app, BrowserWindow, dialog, ipcMain } from 'electron';
@@ -62,7 +64,15 @@ async function start(){
   const service=async()=>{await ready;if(!client||recoveryError||restartRequired)throw new Error('Storage services are unavailable until Praxis restarts with a valid configuration.');};
   // Validate readiness when the job actually starts, not just at admission:
   // a preceding relocation can require a restart while this request waits.
-  const foreground=<T>(kind:StorageOperation['kind'],args:unknown[]=[])=>operations.enqueue(async()=>{await service();return run<T>(kind,args);});
+  const foreground=<T>(kind:StorageOperation['kind'],args:unknown[]=[])=>{
+    const tracked=process.env.PRAXIS_D_LATENCY_TRACE==='1'&&!!process.env.PRAXIS_BOOTSTRAP_DIR&&(kind==='import-course'||kind==='explorer-write'&&args[0]==='commandExplorer');
+    const admitted=performance.now();
+    return operations.enqueue(async()=>{
+      const started=performance.now();
+      try{await service();return await run<T>(kind,args);}
+      finally{if(tracked)appendFileSync(join(bootstrap,'d-main-trace.jsonl'),JSON.stringify({kind,command:kind==='explorer-write'?(args[3] as {kind?:string})?.kind:undefined,admitted,started,finished:performance.now(),queueMs:started-admitted})+'\n');}
+    });
+  };
   ipcMain.handle(learningChannels.import,async event=>{
     check(event);await service();const result=await dialog.showOpenDialog(window,{properties:['openFile'],filters:[{name:'Praxis course',extensions:['praxis-course']}]});
     if(result.canceled||!result.filePaths[0])return {status:'cancelled',diagnostics:[]};

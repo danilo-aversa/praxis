@@ -1,3 +1,5 @@
+import { appendFileSync } from 'node:fs';
+import { performance } from 'node:perf_hooks';
 import { parentPort, workerData } from 'node:worker_threads';
 import { existsSync,lstatSync,readFileSync } from 'node:fs';
 import { join,dirname } from 'node:path';
@@ -43,6 +45,8 @@ port.on('message',async (message:{id:number;kind:string;args:unknown[];cancel:Sh
   const {id,kind,args}=message;
   if(running){port.postMessage({id,error:'Storage service busy.'});return;}
   running=true;
+  const started=performance.now(),trace=process.env.PRAXIS_D_LATENCY_TRACE==='1'&&!!process.env.PRAXIS_BOOTSTRAP_DIR&&(kind==='import-course'||kind==='explorer-write'&&args[0]==='commandExplorer');
+  let importedMs:number|undefined,indexMs:number|undefined;
   const check=()=>{if(Atomics.load(new Int32Array(message.cancel),0))throw new Error('Storage operation cancelled.');};
   try{
     let result:unknown;
@@ -69,7 +73,7 @@ port.on('message',async (message:{id:number;kind:string;args:unknown[];cancel:Sh
         case 'clean':result=janitor.sweep(Date.now(),typeof args[0]==='number'?args[0]:Infinity);break;
         case 'retention':janitor.setRetention(args[0] as DisposableCategory,args[1] as Retention);result=janitor.inspect();break;
         case 'backup':result=await backupDatabase(db,paths.backups);break;
-        case 'import-course':{const receipt=await learning!.importCourse(String(args[0]),check);result=receipt;if(receipt.status==='imported'&&receipt.course)search!.refresh('course:'+receipt.course.id);break;}
+        case 'import-course':{const t=performance.now(),receipt=await learning!.importCourse(String(args[0]),check);importedMs=performance.now()-t;result=receipt;const ix=performance.now();if(receipt.status==='imported'&&receipt.course)search!.refresh('course:'+receipt.course.id);indexMs=performance.now()-ix;break;}
         case 'learning-read':{
           switch(args[0]){
             case 'list':result=learning!.listCourses(args[1],args[2]);break;
@@ -162,5 +166,5 @@ port.on('message',async (message:{id:number;kind:string;args:unknown[];cancel:Sh
     }
     port.postMessage({id,result});
   }catch(error){if(kind==='import-course'&&String(error).includes('Storage operation cancelled.'))port.postMessage({id,result:{status:'cancelled',diagnostics:[String(error)]}});else port.postMessage({id,error:String(error)});}
-  finally{running=false;}
+  finally{if(trace)appendFileSync(join(dirname(data.file),'d-worker-trace.jsonl'),JSON.stringify({kind,command:kind==='explorer-write'?(args[3] as {kind?:string})?.kind:undefined,started,finished:performance.now(),importedMs,indexMs})+'\n');running=false;}
 });
