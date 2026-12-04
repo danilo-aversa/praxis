@@ -1,6 +1,6 @@
 # 01 — Project Direction
 
-Updated: 2026-12-04. Status: Iteration C functionally and visually accepted; Iteration D authorized.
+Updated: 2026-12-04. Status: Iteration C functionally and visually accepted; Iteration D implementation delivered; final independent qualification pending.
 Milestone: [Interactive Learning / Explorer #39](https://github.com/danilo-aversa/praxis/issues/39). Foundation #1, Product Design #10, A #2, B #25, C #32/#33/#34/#35 accepted/closed; PD-01–15 accepted.
 
 ## Integrated baseline and evidence
@@ -11,10 +11,11 @@ Milestone: [Interactive Learning / Explorer #39](https://github.com/danilo-avers
 - [C acceptance](https://github.com/danilo-aversa/praxis/issues/32#issuecomment-7415637336). Provisional local reward policy/registry, conservative normalized claims may under-credit distinct tasks; no fabricated historical XP or practical mastery. PD-15 #18 open: actual corpus 25 courses/500 lessons/12,500 blocks/2,000 concepts/100 credited objectives. Packaged C Win/Linux p95 Profile 79.14/60.53 ms, Review 73.68/67.89, Reader nav 60.60/66.96; Windows concurrent 54.81>50. Linux Home PSS 369.75>300, Reader 427.41, Profile 448.91 MiB. No numerical waiver or hardware qualification.
 
 ## Current assignments — Iteration D
-- 03 Development [#40](https://github.com/danilo-aversa/praxis/issues/40): bounded native model registry/transitions, authoring/import/export, compatible sessions and deterministic scenario evaluation linked to central finalization; communicate contract early.
-- 02 UI/UX [#41](https://github.com/danilo-aversa/praxis/issues/41): actual Explorer and shared renderer inline/expanded/standalone, accessible interactive controls, template authoring, real receipts.
-- 04 QA [#42](https://github.com/danilo-aversa/praxis/issues/42): independent correctness, actual model/session/authoring/task flows, visual and offline packages, PD-15, verify C main outcome.
-- 01 Direction: integrates scoped PRs and accepts #39. All may begin immediately.
+- 03 Development [#40](https://github.com/danilo-aversa/praxis/issues/40), draft [#43](https://github.com/danilo-aversa/praxis/pull/43) 3e38ed55: delivered engine, v6/v2 compatibility, search/stack/queue/directed BFS, atomic scenario evidence. Source/package 61/61 both OS; preliminary integrated packages 47369477084 not final. Own final exact package composition and real backend fixes.
+- 02 UI/UX [#41](https://github.com/danilo-aversa/praxis/issues/41), draft [#44](https://github.com/danilo-aversa/praxis/pull/44) b563e489: delivered native shared views, authoring, pending receipt feedback. Exact Foundation 47370648246 and focused 47370699459 PASS; own visual review and real UI fixes.
+- 04 QA [#42](https://github.com/danilo-aversa/praxis/issues/42), draft [#45](https://github.com/danilo-aversa/praxis/pull/45) 1c55ad7f: replacement required. [Final qualification mandate](https://github.com/danilo-aversa/praxis/issues/42#issuecomment-7417141817). Oracle 561 cases both OS, targeted 47370032100 and extended 47370664864 PASS; latest UI not included in latter. Diagnose Windows pnpm test failure 47370904752 and earlier branch/integrated service/baseline failures. Full exact latest source, reviewed/repeated 27 references per OS and actual integrated package/namespace gates outstanding. No merge yet.
+- D PD-15 #18: durable Step concurrent import p95 Win/Linux 1857.36/224.43 ms, 20/20 overlap; ordinary UI Step 64.15/67.92 ms, Linux idle PSS 331.95 MiB >300. Pending UI feedback not commit-latency fix. Measure separately, investigate material regressions, preserve correctness; no waiver.
+- 01 Direction: keep #39 open and PRs draft until final evidence, integrate Dev→UI→QA only after qualification. No E authorization.
 
 ## Scope
-D first complete search comparison, then stack/queue and one distinct bounded model (graph traversal or call-stack recursion, selection coordinated by roles). Same engine and native renderer, declared assumptions, actual operation counts rather than performance claims. Free exploration/reset/replay no reward; explicit qualifying scenario can satisfy task with relevant evidence. No arbitrary scripts, universal VM, native shell, Lab execution, AI, cloud, ranked or official corpus publication. Preserve prior content/progress, privacy and PD-15 budgets. See PD-07/14/15.
+D first complete search comparison, then stack/queue and directed BFS as the selected distinct bounded model. Same engine and native renderer, declared assumptions, actual operation counts rather than performance claims. Free exploration/reset/replay no reward; explicit qualifying scenario can satisfy task with relevant evidence. No arbitrary scripts, universal VM, native shell, Lab execution, AI, cloud, ranked or official corpus publication. Preserve prior content/progress, privacy and PD-15 budgets. See PD-07/14/15.

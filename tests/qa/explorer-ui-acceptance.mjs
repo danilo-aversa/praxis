@@ -71,8 +71,8 @@ try{
  await check('offscreen playback stops and compatible standalone session survives restart',async()=>{
    const page=s.page;await backCatalog(page);const root=await openTemplate(page,'Linear and binary search');await command(root,'Reset model').click();await history(root,0).waitFor();
    await configureSearch(root,Array.from({length:64},(_,i)=>i).join(', '),63);
-   await field(root,'Playback speed').selectOption('200');await command(root,'Run').click();await command(root,'Pause').waitFor();
-   const ss=await call('openExplorer',templateRef('search-comparison'));await page.waitForFunction(async id=>(await window.praxis.getExplorerSession(id)).cursor>=1,ss.id);
+   await field(root,'Playback speed').selectOption('1200');await command(root,'Run').click();await command(root,'Pause').waitFor();await history(root,1).waitFor();
+   const ss=await call('openExplorer',templateRef('search-comparison'));assert.equal(ss.config.values.length,64);assert.equal(ss.config.target,63);assert.ok(ss.cursor>0&&ss.cursor<64);
    await nav(page,'Home').click();await heading(page,'Home').waitFor();await sleep(500);const stopped=await call('getExplorerSession',ss.id);await sleep(1200);assert.deepEqual(await call('getExplorerSession',ss.id),stopped,'playback advanced while offscreen');
    assert.ok(stopped.cursor>0&&stopped.cursor<64);await bounded('restart',()=>s.restart(),90000);await catalog(s.page);const reopened=await openTemplate(s.page,'Linear and binary search');await history(reopened,stopped.cursor,stopped.historyLength).waitFor();assert.deepEqual((await call('getExplorerSession',ss.id)).frame,stopped.frame);assert.deepEqual(await ledger(call),baseline);
  });
