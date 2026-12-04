@@ -110,7 +110,8 @@ try{
     {mutateLesson:ls=>ls[0].blocks[2].definition.config={type:'script',source:'throw 1'}},
     {mutateLesson:ls=>ls[0].blocks[2].definition.schemaVersion=99}
    ];
-   for(let i=0;i<cases.length;i++){const bad=explorerCourse({courseId:'qa-invalid-d-'+i,...cases[i]});await assert.rejects(s.importBytes('invalid-'+i,bad.archive));}
+   const library=await call('listCourses');
+   for(let i=0;i<cases.length;i++){const bad=explorerCourse({courseId:'qa-invalid-d-'+i,...cases[i]});const receipt=await s.importBytes('invalid-'+i,bad.archive);assert.equal(receipt.status,'rejected','invalid D case '+i+': '+JSON.stringify(receipt));assert.deepEqual(await call('listCourses'),library);}
    assert.deepEqual(await ledger(call),initialLedger);
  });
  await check('actual embedded model discovery, exact ref, preview and free exploration cannot award',async()=>{
